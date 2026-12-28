@@ -19,6 +19,12 @@ export function useFieldError(): FieldErrorText {
         return t('tooShort', { min: passwordLength.shortest });
       case 'password-too-long':
         return t('tooLong', { max: passwordLength.longest });
+      case 'competition-exists':
+        return t('competitionExists');
+      case 'season-exists':
+        return t('seasonExists');
+      case 'team-exists':
+        return t('teamExists');
       default:
         return t('invalid');
     }

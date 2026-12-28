@@ -12,7 +12,8 @@
   "nav": {
     "label": "Principal",
     "home": "Inicio",
-    "account": "Cuenta"
+    "account": "Cuenta",
+    "breadcrumbs": "Ruta de navegación"
   },
   "accountMenu": {
     "label": "Tu cuenta, {name}",
@@ -20,6 +21,7 @@
     "system": "Sistema",
     "light": "Claro",
     "dark": "Oscuro",
+    "data": "Datos de competiciones",
     "settings": "Ajustes de la cuenta"
   },
   "home": {
@@ -90,11 +92,108 @@
     "deleteAsked": "Revisa tu bandeja de entrada: un enlace borra tu cuenta.",
     "deleteFailed": "La petición ha fallado."
   },
+  "data": {
+    "title": "Datos de competiciones",
+    "what": "Las competiciones que puede seguir una porra. Estas páginas solo las ve quien cuida los datos.",
+    "add": "Añadir una competición",
+    "size": "{teams, plural, one {# equipo} other {# equipos}} y {matches, plural, one {# partido} other {# partidos}}",
+    "known": "{known} de {all} equipos",
+    "complete": "Todos los equipos",
+    "emptyTitle": "Aún no hay competiciones",
+    "emptyText": "Añade la primera: su nombre, su temporada y cuántos equipos la juegan.",
+    "loadFailed": "Las competiciones no se han podido cargar. Vuelve a intentarlo en un momento.",
+    "more": "Más antiguas"
+  },
+  "season": {
+    "edit": "Editar",
+    "another": "Añadir otra temporada",
+    "teams": "Equipos",
+    "matches": "Partidos",
+    "known": "{known} de {all}",
+    "addTeams": "Añadir equipos",
+    "group": "Grupo {name}",
+    "noTeams": "Aún sin equipos",
+    "withoutGroup": "Sin grupo",
+    "rounds": "Rondas"
+  },
+  "rounds": {
+    "matchday": "Jornada {number}",
+    "roundOf32": "Dieciseisavos de final",
+    "roundOf16": "Octavos de final",
+    "quarterFinals": "Cuartos de final",
+    "semiFinals": "Semifinales",
+    "thirdPlace": "Tercer puesto",
+    "final": "Final",
+    "matches": "{count, plural, one {# partido} other {# partidos}}"
+  },
+  "seasonForm": {
+    "newTitle": "Añadir una competición",
+    "nextTitle": "Otra temporada de {competition}",
+    "editTitle": "Editar",
+    "nameEn": "Nombre en inglés",
+    "nameEnHint": "Como European Championship",
+    "nameEs": "Nombre en español",
+    "nameEsHint": "Como Eurocopa",
+    "everySeason": "Un nombre nuevo se ve en todas las temporadas de esta competición.",
+    "season": "Temporada",
+    "seasonHint": "Como 2028 o 2028-29",
+    "teams": "Cuántos equipos",
+    "teams16": "16 equipos: 4 grupos y después los cuartos de final",
+    "teams24": "24 equipos: 6 grupos y después los octavos de final",
+    "teams32": "32 equipos: 8 grupos y después los octavos de final",
+    "teams48": "48 equipos: 12 grupos y después los dieciseisavos de final",
+    "thirdPlace": "Hay partido por el tercer puesto",
+    "add": "Añadirla",
+    "save": "Guardar",
+    "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "delete": "Borrar esta temporada",
+    "deleteQuestion": "¿Borrar {season} con todo lo que tiene?",
+    "deleteForGood": "Borrarla para siempre",
+    "keep": "Dejarla",
+    "deleteFailed": "No se ha borrado nada. Vuelve a intentarlo en un momento."
+  },
+  "teamList": {
+    "title": "Añadir equipos",
+    "label": "Los equipos",
+    "hintGroups": "Un equipo por línea, debajo de la letra de su grupo. O un grupo por línea: A: España, Croacia, Italia, Albania. En español o en inglés.",
+    "hint": "Un equipo por línea. En español o en inglés.",
+    "check": "Revisar la lista",
+    "failed": "La lista no se ha podido revisar. Vuelve a intentarlo en un momento.",
+    "nothing": "En esta lista no hay ningún equipo.",
+    "problems": "{count, plural, one {Hay que cambiar una línea} other {Hay que cambiar # líneas}}",
+    "groupUnknown": "Línea {line}: esta temporada no tiene grupo {text}.",
+    "groupMissing": "Línea {line}: escribe la letra de un grupo antes de {text}.",
+    "groupFull": "Línea {line}: {text} ya no cabe en su grupo.",
+    "teamTwice": "Línea {line}: {text} ya está.",
+    "nameTooLong": "Línea {line}: esto es demasiado largo para un nombre: {text}",
+    "ready": "{count, plural, one {Un equipo listo} other {# equipos listos}} para guardar.",
+    "understood": "Lo que ha entendido Gpool",
+    "unknown": "No es un país que Gpool conozca",
+    "unknownHint": "Revisa cómo están escritos. Un nombre que Gpool no conoce queda igual en los dos idiomas, y puedes cambiarlo después.",
+    "save": "{count, plural, one {Guardar un equipo} other {Guardar # equipos}}",
+    "saveFailed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "taken": "Mientras tanto se ha añadido uno de estos equipos. Vuelve a revisar la lista."
+  },
+  "team": {
+    "nameEn": "Nombre en inglés",
+    "nameEs": "Nombre en español",
+    "group": "Grupo",
+    "save": "Guardar",
+    "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "remove": "Quitar este equipo",
+    "removeQuestion": "¿Quitar {team} de esta temporada?",
+    "removeForGood": "Quitarlo",
+    "keep": "Dejarlo",
+    "removeFailed": "No se ha quitado nada. Vuelve a intentarlo en un momento."
+  },
   "fields": {
     "required": "Rellena este campo.",
     "email": "Escribe una dirección de correo, como ada@example.com.",
     "tooShort": "Usa al menos {min} caracteres.",
     "tooLong": "Usa como mucho {max} caracteres.",
+    "competitionExists": "Otra competición ya tiene este nombre. Para añadirle una temporada, abre una de las que tiene.",
+    "seasonExists": "Esta competición ya tiene una temporada con este nombre.",
+    "teamExists": "Otro equipo de esta temporada ya tiene este nombre.",
     "invalid": "Revisa este valor."
   },
   "notFound": {

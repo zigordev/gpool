@@ -30,6 +30,7 @@ const clientKind = 3;
 const folder = fileURLToPath(new URL('..', import.meta.url));
 const next = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const sessionPath = '/api/auth/get-session';
+const accountPath = '/api/v1/me';
 const userId = '01938c2e-0000-7000-8000-000000000001';
 const madeAt = '2026-12-28T10:00:00.000Z';
 const session = {
@@ -75,7 +76,8 @@ beforeEach(async () => {
     });
     response.writeHead(200, { 'content-type': 'application/json' });
     const asksWho = request.url?.startsWith(sessionPath) === true;
-    response.end(JSON.stringify(asksWho ? session : { status: 'ok' }));
+    const account = request.url === accountPath ? { keeper: true } : { status: 'ok' };
+    response.end(JSON.stringify(asksWho ? session : account));
   });
   receiver = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -242,23 +244,27 @@ describe('the web app as a process', () => {
     });
   }, 60_000);
 
-  it('asks the API once who is signed in, and carries the trace of the page into that call', async () => {
+  it('asks the API once who is signed in and once who the keeper is, and carries the trace of the page into both calls', async () => {
     const server = await start({ OTEL_SERVICE_NAME: 'gpool-web' });
     await ready(server);
 
     const headers = { cookie: 'gpool.session_token=stand-in' };
     const html = await (await fetch(`${server.base}/`, { headers })).text();
-    await until(() => spans().some((span) => span.kind === clientKind), 15);
+    const made = () => spans().filter((span) => span.kind === clientKind);
+    await until(() => made().length > 1, 15);
 
     const page = spans().find((span) => span.kind === serverKind && span.name === 'GET /[locale]');
-    const [call, ...others] = spans().filter((span) => span.kind === clientKind);
-    const asked = calls.filter((entry) => entry.path.startsWith(sessionPath));
+    const asked = calls.filter((entry) => entry.path !== '/health');
     expect(html).toContain(`>${asHtml(textsIn('en')('home.account'))}</a>`);
     expect(page).toBeDefined();
-    expect(call?.traceId).toBe(page?.traceId);
-    expect(others).toEqual([]);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]?.traceparent).toContain(page?.traceId);
+    expect(made().map((span) => span.traceId)).toEqual([page?.traceId, page?.traceId]);
+    expect(asked.map((entry) => entry.path)).toEqual([
+      expect.stringContaining(sessionPath),
+      accountPath,
+    ]);
+    for (const { traceparent } of asked) {
+      expect(traceparent).toContain(page?.traceId);
+    }
     expect(spans().filter((span) => span.name.includes('/health'))).toEqual([]);
   }, 60_000);
 

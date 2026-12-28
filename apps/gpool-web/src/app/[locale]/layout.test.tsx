@@ -7,6 +7,7 @@ import { generateMetadata } from './layout.tsx';
 const request = vi.hoisted(() => ({
   mode: undefined as string | undefined,
   user: null as { readonly name: string; readonly email: string } | null,
+  signedInKeeper: vi.fn(async () => false),
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -23,6 +24,7 @@ vi.mock('next/headers', () => ({
   }),
 }));
 vi.mock('../../lib/auth.ts', () => ({ signedInUser: async () => request.user }));
+vi.mock('../../lib/keeper.ts', () => ({ signedInKeeper: request.signedInKeeper }));
 
 beforeEach(() => {
   vi.stubEnv('OTEL_SERVICE_NAME', 'gpool-web');
@@ -33,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   request.mode = undefined;
   request.user = null;
+  request.signedInKeeper.mockClear();
   vi.unstubAllEnvs();
   vi.resetModules();
 });
@@ -85,6 +88,7 @@ describe('the root layout', () => {
       /<main id="main" tabindex="-1" class="ds-app-shell__main"><div class="[^"]+">page<\/div><\/main>/
     );
     expect(await generateMetadata()).toEqual({ title: t('app.name') });
+    expect(request.signedInKeeper).not.toHaveBeenCalled();
   });
 
   it('renders the same with browser monitoring on, which starts in the browser only', async () => {
@@ -115,6 +119,7 @@ describe('the root layout', () => {
     expect(selector).toBeLessThan(html.indexOf('class="ds-account-menu__trigger"'));
     expect(html).not.toContain('ada@example.com');
     expect(html).not.toContain('role="menu"');
+    expect(request.signedInKeeper).toHaveBeenCalledOnce();
   });
 
   it('draws the page in the mode the person chose, and in the system setting otherwise', async () => {

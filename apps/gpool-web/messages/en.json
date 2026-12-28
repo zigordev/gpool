@@ -12,7 +12,8 @@
   "nav": {
     "label": "Main",
     "home": "Home",
-    "account": "Account"
+    "account": "Account",
+    "breadcrumbs": "Breadcrumb"
   },
   "accountMenu": {
     "label": "Your account, {name}",
@@ -20,6 +21,7 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark",
+    "data": "Competition data",
     "settings": "Account settings"
   },
   "home": {
@@ -90,11 +92,108 @@
     "deleteAsked": "Check your inbox: a link there deletes your account.",
     "deleteFailed": "The request failed."
   },
+  "data": {
+    "title": "Competition data",
+    "what": "The competitions that a pool can follow. Only the data keeper sees these pages.",
+    "add": "Add a competition",
+    "size": "{teams, plural, one {# team} other {# teams}} and {matches, plural, one {# match} other {# matches}}",
+    "known": "{known} of {all} teams",
+    "complete": "All teams",
+    "emptyTitle": "No competition yet",
+    "emptyText": "Add the first one: its name, its season and how many teams play in it.",
+    "loadFailed": "The competitions could not load. Try again in a moment.",
+    "more": "Older ones"
+  },
+  "season": {
+    "edit": "Edit",
+    "another": "Add another season",
+    "teams": "Teams",
+    "matches": "Matches",
+    "known": "{known} of {all}",
+    "addTeams": "Add teams",
+    "group": "Group {name}",
+    "noTeams": "No team yet",
+    "withoutGroup": "Without a group",
+    "rounds": "Rounds"
+  },
+  "rounds": {
+    "matchday": "Matchday {number}",
+    "roundOf32": "Round of 32",
+    "roundOf16": "Round of 16",
+    "quarterFinals": "Quarter-finals",
+    "semiFinals": "Semi-finals",
+    "thirdPlace": "Third place",
+    "final": "Final",
+    "matches": "{count, plural, one {# match} other {# matches}}"
+  },
+  "seasonForm": {
+    "newTitle": "Add a competition",
+    "nextTitle": "Another season of {competition}",
+    "editTitle": "Edit",
+    "nameEn": "Name in English",
+    "nameEnHint": "Such as European Championship",
+    "nameEs": "Name in Spanish",
+    "nameEsHint": "Such as Eurocopa",
+    "everySeason": "A new name shows in every season of this competition.",
+    "season": "Season",
+    "seasonHint": "Such as 2028 or 2028-29",
+    "teams": "How many teams",
+    "teams16": "16 teams: 4 groups, then the quarter-finals",
+    "teams24": "24 teams: 6 groups, then the round of 16",
+    "teams32": "32 teams: 8 groups, then the round of 16",
+    "teams48": "48 teams: 12 groups, then the round of 32",
+    "thirdPlace": "There is a match for third place",
+    "add": "Add it",
+    "save": "Save",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "delete": "Delete this season",
+    "deleteQuestion": "Delete {season} and everything in it?",
+    "deleteForGood": "Delete it for good",
+    "keep": "Keep it",
+    "deleteFailed": "Nothing was deleted. Try again in a moment."
+  },
+  "teamList": {
+    "title": "Add teams",
+    "label": "The teams",
+    "hintGroups": "One team per line, below the letter of its group. Or one group per line: A: Spain, Croatia, Italy, Albania. In English or in Spanish.",
+    "hint": "One team per line. In English or in Spanish.",
+    "check": "Check the list",
+    "failed": "The list could not be checked. Try again in a moment.",
+    "nothing": "There is no team in this list.",
+    "problems": "{count, plural, one {One line needs a change} other {# lines need a change}}",
+    "groupUnknown": "Line {line}: this season has no group {text}.",
+    "groupMissing": "Line {line}: write the letter of a group before {text}.",
+    "groupFull": "Line {line}: {text} has no place left in its group.",
+    "teamTwice": "Line {line}: {text} is there already.",
+    "nameTooLong": "Line {line}: this is too long for a name: {text}",
+    "ready": "{count, plural, one {One team is} other {# teams are}} ready to save.",
+    "understood": "What Gpool understood",
+    "unknown": "Not a country that Gpool knows",
+    "unknownHint": "Check how these are written. A name that Gpool does not know stays the same in both languages, and you can change it later.",
+    "save": "{count, plural, one {Save one team} other {Save # teams}}",
+    "saveFailed": "Nothing was saved. Try again in a moment.",
+    "taken": "One of these teams was added in the meantime. Check the list again."
+  },
+  "team": {
+    "nameEn": "Name in English",
+    "nameEs": "Name in Spanish",
+    "group": "Group",
+    "save": "Save",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "remove": "Remove this team",
+    "removeQuestion": "Remove {team} from this season?",
+    "removeForGood": "Remove it",
+    "keep": "Keep it",
+    "removeFailed": "Nothing was removed. Try again in a moment."
+  },
   "fields": {
     "required": "Fill this in.",
     "email": "Enter an email address, such as ada@example.com.",
     "tooShort": "Use at least {min} characters.",
     "tooLong": "Use at most {max} characters.",
+    "competitionExists": "Another competition has this name already. To add a season to it, open one of its seasons.",
+    "seasonExists": "This competition has a season with this name already.",
+    "teamExists": "Another team of this season has this name already.",
     "invalid": "Check this value."
   },
   "notFound": {

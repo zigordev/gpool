@@ -35,13 +35,14 @@ The list is in order. Each pull request that brings a step writes its date in th
 | 4    | Both images public, after the first merge publishes them. GitHub usually makes them so, because the repo is public                                                                                                                                                                                                                | A session looks. The owner changes a private one     | 2026-12-28 |
 | 5    | The update bot at work: the issue "Dependency Dashboard" exists in this repo. Without it, the owner starts its first run by hand, as toolkit's page [Dependency updates](https://github.com/zigordev/toolkit/blob/main/docs/handbook/dependency-updates.md) says                                                                  | A session looks. The owner starts the run            | 2026-12-28 |
 | 6    | The examples gone, before the product's own pages come: the notes, the greeting with its flag, the API keys, live updates and the test push. Dropping the table `notes` needs the owner's label `destructive-migration`                                                                                                           | A pull request here                                  | 2026-12-28 |
-| 7    | [Sign-in](#sign-in-in-production) switched on, or taken out                                                                                                                                                                                                                                                                       | The owner decides. A pull request here               | Not yet    |
-| 8    | [The Deploy job](#the-deploy-job), when the product may be seen. Its merge is the first deploy                                                                                                                                                                                                                                    | A pull request here, which the owner lets through    | Not yet    |
-| 9    | The outside check that wakes the owner when the product is down: `"live": true` with `"answeredBy": "gpool-web"` in platform's `infra/products.json`                                                                                                                                                                              | A session in `platform`. The owner approves its plan | Not yet    |
+| 7    | The address of the keeper of the match data in AWS Parameter Store, with the last command [below](#what-the-owner-stores). The first deploy stops without it                                                                                                                                                                      | The owner, at the Mac                                | Not yet    |
+| 8    | [Sign-in](#sign-in-in-production) switched on, or taken out. The keeper's pages need it                                                                                                                                                                                                                                           | The owner decides. A pull request here               | Not yet    |
+| 9    | [The Deploy job](#the-deploy-job), when the product may be seen. Its merge is the first deploy                                                                                                                                                                                                                                    | A pull request here, which the owner lets through    | Not yet    |
+| 10   | The outside check that wakes the owner when the product is down: `"live": true` with `"answeredBy": "gpool-web"` in platform's `infra/products.json`                                                                                                                                                                              | A session in `platform`. The owner approves its plan | Not yet    |
 
 ## What the owner stores
 
-The host reads each name of `.env.production.example` from Parameter Store under `/gpool/<NAME>`, and refuses to deploy while one is missing. Only the owner stores a value. Each command below makes or reads its value without showing it.
+The host reads each name of `.env.production.example` from Parameter Store under `/gpool/<NAME>`, and refuses to deploy while one is missing. Only the owner stores a value. Each command below makes its value, reads it from AWS or asks for it, so this page never holds one.
 
 1. Sign in to AWS, which opens the browser:
 
@@ -61,6 +62,12 @@ The host reads each name of `.env.production.example` from Parameter Store under
 
    ```bash
    gh secret set AWS_ACCOUNT_ID --repo zigordev/gpool --body "$(aws sts get-caller-identity --profile platform-ops --query Account --output text)"
+   ```
+
+4. Store the email address of the keeper of the match data, the one they sign up to Gpool with, as [record 0004](adr/0004-a-setting-names-the-keeper-of-the-match-data.md) says. It is no secret, but it is personal data, so it lives here and never in git. The command asks for the address, so that it stays out of the shell's history. Put commas between the addresses of several keepers:
+
+   ```bash
+   read -r "keeper?The keeper's email address: " && aws ssm put-parameter --profile platform-ops --region eu-west-1 --type SecureString --name /gpool/KEEPER_EMAILS --value "$keeper"
    ```
 
 This lists the names that are stored, without their values:

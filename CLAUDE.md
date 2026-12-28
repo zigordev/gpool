@@ -1,6 +1,6 @@
 # gpool
 
-Gpool is a product of the zigordev platform. A football pool for friends, families and offices. It is an API on its own PostgreSQL and a web app, made on 2026-12-28 from toolkit's product template at v1.116.1. The template's examples are gone, its own pages come one pull request at a time, and it is not deployed yet. [Record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says why it starts this way, [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) what went and what stayed, and [How Gpool reaches production](docs/cloud-first-deploy.md) what is missing until it is live. The table at the top of the [README](README.md) says where everything lives. The core rules in `.claude/rules/core.md` apply here as everywhere.
+Gpool is a product of the zigordev platform. A football pool for friends, families and offices. It is an API on its own PostgreSQL and a web app, made on 2026-12-28 from toolkit's product template at v1.116.1. The template's examples are gone, its own pages come one pull request at a time, starting with the match data, and it is not deployed yet. [Record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says why it starts this way, [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) what went and what stayed, and [How Gpool reaches production](docs/cloud-first-deploy.md) what is missing until it is live. The table at the top of the [README](README.md) says where everything lives. The core rules in `.claude/rules/core.md` apply here as everywhere.
 
 ## Commands
 
@@ -11,7 +11,7 @@ Gpool is a product of the zigordev platform. A football pool for friends, famili
 - `pnpm dev api` or `pnpm dev web` runs that one app on this Mac with hot reload, beside the containers.
 - `pnpm check:contract` builds both images and holds them, and the compose files, to the platform contract.
 - `pnpm build && pnpm test:browser` runs the web app's browser tests, which cover every `*.client.tsx` against the floor, and then the page check, which opens every page in Chromium in both languages and both colour schemes, with axe.
-- `pnpm test:journeys` walks the web app's journey in Chromium against the containers that `pnpm local:up` starts.
+- `pnpm test:journeys` walks the web app's journeys in Chromium against the containers that `pnpm local:up` starts.
 - `pnpm --dir apps/gpool-api run db:generate --name <change>` writes the SQL of a change to the API's schema. `run openapi` rewrites its `openapi.json`, and `pnpm --dir packages/gpool-api-client run generate` the client's types from it.
 - `pnpm exec zigordev logo` writes every size of the logo again after a change to `logo/mark.svg`.
 - `pnpm exec zigordev check` runs the rules a machine can check, and `pnpm exec zigordev sync` copies the shared files again.
@@ -25,6 +25,8 @@ Gpool is a product of the zigordev platform. A football pool for friends, famili
 - The PostgreSQL of this product listens on `127.0.0.1:5434` on the laptop. No other product uses that port.
 - Browser monitoring sends from every page to `/rum`. A new interaction joins `apps/gpool-web/src/lib/interactions.ts` in the pull request that records it.
 - Only a person reaches the API, with their session. A page calls it through `serverApi()` on the server and `browserApi` in the browser, never with `fetch` by hand.
-- A write that changes what an open page shows sends its notice through `notifyChange` of `@zigordev/live`, inside the same transaction. The first such write brings the package back from the template, as record 0002 says.
+- A write that changes what an open page shows sends its notice through `notifyChange` of `@zigordev/live`, inside the same transaction, as `announceSeason` does for a season and its teams.
+- Only the keeper reaches the match data: a new route for it takes the hook `onlyKeeper`, and a new page starts with `requireKeeper`. The address of a keeper never goes into git, as [record 0004](docs/adr/0004-a-setting-names-the-keeper-of-the-match-data.md) says.
+- No code asks which format a competition has. It asks for the stages, the groups and the rounds that are there, as [record 0003](docs/adr/0003-the-shape-of-a-competition-is-data.md) says.
 - A text of the web app changes in every file of `apps/gpool-web/messages/` together. A commit that changes only files in a `messages/` folder may come from Fink, the translators' editor, and keeps its translator as author.
 - A shared file is changed in toolkit, never here. `pnpm check` fails while a copy differs.

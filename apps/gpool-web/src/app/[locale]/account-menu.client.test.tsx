@@ -30,6 +30,7 @@ function propsIn(locale: Locale) {
     name: 'Ada Lovelace',
     email: 'ada@example.com',
     mode: 'system' as const,
+    keeper: false,
     texts: {
       label: t('accountMenu.label', { name: 'Ada Lovelace' }),
       appearance: t('accountMenu.appearance'),
@@ -38,6 +39,7 @@ function propsIn(locale: Locale) {
         light: t('accountMenu.light'),
         dark: t('accountMenu.dark'),
       },
+      data: t('accountMenu.data'),
       settings: t('accountMenu.settings'),
       signOut: t('account.signOut'),
     },
@@ -70,6 +72,21 @@ describe('the account menu', () => {
     await expect.element(settings).toHaveAttribute('href', '/account');
     await expect.element(settings).toHaveAttribute('data-next-link', '');
     await expect.element(menu.getByRole('menuitem', { name: t('account.signOut') })).toBeVisible();
+    expect(menu.getByRole('menuitem', { name: t('accountMenu.data') }).elements()).toHaveLength(0);
+  });
+
+  it('leads the keeper to the competition data too', async () => {
+    const t = textsIn('en');
+    await render(<Account {...propsIn('en')} keeper />);
+
+    const menu = await open(t('accountMenu.label', { name: 'Ada Lovelace' }));
+
+    const data = menu.getByRole('menuitem', { name: t('accountMenu.data') });
+    await expect.element(data).toHaveAttribute('href', '/data');
+    await expect.element(data).toHaveAttribute('data-next-link', '');
+    await expect
+      .element(menu.getByRole('menuitem', { name: t('accountMenu.settings') }))
+      .toBeVisible();
   });
 
   it('turns the page dark at once and keeps the choice through the server action', async () => {

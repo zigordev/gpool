@@ -18,12 +18,15 @@ import {
   chromium,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { TeamsReading } from '../src/lib/seasons.ts';
+import { euro, league, listed, spain } from '../test/seasons.ts';
 import { textsIn } from '../test/texts.ts';
 
 declare global {
   interface Window {
     blockedByPolicy: string[];
     ranWithoutNonce?: boolean;
+    titles: string[];
   }
 }
 
@@ -50,20 +53,38 @@ const session = {
   },
 };
 
+const reading: TeamsReading = {
+  teams: [
+    { groupId: spain.groupId, names: { en: 'Croatia', es: 'Croacia' }, country: true },
+    { groupId: spain.groupId, names: { en: 'Spian', es: 'Spian' }, country: false },
+  ],
+  problems: [{ line: 2, text: 'Z', code: 'group_unknown' }],
+};
+
+type Visitor = 'nobody' | 'person' | 'keeper';
+
 interface Visit {
   readonly path: string;
-  readonly signedIn: boolean;
+  readonly as: Visitor;
   readonly status: number;
 }
 
 const visits: readonly Visit[] = [
-  { path: '/', signedIn: false, status: 200 },
-  { path: '/', signedIn: true, status: 200 },
-  { path: '/sign-in', signedIn: false, status: 200 },
-  { path: '/sign-up', signedIn: false, status: 200 },
-  { path: '/two-factor', signedIn: false, status: 200 },
-  { path: '/account', signedIn: true, status: 200 },
-  { path: '/no-such-page', signedIn: false, status: 404 },
+  { path: '/', as: 'nobody', status: 200 },
+  { path: '/', as: 'person', status: 200 },
+  { path: '/sign-in', as: 'nobody', status: 200 },
+  { path: '/sign-up', as: 'nobody', status: 200 },
+  { path: '/two-factor', as: 'nobody', status: 200 },
+  { path: '/account', as: 'person', status: 200 },
+  { path: '/data', as: 'keeper', status: 200 },
+  { path: '/data', as: 'person', status: 404 },
+  { path: '/data/new', as: 'keeper', status: 200 },
+  { path: `/data/${euro.id}`, as: 'keeper', status: 200 },
+  { path: `/data/${league.id}`, as: 'keeper', status: 200 },
+  { path: `/data/${euro.id}/edit`, as: 'keeper', status: 200 },
+  { path: `/data/${euro.id}/teams/new`, as: 'keeper', status: 200 },
+  { path: `/data/${euro.id}/teams/${spain.id}`, as: 'keeper', status: 200 },
+  { path: '/no-such-page', as: 'nobody', status: 404 },
 ];
 
 const locales = ['en', 'es'] as const;
@@ -75,6 +96,9 @@ function addressIn(locale: (typeof locales)[number], path: string): string {
   return path === '/' ? `/${locale}` : `/${locale}${path}`;
 }
 const schemes = ['light', 'dark'] as const;
+
+const streams = new Set<ServerResponse>();
+let seasons = [euro, league];
 
 let api: Server;
 let app: ChildProcess;
@@ -90,7 +114,9 @@ function answer(response: ServerResponse, body: unknown, status = 200): void {
 function standInApi(): Server {
   return createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://stand-in').pathname;
-    const signedIn = (request.headers.cookie ?? '').includes(`${sessionCookie}=`);
+    const cookies = request.headers.cookie ?? '';
+    const signedIn = cookies.includes(`${sessionCookie}=`);
+    const keeper = cookies.includes(`${sessionCookie}=keeper`);
     if (path === '/api/auth/get-session') {
       answer(response, signedIn ? session : null);
     } else if (path === '/api/auth/sign-out' && request.method === 'POST') {
@@ -98,6 +124,28 @@ function standInApi(): Server {
       answer(response, { success: true });
     } else if (path === '/health') {
       answer(response, { status: 'ok' });
+    } else if (path === '/api/v1/me' && signedIn) {
+      answer(response, { ...session.user, keeper });
+    } else if (path === '/api/v1/live' && keeper) {
+      response.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+      });
+      response.write(': ready\n\n');
+      if (cookies.includes(`${sessionCookie}=keeper-who-stays`)) {
+        streams.add(response);
+        response.on('close', () => streams.delete(response));
+      } else {
+        response.end();
+      }
+    } else if (path === '/api/v1/seasons' && keeper) {
+      answer(response, { items: seasons.map(listed), nextCursor: 'older' });
+    } else if (path === `/api/v1/seasons/${euro.id}` && keeper) {
+      answer(response, euro);
+    } else if (path === `/api/v1/seasons/${league.id}` && keeper) {
+      answer(response, league);
+    } else if (path === `/api/v1/seasons/${euro.id}/read-teams` && keeper) {
+      answer(response, reading);
     } else {
       response.writeHead(404);
       response.end();
@@ -205,11 +253,11 @@ const cases = visits.flatMap((visit) =>
 
 describe('every page', () => {
   it.each(cases)(
-    '$path in $locale and $scheme, signed in $signedIn, has no axe finding and breaks no rule of the policy',
-    async ({ path, signedIn, status, locale, scheme }) => {
+    '$path as $as in $locale and $scheme has no axe finding and breaks no rule of the policy',
+    async ({ path, as, status, locale, scheme }) => {
       const context = await watchedContext({ locale, colorScheme: scheme });
-      if (signedIn) {
-        await context.addCookies([{ name: sessionCookie, value: 'stand-in', url: base }]);
+      if (as !== 'nobody') {
+        await context.addCookies([{ name: sessionCookie, value: as, url: base }]);
       }
       const page = await context.newPage();
       const errors: string[] = [];
@@ -415,6 +463,88 @@ describe('the account menu', () => {
       expect((await context.cookies()).some((c) => c.name === sessionCookie)).toBe(false);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+});
+
+describe("the keeper's pages", () => {
+  it('are reached from the account menu on a phone, and show what a pasted list holds, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'en',
+      colorScheme: 'light',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'keeper', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+
+      const t = textsIn('en');
+      await page
+        .getByRole('button', { name: t('accountMenu.label', { name: session.user.name }) })
+        .click();
+      await page.getByRole('menuitem', { name: t('accountMenu.data') }).click();
+      await page.getByRole('link', { name: 'European Championship 2028' }).click();
+      await page.getByRole('link', { name: t('season.addTeams') }).click();
+      await page.getByRole('textbox', { name: t('teamList.label') }).fill('A: Croatia, Spian\nZ');
+      await page.getByRole('button', { name: t('teamList.check') }).click();
+
+      const problem = t('teamList.groupUnknown', { line: 2, text: 'Z' });
+      await page.getByRole('alert').getByText(problem).waitFor();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBe(true);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('live updates', () => {
+  it('refresh the competition data when the API says that a season changed, through the proxy, and keep its title', async () => {
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'keeper-who-stays', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/data`, { waitUntil: 'domcontentloaded' });
+      const deadline = Date.now() + 10_000;
+      while (streams.size === 0 && Date.now() < deadline) {
+        await page.waitForTimeout(50);
+      }
+      expect(streams.size).toBe(1);
+      await page.evaluate(() => {
+        window.titles = [document.title];
+        new MutationObserver(() => {
+          if (document.title !== window.titles.at(-1)) {
+            window.titles.push(document.title);
+          }
+        }).observe(document, { childList: true, subtree: true, characterData: true });
+      });
+
+      seasons = [{ ...euro, name: '2032' }];
+      const change = { channel: 'seasons', changes: [{ type: 'season.updated', id: euro.id }] };
+      for (const stream of streams) {
+        stream.write(`event: change\ndata: ${JSON.stringify(change)}\n\n`);
+      }
+
+      await page.getByText('European Championship 2032').waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => window.titles)).toEqual([textsIn('en')('app.name')]);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      seasons = [euro, league];
+      for (const stream of streams) {
+        stream.end();
+      }
       await context.close();
     }
   });

@@ -28,6 +28,16 @@ const kafka = {
   KAFKA_PASSWORD: kafkaSettings.KAFKA_PASSWORD.optional(),
 };
 
+const keepers = z
+  .string()
+  .transform((text) =>
+    text
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part !== '')
+  )
+  .pipe(z.array(z.email().max(254)));
+
 const kafkaVariables = ['KAFKA_BROKERS', 'KAFKA_USERNAME', 'KAFKA_PASSWORD'] as const;
 
 interface Settings {
@@ -88,6 +98,7 @@ const schema = z
     ...kafka,
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     HOST: z.string().min(1).default('0.0.0.0'),
+    KEEPER_EMAILS: keepers.default([]),
     FLAGS_FILE: flagsSettings.FLAGS_FILE.default(
       fileURLToPath(new URL('../flags.json', import.meta.url))
     ),

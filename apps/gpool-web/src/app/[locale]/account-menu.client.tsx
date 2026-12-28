@@ -13,6 +13,7 @@ export interface AccountTexts {
   readonly label: string;
   readonly appearance: string;
   readonly modes: Readonly<Record<Mode, string>>;
+  readonly data: string;
   readonly settings: string;
   readonly signOut: string;
 }
@@ -21,6 +22,7 @@ export interface AccountProps {
   readonly name: string;
   readonly email: string;
   readonly mode: Mode;
+  readonly keeper: boolean;
   readonly texts: AccountTexts;
 }
 
@@ -28,7 +30,7 @@ function link(place: Place) {
   return <Link href={place.href} />;
 }
 
-export function Account({ name, email, mode, texts }: AccountProps) {
+export function Account({ name, email, mode, keeper, texts }: AccountProps) {
   const [, startTransition] = useTransition();
   return (
     <AccountMenu
@@ -46,7 +48,10 @@ export function Account({ name, email, mode, texts }: AccountProps) {
           },
         },
       ]}
-      links={[{ href: '/account', label: texts.settings, icon: 'settings' }]}
+      links={[
+        ...(keeper ? [{ href: '/data', label: texts.data, icon: 'database' } as const] : []),
+        { href: '/account', label: texts.settings, icon: 'settings' },
+      ]}
       renderLink={link}
       signOutLabel={texts.signOut}
       onSignOut={() => signOut(getAuthClient(), go)}

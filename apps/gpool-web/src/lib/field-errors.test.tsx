@@ -11,6 +11,9 @@ const messages = [
   'email',
   'password-too-short',
   'password-too-long',
+  'competition-exists',
+  'season-exists',
+  'team-exists',
   'something-else',
 ];
 
@@ -35,6 +38,9 @@ describe('the words for a field that fails', () => {
       t('fields.email'),
       t('fields.tooShort', { min: 15 }),
       t('fields.tooLong', { max: 128 }),
+      t('fields.competitionExists'),
+      t('fields.seasonExists'),
+      t('fields.teamExists'),
       t('fields.invalid'),
     ]);
   });

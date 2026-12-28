@@ -2,58 +2,59 @@
 
 A football pool for friends, families and offices.
 
-It was made on 2026-12-28 as a copy of [toolkit](https://github.com/zigordev/toolkit)'s product template at v1.116.1, as [record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says. The template's examples are gone, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. So far it holds a start page that says what Gpool is, sign-in and the account page. The pools, the picks and the standings come next, each in a pull request of its own.
+It was made on 2026-12-28 as a copy of [toolkit](https://github.com/zigordev/toolkit)'s product template at v1.116.1, as [record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says. The template's examples are gone, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. So far it holds a start page that says what Gpool is, sign-in, the account page, and the first of the keeper's pages, where one person enters the competitions and their teams. The squads and the matches come next, then the pools, the picks and the standings, each in a pull request of its own.
 
 ## What it is
 
 A product on the platform is an API and a web app that is one of its clients. This is the smallest product of that shape, wired with the shared packages, `@zigordev/*`.
 
-| Path                              | What it holds                                                                                                                                                                                                                                                          |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/gpool-api`                  | The API: a Fastify service on `@zigordev/api` with sign-in, whose emails it sends to the notifications service over Kafka, and the phones that receive push messages. Its flags in `flags.json`, its migrations in `drizzle/`, its `openapi.json` and its `Dockerfile` |
-| `apps/gpool-web`                  | The web app: a Next.js app with the start page and the sign-in pages, its texts in `messages/en.json` and `messages/es.json`, its inlang project in `project.inlang/`, and the `Dockerfile` of it                                                                      |
-| `packages/gpool-api-client`       | The API's typed client: the types written from `openapi.json`, and `createGpoolApiClient()` on openapi-fetch                                                                                                                                                           |
-| `packages/gpool-client-generator` | The one package that writes those types, with openapi-typescript on its own TypeScript 5.9.3                                                                                                                                                                           |
-| `compose.yaml`                    | The whole product as it runs everywhere: both apps, the API's migrate job and the product's PostgreSQL, each with its limits and health check                                                                                                                          |
-| `compose.local.yaml`              | What differs on the laptop: the images are built here, and the address is `gpool.localhost`                                                                                                                                                                            |
-| `compose.production.yaml`         | What differs in production: the address, and that the deploy runs the migrate job itself                                                                                                                                                                               |
-| `compose.test.ts`                 | The test that holds the three compose files and the two Dockerfiles to the container rules                                                                                                                                                                             |
-| `package.json`                    | The scripts `local:up`, `local:down`, `local:reset`, `check:contract` and `test:journeys`                                                                                                                                                                              |
-| `.env.production.example`         | The names of the secrets that production needs. Only the names: the values live in AWS Parameter Store                                                                                                                                                                 |
-| `docs/user-manual.md`             | The user manual: every part of the app, screen by screen and flow by flow, as the people who use it see it                                                                                                                                                             |
-| `docs/local-first-start.md`       | From a laptop with nothing installed to the product running in containers                                                                                                                                                                                              |
-| `docs/cloud-first-deploy.md`      | How a merge reaches production, and the list of what is still missing until it does                                                                                                                                                                                    |
-| `.github/workflows/ci.yml`        | The product's caller: the pipeline on every pull request, then publish and, once the product is live, deploy on every merge to `main`                                                                                                                                  |
-| `.github/workflows/rerun.yml`     | Runs a pull request's jobs again when none of GitHub's machines picked them up, as toolkit's record 0095 says. toolkit holds the same file                                                                                                                             |
+| Path                              | What it holds                                                                                                                                                                                                                                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/gpool-api`                  | The API: a Fastify service on `@zigordev/api` with sign-in, whose emails it sends to the notifications service over Kafka, the competitions with their seasons and teams, and the phones that receive push messages. Its flags in `flags.json`, its migrations in `drizzle/`, its `openapi.json` and its `Dockerfile` |
+| `apps/gpool-web`                  | The web app: a Next.js app with the start page, the sign-in pages and the keeper's pages, its texts in `messages/en.json` and `messages/es.json`, its inlang project in `project.inlang/`, and the `Dockerfile` of it                                                                                                 |
+| `packages/gpool-api-client`       | The API's typed client: the types written from `openapi.json`, and `createGpoolApiClient()` on openapi-fetch                                                                                                                                                                                                          |
+| `packages/gpool-client-generator` | The one package that writes those types, with openapi-typescript on its own TypeScript 5.9.3                                                                                                                                                                                                                          |
+| `compose.yaml`                    | The whole product as it runs everywhere: both apps, the API's migrate job and the product's PostgreSQL, each with its limits and health check                                                                                                                                                                         |
+| `compose.local.yaml`              | What differs on the laptop: the images are built here, and the address is `gpool.localhost`                                                                                                                                                                                                                           |
+| `compose.production.yaml`         | What differs in production: the address, and that the deploy runs the migrate job itself                                                                                                                                                                                                                              |
+| `compose.test.ts`                 | The test that holds the three compose files and the two Dockerfiles to the container rules                                                                                                                                                                                                                            |
+| `package.json`                    | The scripts `local:up`, `local:down`, `local:reset`, `check:contract` and `test:journeys`                                                                                                                                                                                                                             |
+| `.env.production.example`         | The names of the secrets that production needs. Only the names: the values live in AWS Parameter Store                                                                                                                                                                                                                |
+| `docs/user-manual.md`             | The user manual: every part of the app, screen by screen and flow by flow, as the people who use it see it                                                                                                                                                                                                            |
+| `docs/local-first-start.md`       | From a laptop with nothing installed to the product running in containers                                                                                                                                                                                                                                             |
+| `docs/cloud-first-deploy.md`      | How a merge reaches production, and the list of what is still missing until it does                                                                                                                                                                                                                                   |
+| `.github/workflows/ci.yml`        | The product's caller: the pipeline on every pull request, then publish and, once the product is live, deploy on every merge to `main`                                                                                                                                                                                 |
+| `.github/workflows/rerun.yml`     | Runs a pull request's jobs again when none of GitHub's machines picked them up, as toolkit's record 0095 says. toolkit holds the same file                                                                                                                                                                            |
 
 Its product name is `gpool`, and each app's name starts with it, such as `gpool-api` and `gpool-web`. Every app has one name, in its folder, its package, its compose service, its image and its telemetry.
 
 ## What it is built with
 
-| Tool                             | What it does here                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js 26                       | Runs both apps. The API's TypeScript files run directly, with no build step                                                                 |
-| Fastify 5                        | Serves the API's routes                                                                                                                     |
-| Next.js 16                       | Builds the web app, and renders its page on the server at each request                                                                      |
-| React 19                         | The web app's pages                                                                                                                         |
-| next-intl                        | Picks each request's language, and gives each page its texts in English or Spanish                                                          |
-| `@zigordev/ui`                   | Every button, field, checkbox and message on the pages, from the design system, in light and in dark                                        |
-| React Hook Form                  | Every form, checked by a Zod schema, with each problem shown under its field in the person's language                                       |
-| TanStack Query                   | A page's calls to the API from the browser, through `openapi-react-query` on the typed client                                               |
-| Playwright and axe               | Open every page in Chromium and check it for accessibility and for its content security policy, and walk the journey against the containers |
-| `@zigordev/rum`                  | Browser monitoring with Grafana Faro, once `RUM_URL` is set                                                                                 |
-| The inlang CLI                   | Checks the texts inside `pnpm check`, through the `texts` rule of `zigordev check`                                                          |
-| `@zigordev/config`               | Reads each app's settings from the environment once, and stops the app when one is wrong                                                    |
-| `@zigordev/otel`                 | Each app's traces, metrics and log lines, and the answer of its health route                                                                |
-| `@zigordev/api`                  | The API's base: the error format, paging, sign-in checks, the OpenAPI pages, the database and the stop                                      |
-| PostgreSQL 18                    | The product's database, in a container of its own on a network of its own                                                                   |
-| Drizzle                          | The API's queries, and with drizzle-kit the SQL of each migration                                                                           |
-| `@zigordev/test`                 | A real PostgreSQL for the API's tests, with one migrated copy per test file, and a real Kafka                                               |
-| `@zigordev/events`               | Saves each email request in the API's own database, sends it on to Kafka, and reads what became of it                                       |
-| `@zigordev/notifications-events` | The request and outcome events of the notifications service, and the names of their topics                                                  |
-| Docker Compose                   | Runs the product as one project of two containers, on the network of the shared services                                                    |
-| The Node.js image                | The official image on Alpine Linux, at the same Node.js version as `mise.toml`. Both images are built on                                    |
-| Vitest 5                         | Tests the routes and the page, each app once as a real process, and the compose files                                                       |
+| Tool                             | What it does here                                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 26                       | Runs both apps. The API's TypeScript files run directly, with no build step                                                                  |
+| Fastify 5                        | Serves the API's routes                                                                                                                      |
+| Next.js 16                       | Builds the web app, and renders its page on the server at each request                                                                       |
+| React 19                         | The web app's pages                                                                                                                          |
+| next-intl                        | Picks each request's language, and gives each page its texts in English or Spanish                                                           |
+| `@zigordev/ui`                   | Every button, field, checkbox and message on the pages, from the design system, in light and in dark                                         |
+| React Hook Form                  | Every form, checked by a Zod schema, with each problem shown under its field in the person's language                                        |
+| TanStack Query                   | A page's calls to the API from the browser, through `openapi-react-query` on the typed client                                                |
+| Playwright and axe               | Open every page in Chromium and check it for accessibility and for its content security policy, and walk the journeys against the containers |
+| `@zigordev/rum`                  | Browser monitoring with Grafana Faro, once `RUM_URL` is set                                                                                  |
+| The inlang CLI                   | Checks the texts inside `pnpm check`, through the `texts` rule of `zigordev check`                                                           |
+| `@zigordev/config`               | Reads each app's settings from the environment once, and stops the app when one is wrong                                                     |
+| `@zigordev/otel`                 | Each app's traces, metrics and log lines, and the answer of its health route                                                                 |
+| `@zigordev/api`                  | The API's base: the error format, paging, sign-in checks, the OpenAPI pages, the database and the stop                                       |
+| PostgreSQL 18                    | The product's database, in a container of its own on a network of its own                                                                    |
+| Drizzle                          | The API's queries, and with drizzle-kit the SQL of each migration                                                                            |
+| `@zigordev/test`                 | A real PostgreSQL for the API's tests, with one migrated copy per test file, and a real Kafka                                                |
+| `@zigordev/events`               | Saves each email request in the API's own database, sends it on to Kafka, and reads what became of it                                        |
+| `@zigordev/notifications-events` | The request and outcome events of the notifications service, and the names of their topics                                                   |
+| `@zigordev/live`                 | Tells the keeper's open pages at once that a season changed, so they fetch it again                                                          |
+| Docker Compose                   | Runs the product as one project of two containers, on the network of the shared services                                                     |
+| The Node.js image                | The official image on Alpine Linux, at the same Node.js version as `mise.toml`. Both images are built on                                     |
+| Vitest 5                         | Tests the routes and the page, each app once as a real process, and the compose files                                                        |
 
 ## Quick start
 
@@ -125,38 +126,48 @@ The API's dev process sends to the agent's port on this Mac, `127.0.0.1:4318`. T
 
 ## The settings
 
-| Variable                                             | Read by          | What it holds                                                                        | When it is not set                                                                |
-| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `OTEL_SERVICE_NAME`                                  | Both             | The app's one name                                                                   | The app does not start                                                            |
-| `OTEL_SERVICE_VERSION`                               | Both             | The version that runs, shown in its logs, traces and metrics                         | It is left out                                                                    |
-| `LOG_LEVEL`                                          | Both             | `debug`, `info`, `warn` or `error`                                                   | `info`                                                                            |
-| `PORT`                                               | Both             | The port the app listens on                                                          | 3000                                                                              |
-| `HOST`                                               | The API          | The address it listens on                                                            | `0.0.0.0`, every one                                                              |
-| `DATABASE_URL`                                       | The API, the job | The address of the app's database, as its own role                                   | The app does not start                                                            |
-| `FLAGS_FILE`                                         | The API          | The path of its flags file                                                           | Its own `flags.json`, beside its `package.json`                                   |
-| `AUTH_SECRET`, `AUTH_URL`                            | The API          | Sign-in's secret of at least 32 characters, and the origin browsers use              | Sign-in is off: no `/api/auth/*`, and a route that asks for a session answers 401 |
-| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | The API          | A Google OAuth client, to offer Google                                               | Sign-in offers email and passkeys only                                            |
-| `KAFKA_BROKERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`  | The API          | The broker as `host:port`, and the API's Kafka user and password. All three, or none | Kafka is off, and sign-in cannot be turned on                                     |
-| `DATABASE_ADMIN_URL`                                 | The job          | The superuser's address, to make the app's role and database                         | The job only migrates                                                             |
-| `API_URL`                                            | The web          | Where the web app's server reaches the API                                           | The app does not start                                                            |
-| `APP_URL`                                            | The web          | The address people open the web app at, such as `http://gpool.localhost`             | The app does not start                                                            |
-| `RUM_URL`                                            | The web          | The path on the product's own address where browser monitoring sends, such as `/rum` | Browser monitoring is off                                                         |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`                        | OpenTelemetry    | Where the telemetry goes. The compose file names the agent                           | `http://localhost:4318`                                                           |
-| `OTEL_RESOURCE_ATTRIBUTES`                           | OpenTelemetry    | The environment the app runs in, as `local` or `production`                          | It is left out                                                                    |
+| Variable                                             | Read by          | What it holds                                                                                             | When it is not set                                                                |
+| ---------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `OTEL_SERVICE_NAME`                                  | Both             | The app's one name                                                                                        | The app does not start                                                            |
+| `OTEL_SERVICE_VERSION`                               | Both             | The version that runs, shown in its logs, traces and metrics                                              | It is left out                                                                    |
+| `LOG_LEVEL`                                          | Both             | `debug`, `info`, `warn` or `error`                                                                        | `info`                                                                            |
+| `PORT`                                               | Both             | The port the app listens on                                                                               | 3000                                                                              |
+| `HOST`                                               | The API          | The address it listens on                                                                                 | `0.0.0.0`, every one                                                              |
+| `DATABASE_URL`                                       | The API, the job | The address of the app's database, as its own role                                                        | The app does not start                                                            |
+| `FLAGS_FILE`                                         | The API          | The path of its flags file                                                                                | Its own `flags.json`, beside its `package.json`                                   |
+| `AUTH_SECRET`, `AUTH_URL`                            | The API          | Sign-in's secret of at least 32 characters, and the origin browsers use                                   | Sign-in is off: no `/api/auth/*`, and a route that asks for a session answers 401 |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | The API          | A Google OAuth client, to offer Google                                                                    | Sign-in offers email and passkeys only                                            |
+| `KAFKA_BROKERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`  | The API          | The broker as `host:port`, and the API's Kafka user and password. All three, or none                      | Kafka is off, and sign-in cannot be turned on                                     |
+| `KEEPER_EMAILS`                                      | The API          | The email address of the keeper of [the match data](#the-match-data), or several with commas between them | Nobody is the keeper                                                              |
+| `DATABASE_ADMIN_URL`                                 | The job          | The superuser's address, to make the app's role and database                                              | The job only migrates                                                             |
+| `API_URL`                                            | The web          | Where the web app's server reaches the API                                                                | The app does not start                                                            |
+| `APP_URL`                                            | The web          | The address people open the web app at, such as `http://gpool.localhost`                                  | The app does not start                                                            |
+| `RUM_URL`                                            | The web          | The path on the product's own address where browser monitoring sends, such as `/rum`                      | Browser monitoring is off                                                         |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                        | OpenTelemetry    | Where the telemetry goes. The compose file names the agent                                                | `http://localhost:4318`                                                           |
+| `OTEL_RESOURCE_ATTRIBUTES`                           | OpenTelemetry    | The environment the app runs in, as `local` or `production`                                               | It is left out                                                                    |
 
 The compose files set every one of them that a container needs. An app reads nothing but environment variables.
 
 ## The API
 
-The API knows who is signed in, and keeps the phones that receive push messages. Better Auth serves sign-in itself under `/api/auth/*`, as [sign-in](#sign-in) says.
+The API knows who is signed in, holds [the match data](#the-match-data), and keeps the phones that receive push messages. Better Auth serves sign-in itself under `/api/auth/*`, as [sign-in](#sign-in) says.
 
-| Method and path                     | Operation        | Answers                                                          |
-| ----------------------------------- | ---------------- | ---------------------------------------------------------------- |
-| `GET /api/v1/me`                    | `getMe`          | 200 with the person who is signed in                             |
-| `POST /api/v1/devices`              | `registerDevice` | 201 with the device and its `Location`, or 200 for a known token |
-| `DELETE /api/v1/devices/{deviceId}` | `removeDevice`   | 204, or 404 for a device that is not theirs                      |
+| Method and path                              | Operation        | Answers                                                                                    |
+| -------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| `GET /api/v1/me`                             | `getMe`          | 200 with the person who is signed in, and whether they are the keeper                      |
+| `GET /api/v1/seasons`                        | `listSeasons`    | 200 with a page of seasons, the newest first                                               |
+| `POST /api/v1/seasons`                       | `createSeason`   | 201 with the season and its `Location`, or 409 when its name or its competition's is taken |
+| `GET /api/v1/seasons/{seasonId}`             | `getSeason`      | 200 with the season, its stages, groups, rounds and teams, or 404                          |
+| `PATCH /api/v1/seasons/{seasonId}`           | `updateSeason`   | 200 with the season under its new names, 404, or 409 when a name is taken                  |
+| `DELETE /api/v1/seasons/{seasonId}`          | `deleteSeason`   | 204, or 404. A competition goes with its last season                                       |
+| `POST /api/v1/seasons/{seasonId}/read-teams` | `readTeams`      | 200 with the teams in a text, and the lines it could not use. It saves nothing             |
+| `POST /api/v1/seasons/{seasonId}/teams`      | `addTeams`       | 201 with the teams, all of them or none, or 409 when one is there already                  |
+| `PATCH /api/v1/teams/{teamId}`               | `updateTeam`     | 200 with the team under its new names or in its new group, 404, or 409                     |
+| `DELETE /api/v1/teams/{teamId}`              | `removeTeam`     | 204, or 404                                                                                |
+| `POST /api/v1/devices`                       | `registerDevice` | 201 with the device and its `Location`, or 200 for a known token                           |
+| `DELETE /api/v1/devices/{deviceId}`          | `removeDevice`   | 204, or 404 for a device that is not theirs                                                |
 
-Each of them asks for the session of a person, in the cookie that sign-in sets, and answers 401 without one. No program has a key to the API, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. Every error is a problem in the platform's format, and the docs page at `/api/v1/docs` shows them all.
+Each of them asks for the session of a person, in the cookie that sign-in sets, and answers 401 without one. The routes of the seasons and the teams answer 403 to anyone but the keeper. No program has a key to the API, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. Every error is a problem in the platform's format, and the docs page at `/api/v1/docs` shows them all.
 
 ### The database
 
@@ -184,11 +195,60 @@ const api = createGpoolApiClient({ baseUrl: 'http://gpool-api:3000', headers: { 
 const { data, error } = await api.GET('/api/v1/me');
 ```
 
-The web app has the client twice. `serverApi()` in `apps/gpool-web/src/lib/server-api.ts` is for a page while the server renders it, and calls the API with the person's cookie. `browserApi` in `browser-api.ts` beside it is for a form in the browser, and calls the page's own address through TanStack Query. No page uses them yet, because the pages so far talk to sign-in only.
+The web app has the client twice. `serverApi()` in `apps/gpool-web/src/lib/server-api.ts` is for a page while the server renders it, and calls the API with the person's cookie. `browserApi` in `browser-api.ts` beside it is for a form in the browser, and calls the page's own address through TanStack Query. The keeper's pages use both: they read the seasons on the server, and their forms save from the browser.
 
 In containers the ingress sends `/api` to the API, so the browser's requests reach it at the page's own address. The dev server and the page check have no ingress, so `src/app/api/v1/[...path]/route.ts` of the web app hands those requests on to `API_URL`, as `src/app/api/auth/[...all]/route.ts` does for sign-in.
 
 After a change to `openapi.json`, write the types again with `pnpm --dir packages/gpool-api-client run generate`. A test fails while they differ from the file. The generator runs on TypeScript 5.9.3, because openapi-typescript does not run on TypeScript 7. [Record 0036](https://github.com/zigordev/toolkit/blob/main/docs/adr/0036-the-client-generator-runs-on-its-own-typescript-5.md) says why, and when that ends.
+
+## The match data
+
+A pool will follow one season of a competition, such as the European Championship of 2028. Someone has to enter which teams play in it, and later each match and its result. That is the keeper: the owner, or someone the owner names, who types or pastes the data on pages that nobody else sees. The squads, the matches and the results join these pages next.
+
+### Who the keeper is
+
+`KEEPER_EMAILS` names the keeper by email address, as [record 0004](docs/adr/0004-a-setting-names-the-keeper-of-the-match-data.md) says. A person is the keeper when their address is on that list and confirmed. On this Mac the list holds `keeper@example.com`, so sign up with that address to see the pages.
+
+The API checks it before it looks at the request, in `src/plugins/keeper.ts`: 401 without a session, 403 for anyone else. In the web app, `requireKeeper()` in `src/lib/keeper.ts` asks a visitor to sign in, and answers any other person with the 404 page. The account menu of the keeper has one entry more, Competition data.
+
+### How a competition is kept
+
+| Table          | What one row is                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `competitions` | A competition, with its name in English and in Spanish                                                   |
+| `seasons`      | One edition of it, such as `2028`, and how many teams play in it                                         |
+| `stages`       | A part of a season, in order: a `table`, such as the group stage, or a `knockout`                        |
+| `groups`       | A group of a `table` stage, with its letter and how many teams it holds                                  |
+| `rounds`       | A round of a stage, in order: its kind, such as `matchday` or `semi_finals`, and how many matches it has |
+| `teams`        | A team of one season, with its name in both languages and the group it starts in                         |
+
+When the keeper adds a season, `tournamentPlan()` in `apps/gpool-api/src/features/seasons/formats.ts` turns two answers into its stages, groups and rounds: how many teams play, 16, 24, 32 or 48, and whether there is a match for third place. From then on nothing asks for the format, only for the rows that are there. [Record 0003](docs/adr/0003-the-shape-of-a-competition-is-data.md) says why, and a test keeps a league of 20 teams and 38 matchdays in the same tables.
+
+### How a list of teams is read
+
+`readTeams()` in `apps/gpool-api/src/features/teams/reading.ts` reads what the keeper typed or pasted: one team per line, or several with commas between them. The letter of a group, as in `B`, `Group B` or `Grupo B:`, says where the teams after it belong, on the same line and below. A dash, a bullet or a number at the start of a line is left out.
+
+A name may be in English or in Spanish, with or without its accents. `namesOf()` beside it knows the countries, from Node.js's own list, from the names that football uses, such as Scotland, and from other names that people write, such as Holland, and gives each one in both languages. A name it does not know, such as a club's, stays the same in both, and the page marks it.
+
+The answer holds the teams it understood, and each line that it could not use, with the reason as a code. Below a group that does not exist it names only the line of the group, and leaves its teams out. The page shows both, and offers to save only when no line is left over. It then sends the teams themselves and not the text, so what the keeper saw is what is saved.
+
+| Log event        | Level | Fields              | Written when                                                         |
+| ---------------- | ----- | ------------------- | -------------------------------------------------------------------- |
+| `season.created` | info  | `seasonId`          | The keeper added a season                                            |
+| `season.renamed` | info  | `seasonId`          | The keeper changed the name of a season or of its competition        |
+| `season.deleted` | info  | `seasonId`          | The keeper deleted a season, with everything in it                   |
+| `teams.added`    | info  | `seasonId`, `count` | The keeper added teams to a season                                   |
+| `team.updated`   | info  | `teamId`            | The keeper changed the names of a team, or moved it to another group |
+| `team.removed`   | info  | `teamId`            | The keeper removed a team from its season                            |
+
+### Live updates
+
+A page of the keeper that is open hears at once when a season or one of its teams changes, in another tab, on another device or through the API, and shows the change without a reload. [`@zigordev/live`](https://github.com/zigordev/toolkit/blob/main/packages/live/README.md) carries it, as [record 0044](https://github.com/zigordev/toolkit/blob/main/docs/adr/0044-live-updates-reach-pages-as-server-sent-events.md) says.
+
+- The API adds `GET /api/v1/live` when sign-in is on, in `apps/gpool-api/src/plugins/live.ts`. It has one channel so far, `seasons`, and only the keeper hears it.
+- Each write of a season or a team runs in a transaction that also sends a notice, with `announceSeason()` in `src/features/seasons/live.ts`: `season.created`, `season.updated` or `season.deleted`, with the season's id. A change to a team is a `season.updated`.
+- The web app's `apps/gpool-web/src/app/[locale]/data/live-seasons.client.tsx` keeps the stream open on the list and on a season's page, and asks the server for the page again on any change. The pages with a form do not listen, so nothing moves while the keeper types.
+- The page check proves it on the built app: the stand-in API changes a season and sends the change, and the list shows the new name.
 
 ## The phones for push
 
@@ -312,13 +372,20 @@ It makes every file of the logo again, for each app, and records them in `logo/m
 
 ## The pages and their security
 
-Every page wears the design system, `@zigordev/ui`, and follows the person's light or dark setting. The language layout, `src/app/[locale]/layout.tsx`, draws the design system's app shell: a skip link, a top bar with the product's name and the language selector, the main places, Home and Account, in a bar at the bottom of a phone and in a rail beside the content on a wider screen, and one `<main>`. The top bar has no search, as [record 0079](https://github.com/zigordev/toolkit/blob/main/docs/adr/0079-the-template-has-no-command-palette.md) says. The language selector opens the app's languages, each named in its own language, signed in or not. Once signed in, the account menu beside it holds light or dark, the account page and sign out. The forms use React Hook Form with the Zod schemas of `apps/gpool-web/src/lib/forms.ts`, so a field that fails says why under it, in the person's language. [Web apps](https://github.com/zigordev/toolkit/blob/main/docs/handbook/web-apps.md) explains each part.
+Every page wears the design system, `@zigordev/ui`, and follows the person's light or dark setting. The language layout, `src/app/[locale]/layout.tsx`, draws the design system's app shell: a skip link, a top bar with the product's name and the language selector, the main places, Home and Account, in a bar at the bottom of a phone and in a rail beside the content on a wider screen, and one `<main>`. The top bar has no search, as [record 0079](https://github.com/zigordev/toolkit/blob/main/docs/adr/0079-the-template-has-no-command-palette.md) says. The language selector opens the app's languages, each named in its own language, signed in or not. Once signed in, the account menu beside it holds light or dark, the account page and sign out, and for the keeper the competition data too. The forms use React Hook Form with the Zod schemas of `apps/gpool-web/src/lib/forms.ts`, so a field that fails says why under it, in the person's language. [Web apps](https://github.com/zigordev/toolkit/blob/main/docs/handbook/web-apps.md) explains each part.
 
 `apps/gpool-web/src/proxy.ts` gives every page a content security policy with a fresh nonce: only scripts and styles that carry it run, from the page's own address, and nothing may show the page in a frame. So every page is rendered per request. The app has its own 404 page and error page, in both languages, because those of Next.js set inline styles.
 
-`pnpm test:browser`, from the root, runs the web app's browser tests and then its page check, in Chromium. The browser tests render each form and the account's buttons, click and type as a person would, and cover every module named `*.client.tsx`, which `pnpm check` leaves out of its coverage, against the same floor of 90%. The page check starts the web app from its build with a stand-in for the API, and opens every page: in English and Spanish, in light and in dark. It fails on any finding of axe, on anything the policy blocks and on any error in the browser. The pipeline's Browser job runs both on every pull request. Run `pnpm build` first.
+`pnpm test:browser`, from the root, runs the web app's browser tests and then its page check, in Chromium. The browser tests render each form and the account's buttons, click and type as a person would, and cover every module named `*.client.tsx`, which `pnpm check` leaves out of its coverage, against the same floor of 90%. The page check starts the web app from its build with a stand-in for the API, and opens every page as the person it is for: in English and Spanish, in light and in dark. It fails on any finding of axe, on anything the policy blocks and on any error in the browser. The pipeline's Browser job runs both on every pull request. Run `pnpm build` first.
 
-`pnpm test:journeys` runs the journey, `apps/gpool-web/journeys/sign-in.test.ts`, in Chromium, against the product's own containers behind the ingress at `http://gpool.localhost`, so start them first with `pnpm local:up`. It makes an account on a `journeys.example` address through the API and confirms it in the database. Then it signs in, reads who is signed in on the account page, signs out, and checks that the account page asks to sign in again. It deletes the account at the end. It proves the wiring that every product keeps: the ingress, the session cookie, the web app's calls to the API, and the database. It does not test each page, which the page check does. On the way it measures LCP, INP and CLS on each page it loads, prints them, and fails above the thresholds that web.dev calls good: 2.5 seconds, 200 milliseconds and 0.1. A product adds journeys of its own beside it, as [record 0076](https://github.com/zigordev/toolkit/blob/main/docs/adr/0076-the-template-tests-its-web-app-with-one-journey-and-a-speed-check.md) says. The pipeline's Journeys job runs it on every pull request. Chromium has to be installed once: `pnpm exec playwright install chromium`.
+`pnpm test:journeys` runs the journeys in `apps/gpool-web/journeys/`, in Chromium, against the product's own containers behind the ingress at `http://gpool.localhost`, so start them first with `pnpm local:up`. Each makes an account on a `journeys.example` address through the API, confirms it in the database, and deletes it at the end.
+
+| Journey           | What it walks                                                                                                                                                                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sign-in.test.ts` | Signs in, reads who is signed in on the account page, signs out, and checks that the account page asks to sign in again. It proves the wiring that every product keeps: the ingress, the session cookie, the web app's calls to the API, and the database |
+| `keeper.test.ts`  | Signs in as the keeper, adds the competition "Journey Cup", pastes six teams, moves one to another group, and deletes the season. It touches no other competition. `compose.local.yaml` names its address in `KEEPER_EMAILS`                              |
+
+They do not test each page, which the page check does. On the way they measure LCP, INP and CLS on the pages they load, print them, and fail above the thresholds that web.dev calls good: 2.5 seconds, 200 milliseconds and 0.1. [Record 0076](https://github.com/zigordev/toolkit/blob/main/docs/adr/0076-the-template-tests-its-web-app-with-one-journey-and-a-speed-check.md) says why the template has one of them and a product adds its own. The pipeline's Journeys job runs them on every pull request. Chromium has to be installed once: `pnpm exec playwright install chromium`.
 
 Browser monitoring starts on every page once `RUM_URL` names a path on the product's own address. The compose files set it to `/rum`, which platform's shared services route to Alloy's Faro receiver on every address, the laptop's from `@zigordev/stack` 1.11.0 on. [`@zigordev/rum`](https://github.com/zigordev/toolkit/blob/main/packages/rum/README.md) runs Grafana Faro and keeps every query, user and console line in the browser. The app tracks no interaction yet. The first one joins the list in `apps/gpool-web/src/lib/interactions.ts`, in the pull request that records it.
 
@@ -413,7 +480,7 @@ the compose files
   kept    7  every other image is pinned by its digest: postgres
   kept    7  every long-running service restarts unless stopped, and a job never does
   kept    7  gpool-api and gpool-web drain before they stop: no fixed name or port, /tmp in memory, and the pre-stop hook of docker-rollout
-  kept    7  .env.production.example names 3 secrets, with no value, and the compose files use no other
+  kept    7  .env.production.example names 4 secrets, with no value, and the compose files use no other
   kept    7  compose.production.yaml routes gpool-api and gpool-web to gpool.zigordev.com
   kept    7  gpool-postgres carries the label com.zigordev.backup: postgres, so the backup on the host finds it
 gpool-api

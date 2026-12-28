@@ -400,6 +400,18 @@ describe('gpool-api and the broker', () => {
   });
 });
 
+describe('the keeper of the match data', () => {
+  const development = parseEnv(readFileSync(`${folder}apps/gpool-api/.env.development`, 'utf8'));
+
+  it('is a made-up address on the laptop, with one for the journey, and in production the one that the owner stored', () => {
+    expect(laptop.services['gpool-api']?.environment?.KEEPER_EMAILS).toBe(
+      'keeper@example.com,keeper@journeys.example'
+    );
+    expect(development.KEEPER_EMAILS).toBe('keeper@example.com');
+    expect(production.services['gpool-api']?.environment?.KEEPER_EMAILS).toBe('');
+  });
+});
+
 describe('gpool-web and browser monitoring', () => {
   it("sends what Faro measures to /rum on the product's own address, which platform routes to Alloy's receiver", () => {
     expect(everywhere.services['gpool-web']?.environment?.RUM_URL).toBe('/rum');
@@ -413,7 +425,12 @@ describe('the secrets of production', () => {
     const example = parseEnv(readFileSync(`${folder}.env.production.example`, 'utf8'));
 
     expect(new Set(Object.keys(example))).toEqual(
-      new Set(['KAFKA_PASSWORD', 'POSTGRES_PASSWORD', 'GPOOL_API_DATABASE_PASSWORD'])
+      new Set([
+        'KAFKA_PASSWORD',
+        'POSTGRES_PASSWORD',
+        'GPOOL_API_DATABASE_PASSWORD',
+        'KEEPER_EMAILS',
+      ])
     );
     expect(Object.values(example).every((value) => value === '')).toBe(true);
   });

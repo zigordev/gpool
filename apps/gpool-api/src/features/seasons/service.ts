@@ -1,0 +1,120 @@
+import {
+  conflict,
+  decodeCursor,
+  invalidFields,
+  notFound,
+  type Page,
+  pageOf,
+  parseSort,
+} from '@zigordev/api';
+import { breaksUnique } from '../../db/errors.ts';
+import { toTeam } from '../teams/service.ts';
+import { tournamentPlan } from './formats.ts';
+import type { SeasonParts, SeasonRow, SeasonsRepository } from './repository.ts';
+import type {
+  CreateSeason,
+  ListSeasons,
+  Season,
+  SeasonChange,
+  SeasonDetail,
+  Stage,
+} from './schemas.ts';
+
+function toSeason(row: SeasonRow): Season {
+  return {
+    id: row.id,
+    name: row.name,
+    competition: {
+      id: row.competitionId,
+      names: { en: row.competitionNameEn, es: row.competitionNameEs },
+    },
+    teamCount: row.teamCount,
+    knownTeams: row.knownTeams,
+    matchCount: row.matchCount,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toStages(parts: SeasonParts): Stage[] {
+  return parts.stages.map((stage) => ({
+    id: stage.id,
+    kind: stage.kind,
+    groups: parts.groups
+      .filter((group) => group.stageId === stage.id)
+      .map(({ id, name, teamCount }) => ({ id, name, teamCount })),
+    rounds: parts.rounds
+      .filter((round) => round.stageId === stage.id)
+      .map(({ id, kind, position, matchCount }) => ({ id, kind, position, matchCount })),
+  }));
+}
+
+function missing(seasonId: string): Error {
+  return notFound('season.not_found', 'No season has this id.', { seasonId });
+}
+
+async function unlessTaken<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (breaksUnique(error, 'competitions_name_en_key')) {
+      throw conflict('competition.exists', 'Another competition has this English name.');
+    }
+    if (breaksUnique(error, 'seasons_competition_id_name_key')) {
+      throw conflict('season.exists', 'Another season of this competition has this name.');
+    }
+    throw error;
+  }
+}
+
+export function seasonsService(repository: SeasonsRepository) {
+  async function get(seasonId: string): Promise<SeasonDetail> {
+    const row = await repository.find(seasonId);
+    if (row === undefined) {
+      throw missing(seasonId);
+    }
+    const parts = await repository.partsOf(seasonId);
+    return { ...toSeason(row), stages: toStages(parts), teams: parts.teams.map(toTeam) };
+  }
+
+  return {
+    get,
+    async list(query: ListSeasons): Promise<Page<Season>> {
+      const { field, direction } = parseSort(query.sort);
+      const rows = await repository.list({
+        direction,
+        after: query.cursor === undefined ? undefined : decodeCursor(query.cursor, query.sort, 2),
+        limit: query.limit,
+      });
+      return pageOf(rows.map(toSeason), query.limit, query.sort, (season) => [
+        season[field],
+        season.id,
+      ]);
+    },
+    async create(season: CreateSeason): Promise<SeasonDetail> {
+      const { competitionId, format } = season;
+      if (competitionId !== undefined && !(await repository.hasCompetition(competitionId))) {
+        throw invalidFields([
+          {
+            in: 'body',
+            pointer: '/competitionId',
+            code: 'unknown_competition',
+            detail: 'is no competition that Gpool holds',
+          },
+        ]);
+      }
+      return get(await unlessTaken(() => repository.create(season, tournamentPlan(format))));
+    },
+    async update(seasonId: string, change: SeasonChange): Promise<SeasonDetail> {
+      if (!(await unlessTaken(() => repository.update(seasonId, change)))) {
+        throw missing(seasonId);
+      }
+      return get(seasonId);
+    },
+    async remove(seasonId: string): Promise<void> {
+      if (!(await repository.remove(seasonId))) {
+        throw missing(seasonId);
+      }
+    },
+  };
+}
