@@ -70,6 +70,10 @@ describe('editing a team', () => {
     await expect.element(page.getByText(t('fields.teamExists'))).toBeVisible();
     await expect.element(field(t('team.nameEn'))).toHaveFocus();
 
+    api.update.mockRejectedValueOnce({ status: 409, code: 'team.has_matches' });
+    await userEvent.click(save);
+    await expect.element(page.getByRole('alert')).toHaveTextContent(t('team.hasMatches'));
+
     api.update.mockRejectedValueOnce(new Error('offline'));
     await userEvent.click(save);
     await expect.element(page.getByRole('alert')).toHaveTextContent(t('team.failed'));
@@ -100,5 +104,19 @@ describe('removing a team', () => {
     await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith(`/data/${euro.id}`));
     expect(api.remove).toHaveBeenCalledWith(path);
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ status: 409, code: 'team.has_matches' }, 'team.hasMatches'],
+    [new Error('offline'), 'team.removeFailed'],
+  ] as const)('says why the team stays: %o', async (error, text) => {
+    api.remove.mockRejectedValueOnce(error);
+    await render(<RemoveTeam seasonId={euro.id} teamId={spain.id} name="Spain" />);
+
+    await userEvent.click(page.getByRole('button', { name: t('team.remove') }));
+    await userEvent.click(page.getByRole('button', { name: t('team.removeForGood') }));
+
+    await expect.element(page.getByText(t(text))).toBeVisible();
+    expect(router.push).not.toHaveBeenCalled();
   });
 });

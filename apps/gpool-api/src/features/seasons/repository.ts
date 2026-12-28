@@ -1,9 +1,20 @@
 import { afterCursor, type CursorValue, keysetOrder, type SortDirection } from '@zigordev/api';
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, notExists, sql } from 'drizzle-orm';
-import { competitions, groups, players, rounds, seasons, stages, teams } from '../../db/schema.ts';
+import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import {
+  competitions,
+  groups,
+  matches,
+  players,
+  rounds,
+  seasons,
+  stages,
+  teams,
+} from '../../db/schema.ts';
+import { lacksResult, matchesWithoutResult, roundsOfSeason } from '../matches/repository.ts';
 import type { SeasonPlan } from './formats.ts';
 import { announceSeason } from './live.ts';
+import { lockSeason } from './lock.ts';
 import type { SeasonChange } from './schemas.ts';
 
 export interface SeasonListing {
@@ -37,6 +48,10 @@ function seasonRows(db: Database) {
       teamCount: seasons.teamCount,
       knownTeams: db.$count(teams, eq(teams.seasonId, seasons.id)),
       matchCount: sql<number>`(select coalesce(sum(${rounds.matchCount}), 0)::int from ${rounds} inner join ${stages} on ${stages.id} = ${rounds.stageId} where ${stages.seasonId} = ${seasons.id})`,
+      missingResults: db.$count(
+        matches,
+        and(inArray(matches.roundId, roundsOfSeason(db, seasons.id)), lacksResult(db))
+      ),
       createdAt: seasons.createdAt,
       updatedAt: seasons.updatedAt,
     })
@@ -59,7 +74,7 @@ export function seasonsRepository(db: Database) {
     },
     async partsOf(seasonId: string) {
       const ofSeason = eq(stages.seasonId, seasonId);
-      const [stageRows, groupRows, roundRows, teamRows] = await Promise.all([
+      const [stageRows, groupRows, roundRows, teamRows, unplayed] = await Promise.all([
         db.select().from(stages).where(ofSeason).orderBy(asc(stages.position)),
         db
           .select({ group: groups })
@@ -68,7 +83,14 @@ export function seasonsRepository(db: Database) {
           .where(ofSeason)
           .orderBy(asc(groups.position)),
         db
-          .select({ round: rounds })
+          .select({
+            round: rounds,
+            knownMatches: db.$count(matches, eq(matches.roundId, rounds.id)),
+            missingResults: db.$count(
+              matches,
+              and(eq(matches.roundId, rounds.id), lacksResult(db))
+            ),
+          })
           .from(rounds)
           .innerJoin(stages, eq(stages.id, rounds.stageId))
           .where(ofSeason)
@@ -78,12 +100,14 @@ export function seasonsRepository(db: Database) {
           .from(teams)
           .where(eq(teams.seasonId, seasonId))
           .orderBy(asc(teams.id)),
+        matchesWithoutResult(db, seasonId),
       ]);
       return {
         stages: stageRows,
         groups: groupRows.map(({ group }) => group),
-        rounds: roundRows.map(({ round }) => round),
+        rounds: roundRows.map(({ round, ...counts }) => ({ ...round, ...counts })),
         teams: teamRows,
+        matchesWithoutResult: unplayed,
       };
     },
     async hasCompetition(competitionId: string): Promise<boolean> {
@@ -153,6 +177,8 @@ export function seasonsRepository(db: Database) {
     },
     async remove(seasonId: string): Promise<boolean> {
       return db.transaction(async (tx) => {
+        await lockSeason(tx, seasonId);
+        await tx.delete(matches).where(inArray(matches.roundId, roundsOfSeason(tx, seasonId)));
         const [season] = await tx
           .delete(seasons)
           .where(eq(seasons.id, seasonId))

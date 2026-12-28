@@ -1,6 +1,7 @@
 {
   "extends": "@zigordev/dev/tsconfig/node.json",
   "compilerOptions": {
+    "lib": ["es2024", "esnext.temporal"],
     "noEmit": true
   }
 }

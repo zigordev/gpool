@@ -2,6 +2,7 @@ import type { Database } from '@zigordev/events';
 import { asc, eq, sql } from 'drizzle-orm';
 import { players, teams } from '../../db/schema.ts';
 import { announceSeason } from '../seasons/live.ts';
+import { lockSeason } from '../seasons/lock.ts';
 import type { NewPlayer, PlayerChange } from './schemas.ts';
 
 export type PlayerRow = typeof players.$inferSelect;
@@ -20,6 +21,13 @@ export function playersRepository(db: Database) {
   return {
     async hasTeam(teamId: string): Promise<boolean> {
       return (await db.$count(teams, eq(teams.id, teamId))) > 0;
+    },
+    async teamOf(playerId: string): Promise<string | undefined> {
+      const [player] = await db
+        .select({ teamId: players.teamId })
+        .from(players)
+        .where(eq(players.id, playerId));
+      return player?.teamId;
     },
     async squadOf(teamId: string): Promise<PlayerRow[]> {
       return db
@@ -63,14 +71,23 @@ export function playersRepository(db: Database) {
     },
     async remove(playerId: string): Promise<boolean> {
       return db.transaction(async (tx) => {
-        const [player] = await tx
-          .delete(players)
-          .where(eq(players.id, playerId))
-          .returning({ teamId: players.teamId });
-        if (player === undefined) {
+        const [team] = await tx
+          .select({ seasonId: teams.seasonId })
+          .from(teams)
+          .innerJoin(players, eq(players.teamId, teams.id))
+          .where(eq(players.id, playerId));
+        if (team === undefined) {
           return false;
         }
-        await announceSquad(tx, player.teamId);
+        await lockSeason(tx, team.seasonId);
+        const removed = await tx
+          .delete(players)
+          .where(eq(players.id, playerId))
+          .returning({ id: players.id });
+        if (removed.length === 0) {
+          return false;
+        }
+        await announceSeason(tx, 'season.updated', team.seasonId);
         return true;
       });
     },

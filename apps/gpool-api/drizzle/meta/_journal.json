@@ -64,6 +64,13 @@
       "when": 1798480816190,
       "tag": "0008_add_players",
       "breakpoints": false
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798484045548,
+      "tag": "0009_add_matches_and_results",
+      "breakpoints": false
     }
   ]
 }

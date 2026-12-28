@@ -121,6 +121,9 @@ export function RemovePlayer({ seasonId, teamId, player, teamName }: RemovePlaye
         failed: t('removeFailed'),
       }}
       onConfirm={removeThem}
+      refusalOf={(error) =>
+        problemCode(error) === 'player.in_results' ? t('inResults') : undefined
+      }
     />
   );
 }

@@ -18,8 +18,31 @@ import {
   chromium,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type PlayersReading, type TeamsReading, teamPath } from '../src/lib/seasons.ts';
-import { euro, league, listed, pedri, simon, spain, squadOfSpain } from '../test/seasons.ts';
+import {
+  type MatchesReading,
+  matchPath,
+  type PlayersReading,
+  roundPath,
+  type TeamsReading,
+  teamPath,
+} from '../src/lib/seasons.ts';
+import {
+  euro,
+  final,
+  finalDetail,
+  finals,
+  league,
+  listed,
+  matchesReading,
+  opener,
+  openerDetail,
+  pedri,
+  portugal,
+  simon,
+  spain,
+  squadOfPortugal,
+  squadOfSpain,
+} from '../test/seasons.ts';
 import { textsIn } from '../test/texts.ts';
 
 declare global {
@@ -69,6 +92,24 @@ const playersReading: PlayersReading = {
   problems: [{ line: 3, text: 'Reserves', code: 'position_unknown' }],
 };
 
+const calendarReading: MatchesReading = {
+  ...matchesReading,
+  problems: [{ line: 4, text: 'Spain - Italy', code: 'time_missing' }],
+};
+
+const forKeepers = new Map<string, unknown>([
+  [`/api/v1/seasons/${euro.id}`, euro],
+  [`/api/v1/seasons/${league.id}`, league],
+  [`/api/v1/seasons/${euro.id}/read-teams`, teamsReading],
+  [`/api/v1/seasons/${euro.id}/read-matches`, calendarReading],
+  [`/api/v1/teams/${spain.id}`, squadOfSpain],
+  [`/api/v1/teams/${portugal.id}`, squadOfPortugal],
+  [`/api/v1/teams/${spain.id}/read-players`, playersReading],
+  [`/api/v1/rounds/${finals.id}`, finals],
+  [`/api/v1/matches/${opener.id}`, openerDetail],
+  [`/api/v1/matches/${final.id}`, finalDetail],
+]);
+
 type Visitor = 'nobody' | 'person' | 'keeper';
 
 interface Visit {
@@ -95,6 +136,10 @@ const visits: readonly Visit[] = [
   { path: `${teamPath(euro.id, spain.id)}/edit`, as: 'keeper', status: 200 },
   { path: `${teamPath(euro.id, spain.id)}/players/new`, as: 'keeper', status: 200 },
   { path: `${teamPath(euro.id, spain.id)}/players/${simon.id}`, as: 'keeper', status: 200 },
+  { path: `/data/${euro.id}/matches/new`, as: 'keeper', status: 200 },
+  { path: roundPath(euro.id, finals.id), as: 'keeper', status: 200 },
+  { path: matchPath(euro.id, final.id), as: 'keeper', status: 200 },
+  { path: `${matchPath(euro.id, opener.id)}/edit`, as: 'keeper', status: 200 },
   { path: '/no-such-page', as: 'nobody', status: 404 },
 ];
 
@@ -116,6 +161,23 @@ let app: ChildProcess;
 let output = '';
 let base = '';
 let browser: Browser;
+
+async function streamOpened(): Promise<void> {
+  await expect.poll(() => streams.size, { timeout: 10_000, interval: 50 }).toBe(1);
+}
+
+function announce(): void {
+  const change = { channel: 'seasons', changes: [{ type: 'season.updated', id: euro.id }] };
+  for (const stream of streams) {
+    stream.write(`event: change\ndata: ${JSON.stringify(change)}\n\n`);
+  }
+}
+
+function closeStreams(): void {
+  for (const stream of streams) {
+    stream.end();
+  }
+}
 
 function answer(response: ServerResponse, body: unknown, status = 200): void {
   response.writeHead(status, { 'content-type': 'application/json' });
@@ -151,16 +213,8 @@ function standInApi(): Server {
       }
     } else if (path === '/api/v1/seasons' && keeper) {
       answer(response, { items: seasons.map(listed), nextCursor: 'older' });
-    } else if (path === `/api/v1/seasons/${euro.id}` && keeper) {
-      answer(response, euro);
-    } else if (path === `/api/v1/seasons/${league.id}` && keeper) {
-      answer(response, league);
-    } else if (path === `/api/v1/seasons/${euro.id}/read-teams` && keeper) {
-      answer(response, teamsReading);
-    } else if (path === `/api/v1/teams/${spain.id}` && keeper) {
-      answer(response, squadOfSpain);
-    } else if (path === `/api/v1/teams/${spain.id}/read-players` && keeper) {
-      answer(response, playersReading);
+    } else if (forKeepers.has(path) && keeper) {
+      answer(response, forKeepers.get(path));
     } else {
       response.writeHead(404);
       response.end();
@@ -538,7 +592,8 @@ describe('a squad', () => {
       await page.goto(`${base}/es/data/${euro.id}`, { waitUntil: 'networkidle' });
 
       const t = textsIn('es');
-      await page.getByRole('link', { name: spain.names.es }).click();
+      const { en, es } = spain.names;
+      await page.getByRole('link', { name: `${es} ${en}` }).click();
       await page.getByRole('link', { name: pedri.name }).waitFor();
       const starts = await page
         .locator('.ds-list-row__title')
@@ -571,6 +626,50 @@ describe('a squad', () => {
   });
 });
 
+describe('the matches', () => {
+  it("show their kick-off in the browser's time zone, and what a pasted list holds, under the policy", async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      timezoneId: 'America/Bogota',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'keeper', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/es/data/${euro.id}`, { waitUntil: 'networkidle' });
+
+      const t = textsIn('es');
+      await page.getByText('vie, 12 jun, 14:00').waitFor();
+      const cookie = (await context.cookies()).find(({ name }) => name === 'gpool.time-zone');
+      expect(decodeURIComponent(cookie?.value ?? '')).toBe('America/Bogota');
+      expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
+
+      await page.getByRole('link', { name: t('season.addMatches') }).click();
+      await page.getByRole('textbox', { name: t('matchList.label') }).fill('a calendar');
+      await page.getByRole('button', { name: t('pasteList.check') }).click();
+
+      const problem = t('matchList.timeMissing', { line: 4, text: 'Spain - Italy' });
+      await page.getByRole('alert').getByText(problem).waitFor();
+      await page.getByText('sáb, 10 jun 2028, 11:00').waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBe(true);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('live updates', () => {
   it('refresh the competition data when the API says that a season changed, through the proxy, and keep its title', async () => {
     const context = await watchedContext({ locale: 'en' });
@@ -578,11 +677,7 @@ describe('live updates', () => {
     const page = await context.newPage();
     try {
       await page.goto(`${base}/data`, { waitUntil: 'domcontentloaded' });
-      const deadline = Date.now() + 10_000;
-      while (streams.size === 0 && Date.now() < deadline) {
-        await page.waitForTimeout(50);
-      }
-      expect(streams.size).toBe(1);
+      await streamOpened();
       await page.evaluate(() => {
         window.titles = [document.title];
         new MutationObserver(() => {
@@ -593,10 +688,7 @@ describe('live updates', () => {
       });
 
       seasons = [{ ...euro, name: '2032' }];
-      const change = { channel: 'seasons', changes: [{ type: 'season.updated', id: euro.id }] };
-      for (const stream of streams) {
-        stream.write(`event: change\ndata: ${JSON.stringify(change)}\n\n`);
-      }
+      announce();
 
       await page.getByText('European Championship 2032').waitFor({ timeout: 10_000 });
       await page.waitForTimeout(500);
@@ -604,9 +696,42 @@ describe('live updates', () => {
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       seasons = [euro, league];
-      for (const stream of streams) {
-        stream.end();
-      }
+      closeStreams();
+      await context.close();
+    }
+  });
+
+  it('leave what the keeper enters on a match alone, until the match has another result', async () => {
+    const address = `/api/v1/matches/${opener.id}`;
+    const context = await watchedContext({ locale: 'en', timezoneId: 'UTC' });
+    await context.addCookies([{ name: sessionCookie, value: 'keeper-who-stays', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}${matchPath(euro.id, opener.id)}`, { waitUntil: 'domcontentloaded' });
+      await streamOpened();
+      const t = textsIn('en');
+      const team = spain.names.en;
+      const goals = page.getByRole('textbox', { name: t('result.goals', { team }) });
+      await page.getByRole('button', { name: t('result.moreGoals', { team }) }).click();
+      expect(await goals.inputValue()).toBe('0');
+
+      forKeepers.set(address, { ...openerDetail, kickOff: '2026-06-12T20:15:00.000Z' });
+      announce();
+      await page.getByText('20:15').waitFor({ timeout: 10_000 });
+      expect(await goals.inputValue()).toBe('0');
+
+      const result = { afterExtraTime: null, shootOut: null, bestPlayerId: null };
+      forKeepers.set(address, {
+        ...openerDetail,
+        result: { ...result, afterNinetyMinutes: { home: 3, away: 1 } },
+      });
+      announce();
+      await page.getByRole('button', { name: t('result.remove') }).waitFor({ timeout: 10_000 });
+      expect(await goals.inputValue()).toBe('3');
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      forKeepers.set(address, openerDetail);
+      closeStreams();
       await context.close();
     }
   });

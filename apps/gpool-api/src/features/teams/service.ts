@@ -1,10 +1,12 @@
 import { conflict, type FieldError, invalidFields, notFound } from '@zigordev/api';
-import { breaksUnique } from '../../db/errors.ts';
+import { breaksReference, breaksUnique } from '../../db/errors.ts';
 import type { PlayersRepository } from '../players/repository.ts';
 import { toPlayer } from '../players/service.ts';
 import { readTeams } from './reading.ts';
 import type { TeamRow, TeamsRepository } from './repository.ts';
 import type { NewTeam, Team, TeamChange, TeamDetail, TeamsReading } from './schemas.ts';
+
+const matchColumns = ['home_team_id', 'away_team_id'];
 
 export function toTeam(row: TeamRow): Team {
   return { id: row.id, groupId: row.groupId, names: { en: row.nameEn, es: row.nameEs } };
@@ -12,6 +14,10 @@ export function toTeam(row: TeamRow): Team {
 
 function missing(teamId: string): Error {
   return notFound('team.not_found', 'No team has this id.', { teamId });
+}
+
+function hasMatches(teamId: string): Error {
+  return conflict('team.has_matches', 'This team has matches already.', { teamId });
 }
 
 async function unlessTaken<T>(write: () => Promise<T>): Promise<T> {
@@ -91,15 +97,22 @@ export function teamsService(
       if (change.groupId !== undefined) {
         await checkGroups(team.seasonId, [{ pointer: '/groupId', groupId: change.groupId }]);
       }
-      const changed = await unlessTaken(() => repository.update(teamId, change));
+      const changed = await unlessTaken(() => repository.update(team, change));
       if (changed === undefined) {
-        throw missing(teamId);
+        throw (await repository.find(teamId)) === undefined ? missing(teamId) : hasMatches(teamId);
       }
       return toTeam(changed);
     },
     async remove(teamId: string): Promise<void> {
-      if (!(await repository.remove(teamId))) {
-        throw missing(teamId);
+      const team = await repository.find(teamId);
+      try {
+        if (team === undefined || !(await repository.remove(team))) {
+          throw missing(teamId);
+        }
+      } catch (error) {
+        throw matchColumns.some((column) => breaksReference(error, `matches_${column}_teams_id_fk`))
+          ? hasMatches(teamId)
+          : error;
       }
     },
   };

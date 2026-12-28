@@ -55,6 +55,7 @@ const shirtNumber = z
   .regex(/^(?:[1-9]\d?)?$/, { error: 'shirt-number' })
   .transform((digits) => (digits === '' ? null : Number(digits)));
 export const playerFields = z.object({ name: filled.max(longest.player), shirtNumber });
+export const kickOffFields = z.object({ kickOff: filled });
 
 export type SignInValues = z.output<typeof signInFields>;
 export type SignUpValues = z.output<typeof signUpFields>;

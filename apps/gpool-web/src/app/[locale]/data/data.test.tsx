@@ -8,17 +8,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../../test/locale.ts';
 import {
   euro,
+  final,
+  finalDetail,
+  finals,
   league,
   listed,
+  matchday,
+  opener,
+  openerDetail,
   pedri,
+  portugal,
   raya,
+  ronaldo,
+  semiFinal,
+  semiFinalDetail,
   simon,
   spain,
+  squadOfPortugal,
   squadOfSpain,
 } from '../../../../test/seasons.ts';
 import { asHtml, textsIn } from '../../../../test/texts.ts';
 import { messagesOf } from '../../../i18n/messages.ts';
-import { type SeasonDetail, type TeamDetail, teamPath } from '../../../lib/seasons.ts';
+import {
+  type MatchDetail,
+  matchPath,
+  type RoundDetail,
+  roundPath,
+  type SeasonDetail,
+  type TeamDetail,
+  teamPath,
+} from '../../../lib/seasons.ts';
 
 const keeper = vi.hoisted(() => ({ requireKeeper: vi.fn(async (_returnTo: string) => {}) }));
 const log = vi.hoisted(() => ({ warn: vi.fn() }));
@@ -91,17 +110,25 @@ describe('the list of competitions', () => {
     return render(await CompetitionData({ searchParams: Promise.resolve(search) }));
   }
 
-  it('is for the keeper, and says which season still lacks teams', async () => {
-    answer = (response) => json(response, 200, { items: [listed(euro), listed(league)] });
+  it('is for the keeper, and says which season still lacks results or teams', async () => {
+    const played = { ...listed(euro), id: league.id };
+    const young = { ...listed(euro), missingResults: 0 };
+    answer = (response) => json(response, 200, { items: [young, played, listed(league)] });
 
     const html = await list();
 
     expect(keeper.requireKeeper).toHaveBeenCalledWith('/data');
     expect(seen).toEqual([{ path: '/api/v1/seasons', cookie: 'gpool.session_token=abc' }]);
-    expect(linksIn(html)).toEqual(['/data/new', `/data/${euro.id}`, `/data/${league.id}`]);
+    expect(linksIn(html)).toEqual([
+      '/data/new',
+      `/data/${euro.id}`,
+      `/data/${league.id}`,
+      `/data/${league.id}`,
+    ]);
     expect(textOf(html)).toContain(
       'European Championship 2028 16 teams and 32 matches 2 of 16 teams'
     );
+    expect(textOf(html)).toContain('16 teams and 32 matches One result missing');
     expect(textOf(html)).toContain('First Division 2028-29 2 teams and 2 matches All teams');
   });
 
@@ -111,7 +138,7 @@ describe('the list of competitions', () => {
 
     const html = await list();
 
-    expect(textOf(html)).toContain('Eurocopa 2028 16 equipos y 32 partidos 2 de 16 equipos');
+    expect(textOf(html)).toContain('Eurocopa 2028 16 equipos y 32 partidos Falta un resultado');
     expect(linksIn(html)).toEqual(['/es/data/new', `/es/data/${euro.id}`]);
   });
 
@@ -153,30 +180,64 @@ describe('one season', () => {
     return render(await SeasonPage({ params: Promise.resolve({ seasonId: season.id }) }));
   }
 
-  it('shows its teams by group, with their other name, and its rounds with their matches', async () => {
+  it('shows the missing results first, then its teams by group and its rounds', async () => {
     const html = await one();
     const text = textOf(html);
 
     expect(keeper.requireKeeper).toHaveBeenCalledWith(`/data/${euro.id}`);
     expect(html).toContain('<h1 class="ds-page-header__title">European Championship 2028</h1>');
-    expect(text).toContain('Teams 2 of 16 Matches 32');
+    expect(text).toContain('Teams 2 of 16 Matches 3 of 32 Missing results Spain – Portugal');
+    expect(text).toContain('Fri, Jun 12, 19:00 Teams Add teams');
     expect(text).toContain(
       'Group A 2 of 4 Spain España 3 players Portugal No players yet Group B 0 of 4 No team yet'
     );
-    expect(text).toContain('Matchday 3 8 matches Quarter-finals 4 matches');
-    expect(text).toContain('Final 1 match');
+    expect(text).toContain(
+      'Rounds Add matches Matchday 1 1 of 8 matches One result missing Matchday 2 0 of 8 matches'
+    );
+    expect(text).toContain('Final 1 of 1 match');
     expect(linksIn(html)).toEqual([
       '/data',
       `/data/${euro.id}/edit`,
+      matchPath(euro.id, opener.id),
       `/data/${euro.id}/teams/new`,
       teamPath(euro.id, spain.id),
-      teamPath(euro.id, euro.teams[1]?.id ?? ''),
+      teamPath(euro.id, portugal.id),
+      `/data/${euro.id}/matches/new`,
+      ...euro.stages.flatMap(({ rounds }) => rounds.map(({ id }) => roundPath(euro.id, id))),
       `/data/new?from=${euro.id}`,
     ]);
   });
 
+  it('names eight matches without a result at most, and counts the rest', async () => {
+    const waiting = (count: number) => ({
+      ...euro,
+      matchesWithoutResult: Array.from({ length: count }, (_, at) => ({
+        ...opener,
+        id: `match-${at}`,
+      })),
+    });
+
+    expect(textOf(await one(waiting(8)))).not.toContain('more match');
+    const html = await one(waiting(10));
+
+    expect(linksIn(html).filter((link) => link.includes('/matches/match-'))).toHaveLength(8);
+    expect(html).toContain(asHtml(t('season.moreWaiting', { count: 2 })));
+  });
+
+  it('asks for teams before matches', async () => {
+    const html = await one({ ...euro, knownTeams: 0, teams: [], matchesWithoutResult: [] });
+
+    expect(html).not.toContain(asHtml(t('season.addMatches')));
+    expect(html).not.toContain(asHtml(t('season.waiting')));
+    expect(linksIn(html)).toContain(`/data/${euro.id}/teams/new`);
+  });
+
   it('shows a league as one table without a name, and a team that lost its group', async () => {
     const html = await one(league);
+    const text = textOf(html);
+
+    expect(text).toContain('Matches 2 of 2 Rounds Update matches Matchday 1 1 of 1 match');
+    expect(text.indexOf('Rounds')).toBeLessThan(text.indexOf('Athletic Club'));
 
     expect(html).not.toContain(asHtml(t('season.group', { name: '' })).trim());
     expect(textOf(html)).toContain(
@@ -364,5 +425,203 @@ describe('one team', () => {
     expect(html).toContain(`${asHtml(t('player.remove'))}</button>`);
     expect(linksIn(html)).toEqual(['/data', `/data/${euro.id}`, address]);
     await expect(pageOf(euro.id)).rejects.toHaveProperty('digest', 'NEXT_HTTP_ERROR_FALLBACK;404');
+  });
+});
+
+describe('one round', () => {
+  async function one(round: RoundDetail, season: SeasonDetail = euro): Promise<string> {
+    answer = (response, path) =>
+      json(response, 200, path.startsWith('/api/v1/rounds/') ? round : season);
+    const { default: RoundPage } = await import('./[seasonId]/rounds/[roundId]/page.tsx');
+    return render(
+      await RoundPage({ params: Promise.resolve({ seasonId: euro.id, roundId: round.id }) })
+    );
+  }
+
+  it('shows its matches by kick-off, and which of them lack a result', async () => {
+    const html = await one(matchday);
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(roundPath(euro.id, matchday.id));
+    expect(seen.map(({ path }) => path).sort()).toEqual([
+      `/api/v1/rounds/${matchday.id}`,
+      `/api/v1/seasons/${euro.id}`,
+    ]);
+    expect(html).toContain('<h1 class="ds-page-header__title">Matchday 1</h1>');
+    expect(textOf(html)).toContain('1 of 8 matches Add matches');
+    expect(textOf(html)).toContain('Spain – Portugal Fri, Jun 12, 19:00 No result yet');
+    expect(linksIn(html)).toEqual([
+      '/data',
+      `/data/${euro.id}`,
+      `/data/${euro.id}/matches/new`,
+      matchPath(euro.id, opener.id),
+    ]);
+  });
+
+  it('shows the score of a match and how it ended', async () => {
+    const html = await one(finals);
+
+    expect(textOf(html)).toContain(
+      'Portugal – Spain Sun, Jul 12, 18:00 · 3 – 4 on penalties 2 – 2'
+    );
+    expect(html).not.toContain(asHtml(t('season.addMatches')));
+
+    const { result } = final;
+    if (result === null) {
+      throw new Error('the final has a result');
+    }
+    const early = { ...final, result: { ...result, afterExtraTime: null, shootOut: null } };
+    const late = { ...final, id: 'late', result: { ...result, shootOut: null } };
+    const text = textOf(await one({ ...finals, matches: [early, late] }));
+
+    expect(text).toContain('Sun, Jul 12, 18:00 1 – 1');
+    expect(text).toContain('Sun, Jul 12, 18:00 · after extra time 2 – 2');
+  });
+
+  it('says it in Spanish, and when a team is not known yet', async () => {
+    testLocale.current = 'es';
+    const both = { ...semiFinal, id: 'both', homeTeam: null };
+
+    const text = textOf(await one({ ...finals, kind: 'semi_finals', matches: [semiFinal, both] }));
+
+    expect(text).toContain('Semifinales');
+    expect(text).toContain('España – por decidir vie, 5 jul, 19:00');
+    expect(text).toContain('Equipos por decidir');
+  });
+
+  it('says how to add matches when it has none', async () => {
+    const html = await one({ ...matchday, matches: [] });
+
+    expect(html).toContain(asHtml(t('rounds.emptyTitle')));
+    expect(html).toContain(asHtml(t('rounds.emptyText')));
+    expect(linksIn(html)).toContain(`/data/${euro.id}/matches/new`);
+  });
+
+  it('answers 404 for a round of another season', async () => {
+    await expect(one({ ...matchday, seasonId: league.id })).rejects.toHaveProperty(
+      'digest',
+      'NEXT_HTTP_ERROR_FALLBACK;404'
+    );
+  });
+});
+
+describe('one match', () => {
+  function withMatch(match: MatchDetail): typeof answer {
+    return (response, path) => {
+      if (path.startsWith('/api/v1/teams/')) {
+        json(response, 200, path.endsWith(spain.id) ? squadOfSpain : squadOfPortugal);
+      } else {
+        json(response, 200, path.startsWith('/api/v1/matches/') ? match : euro);
+      }
+    };
+  }
+
+  async function one(match: MatchDetail): Promise<string> {
+    answer = withMatch(match);
+    const { default: MatchPage } = await import('./[seasonId]/matches/[matchId]/page.tsx');
+    return render(
+      await MatchPage({ params: Promise.resolve({ seasonId: euro.id, matchId: match.id }) })
+    );
+  }
+
+  async function edit(match: MatchDetail): Promise<string> {
+    answer = withMatch(match);
+    const { default: EditMatchPage } = await import('./[seasonId]/matches/[matchId]/edit/page.tsx');
+    return render(
+      await EditMatchPage({ params: Promise.resolve({ seasonId: euro.id, matchId: match.id }) })
+    );
+  }
+
+  it('says its group, its round and its kick-off, and takes the result', async () => {
+    const html = await one(openerDetail);
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(matchPath(euro.id, opener.id));
+    expect(html).toContain('<h1 class="ds-page-header__title">Spain – Portugal</h1>');
+    expect(textOf(html)).toContain('Group A · Matchday 1 · Fri, Jun 12, 2026, 19:00');
+    expect(html).toContain(`aria-label="${asHtml(t('result.goals', { team: 'Spain' }))}"`);
+    expect(html).not.toContain(asHtml(t('result.ended')));
+    expect(html).toContain(`${asHtml(t('result.save'))}</button>`);
+    expect(html).not.toContain(asHtml(t('result.remove')));
+    expect(linksIn(html)).toEqual([
+      '/data',
+      `/data/${euro.id}`,
+      roundPath(euro.id, matchday.id),
+      `${matchPath(euro.id, opener.id)}/edit`,
+    ]);
+  });
+
+  it('shows a knockout match with its result, which can go', async () => {
+    const html = await one(finalDetail);
+    const text = textOf(html);
+
+    expect(text).toContain('Final · Sun, Jul 12, 2026, 18:00');
+    expect(text).not.toContain('Group A');
+    expect(text).toContain(t('result.beforeKicksHint'));
+    expect(text).toContain(`${pedri.name} · Spain`);
+    expect(text).not.toContain(ronaldo.name);
+    expect(html).toContain(`${asHtml(t('result.remove'))}</button>`);
+  });
+
+  it('waits for both teams, and for the kick-off', async () => {
+    const open = await one(semiFinalDetail);
+    const early = await one({ ...openerDetail, kickOff: '2126-06-12T19:00:00.000Z' });
+
+    expect(open).toContain('Spain – to be decided</h1>');
+    expect(open).toContain(asHtml(t('match.teamsFirst')));
+    expect(early).toContain(asHtml(t('match.notStarted')));
+    for (const html of [open, early]) {
+      expect(html).not.toContain(asHtml(t('result.save')));
+    }
+    expect(seen.some(({ path }) => path?.startsWith('/api/v1/teams/'))).toBe(false);
+  });
+
+  it('answers 404 for a match of another season', async () => {
+    await expect(one({ ...openerDetail, seasonId: league.id })).rejects.toHaveProperty(
+      'digest',
+      'NEXT_HTTP_ERROR_FALLBACK;404'
+    );
+  });
+
+  it('has a page for its teams and its kick-off, in the time zone of the page', async () => {
+    const html = await edit(openerDetail);
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(`${matchPath(euro.id, opener.id)}/edit`);
+    expect(html).toContain('value="2026-06-12T19:00"');
+    expect(html).toContain(asHtml(t('matchForm.kickOffHint', { zone: 'UTC' })));
+    expect(html).toContain(`${asHtml(t('matchForm.remove'))}</button>`);
+    expect(linksIn(html)).toEqual([
+      '/data',
+      `/data/${euro.id}`,
+      roundPath(euro.id, matchday.id),
+      matchPath(euro.id, opener.id),
+    ]);
+  });
+
+  it('keeps its teams and its kick-off while it has a result', async () => {
+    const html = await edit(finalDetail);
+
+    expect(html).toContain(asHtml(t('matchForm.hasResult')));
+    expect(html).not.toContain(asHtml(t('matchForm.save')));
+    expect(html).not.toContain(asHtml(t('matchForm.remove')));
+  });
+});
+
+describe('the matches of a season', () => {
+  it('come from a pasted list, with a field for its time zone', async () => {
+    const { default: AddMatchesPage } = await import('./[seasonId]/matches/new/page.tsx');
+
+    const html = render(await AddMatchesPage({ params: Promise.resolve({ seasonId: euro.id }) }));
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(`/data/${euro.id}/matches/new`);
+    expect(html).toContain(asHtml(t('matchList.hint')));
+    expect(html).toContain('maxLength="50000"');
+    expect(html).toContain(asHtml(t('matchList.ownZone', { zone: 'UTC' })));
+    expect(html).toContain(`${asHtml(t('pasteList.check'))}</button>`);
+    expect(linksIn(html)).toEqual(['/data', `/data/${euro.id}`]);
+  });
+
+  it('show in the time zone of the browser on every page of the area', async () => {
+    const { default: DataLayout } = await import('./layout.tsx');
+
+    expect(render(DataLayout({ children: 'page' }))).toBe('page');
   });
 });

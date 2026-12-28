@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { namesOf } from './names.ts';
+import { countryCodeOf, namesOf } from './names.ts';
 
 describe('the names of a team', () => {
   it.each([
@@ -55,5 +55,23 @@ describe('the names of a team', () => {
       names: { en: 'Athletic Club', es: 'Athletic Club' },
       country: false,
     });
+  });
+});
+
+describe('the code of a country', () => {
+  it.each([
+    [['USA', 'United States', 'Estados Unidos', 'EEUU', 'EE. UU.'], 'US'],
+    [['South Korea', 'Korea Republic', 'Corea del Sur', 'República de Corea'], 'KR'],
+    [['Ireland', 'Republic of Ireland', 'Irlanda'], 'IE'],
+    [['Ivory Coast', 'Côte d’Ivoire', 'Costa de Marfil'], 'CI'],
+    [['Turkey', 'Türkiye', 'Turquía'], 'TR'],
+    [['Czechia', 'Czech Republic', 'República Checa', 'Chequia'], 'CZ'],
+    [['Northern Ireland', 'Irlanda del Norte'], 'NIR'],
+  ])('is one for all of its names, as in %s', (names, code) => {
+    expect(names.map(countryCodeOf)).toEqual(names.map(() => code));
+  });
+
+  it('is there for countries only', () => {
+    expect(countryCodeOf('Athletic Club')).toBe(undefined);
   });
 });

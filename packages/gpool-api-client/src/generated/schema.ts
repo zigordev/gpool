@@ -175,6 +175,86 @@ export interface paths {
         patch: operations["updatePlayer"];
         trace?: never;
     };
+    "/api/v1/seasons/{seasonId}/read-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seasons/{seasonId}/save-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rounds/{roundId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{matchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMatch"];
+        put?: never;
+        post?: never;
+        delete: operations["removeMatch"];
+        options?: never;
+        head?: never;
+        patch: operations["updateMatch"];
+        trace?: never;
+    };
+    "/api/v1/matches/{matchId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveResult"];
+        post?: never;
+        delete: operations["removeResult"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -415,6 +495,7 @@ export interface operations {
                             teamCount: number;
                             knownTeams: number;
                             matchCount: number;
+                            missingResults: number;
                             createdAt: string;
                             updatedAt: string;
                         }[];
@@ -520,6 +601,7 @@ export interface operations {
                         teamCount: number;
                         knownTeams: number;
                         matchCount: number;
+                        missingResults: number;
                         createdAt: string;
                         updatedAt: string;
                         stages: {
@@ -535,6 +617,8 @@ export interface operations {
                                 kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
                                 position: number;
                                 matchCount: number;
+                                knownMatches: number;
+                                missingResults: number;
                             }[];
                         }[];
                         teams: {
@@ -545,6 +629,43 @@ export interface operations {
                                 es: string;
                             };
                             playerCount: number;
+                        }[];
+                        matchesWithoutResult: {
+                            id: string;
+                            roundId: string;
+                            kickOff: string;
+                            homeTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            awayTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            result: {
+                                afterNinetyMinutes: {
+                                    home: number;
+                                    away: number;
+                                };
+                                afterExtraTime: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                shootOut: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                bestPlayerId: string | null;
+                            } | null;
+                            resultMissing: boolean;
                         }[];
                     };
                 };
@@ -652,6 +773,7 @@ export interface operations {
                         teamCount: number;
                         knownTeams: number;
                         matchCount: number;
+                        missingResults: number;
                         createdAt: string;
                         updatedAt: string;
                         stages: {
@@ -667,6 +789,8 @@ export interface operations {
                                 kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
                                 position: number;
                                 matchCount: number;
+                                knownMatches: number;
+                                missingResults: number;
                             }[];
                         }[];
                         teams: {
@@ -677,6 +801,43 @@ export interface operations {
                                 es: string;
                             };
                             playerCount: number;
+                        }[];
+                        matchesWithoutResult: {
+                            id: string;
+                            roundId: string;
+                            kickOff: string;
+                            homeTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            awayTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            result: {
+                                afterNinetyMinutes: {
+                                    home: number;
+                                    away: number;
+                                };
+                                afterExtraTime: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                shootOut: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                bestPlayerId: string | null;
+                            } | null;
+                            resultMissing: boolean;
                         }[];
                     };
                 };
@@ -885,6 +1046,7 @@ export interface operations {
                         teamCount: number;
                         knownTeams: number;
                         matchCount: number;
+                        missingResults: number;
                         createdAt: string;
                         updatedAt: string;
                         stages: {
@@ -900,6 +1062,8 @@ export interface operations {
                                 kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
                                 position: number;
                                 matchCount: number;
+                                knownMatches: number;
+                                missingResults: number;
                             }[];
                         }[];
                         teams: {
@@ -910,6 +1074,43 @@ export interface operations {
                                 es: string;
                             };
                             playerCount: number;
+                        }[];
+                        matchesWithoutResult: {
+                            id: string;
+                            roundId: string;
+                            kickOff: string;
+                            homeTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            awayTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            result: {
+                                afterNinetyMinutes: {
+                                    home: number;
+                                    away: number;
+                                };
+                                afterExtraTime: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                shootOut: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                bestPlayerId: string | null;
+                            } | null;
+                            resultMissing: boolean;
                         }[];
                     };
                 };
@@ -1447,6 +1648,24 @@ export interface operations {
                     };
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     updateTeam: {
@@ -1904,6 +2123,24 @@ export interface operations {
                     };
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     updatePlayer: {
@@ -2011,6 +2248,1060 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    timeZone: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        matches: {
+                            matchId: string | null;
+                            roundId: string;
+                            kickOff: string;
+                            homeTeamId: string | null;
+                            awayTeamId: string | null;
+                        }[];
+                        unchanged: number;
+                        timeZoneUsed: boolean;
+                        problems: {
+                            line: number;
+                            text: string;
+                            code: "team_unknown" | "date_unknown" | "date_missing" | "time_missing" | "round_unknown" | "round_full" | "groups_differ" | "team_busy" | "teams_met";
+                        }[];
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    saveMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    matches: {
+                        matchId: string | null;
+                        roundId: string;
+                        kickOff: string;
+                        homeTeamId: string | null;
+                        awayTeamId: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            roundId: string;
+                            kickOff: string;
+                            homeTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            awayTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            result: {
+                                afterNinetyMinutes: {
+                                    home: number;
+                                    away: number;
+                                };
+                                afterExtraTime: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                shootOut: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                bestPlayerId: string | null;
+                            } | null;
+                            resultMissing: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                        position: number;
+                        seasonId: string;
+                        stage: "table" | "knockout";
+                        matchCount: number;
+                        matches: {
+                            id: string;
+                            roundId: string;
+                            kickOff: string;
+                            homeTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            awayTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            result: {
+                                afterNinetyMinutes: {
+                                    home: number;
+                                    away: number;
+                                };
+                                afterExtraTime: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                shootOut: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                bestPlayerId: string | null;
+                            } | null;
+                            resultMissing: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        roundId: string;
+                        kickOff: string;
+                        homeTeam: {
+                            id: string;
+                            groupId: string | null;
+                            names: {
+                                en: string;
+                                es: string;
+                            };
+                        } | null;
+                        awayTeam: {
+                            id: string;
+                            groupId: string | null;
+                            names: {
+                                en: string;
+                                es: string;
+                            };
+                        } | null;
+                        result: {
+                            afterNinetyMinutes: {
+                                home: number;
+                                away: number;
+                            };
+                            afterExtraTime: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            shootOut: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            bestPlayerId: string | null;
+                        } | null;
+                        resultMissing: boolean;
+                        seasonId: string;
+                        stage: "table" | "knockout";
+                        round: {
+                            id: string;
+                            kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                            position: number;
+                        };
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    removeMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    updateMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kickOff?: string;
+                    homeTeamId?: string | null;
+                    awayTeamId?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        roundId: string;
+                        kickOff: string;
+                        homeTeam: {
+                            id: string;
+                            groupId: string | null;
+                            names: {
+                                en: string;
+                                es: string;
+                            };
+                        } | null;
+                        awayTeam: {
+                            id: string;
+                            groupId: string | null;
+                            names: {
+                                en: string;
+                                es: string;
+                            };
+                        } | null;
+                        result: {
+                            afterNinetyMinutes: {
+                                home: number;
+                                away: number;
+                            };
+                            afterExtraTime: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            shootOut: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            bestPlayerId: string | null;
+                        } | null;
+                        resultMissing: boolean;
+                        seasonId: string;
+                        stage: "table" | "knockout";
+                        round: {
+                            id: string;
+                            kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                            position: number;
+                        };
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    saveResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    afterNinetyMinutes: {
+                        home: number;
+                        away: number;
+                    };
+                    afterExtraTime: {
+                        home: number;
+                        away: number;
+                    } | null;
+                    shootOut: {
+                        home: number;
+                        away: number;
+                    } | null;
+                    bestPlayerId: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        afterNinetyMinutes: {
+                            home: number;
+                            away: number;
+                        };
+                        afterExtraTime: {
+                            home: number;
+                            away: number;
+                        } | null;
+                        shootOut: {
+                            home: number;
+                            away: number;
+                        } | null;
+                        bestPlayerId: string | null;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    removeResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

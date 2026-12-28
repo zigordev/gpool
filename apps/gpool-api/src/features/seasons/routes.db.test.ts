@@ -211,6 +211,7 @@ describe('GET /api/v1/seasons', () => {
       teamCount: 24,
       knownTeams: 0,
       matchCount: 51,
+      missingResults: 0,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

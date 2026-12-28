@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { messagesOf } from './messages.ts';
+
+const jar = vi.hoisted(() => ({ zone: undefined as string | undefined }));
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === 'gpool.time-zone' && jar.zone !== undefined ? { value: jar.zone } : undefined,
+  }),
+}));
+
+afterEach(() => {
+  jar.zone = undefined;
+});
 
 interface Config {
   readonly locale: string;
@@ -30,5 +43,13 @@ describe('the request config', () => {
       expect(config.locale).toBe('en');
       expect(config.messages).toBe(messagesOf('en'));
     }
+  });
+
+  it('gives the time zone that the browser left in its cookie, and UTC without one', async () => {
+    jar.zone = 'America/Bogota';
+    expect((await configFor('en')).timeZone).toBe('America/Bogota');
+
+    jar.zone = 'Mars/Olympus';
+    expect((await configFor('en')).timeZone).toBe('UTC');
   });
 });

@@ -176,5 +176,62 @@ export const players = pgTable(
   ]
 );
 
+export const matches = pgTable(
+  'matches',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    roundId: uuid()
+      .notNull()
+      .references(() => rounds.id, { onDelete: 'cascade' }),
+    homeTeamId: uuid().references(() => teams.id),
+    awayTeamId: uuid().references(() => teams.id),
+    kickOff: timestamp({ withTimezone: true, precision: 3 }).notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('matches_teams_differ', sql`${table.homeTeamId} <> ${table.awayTeamId}`),
+    index('matches_round_id_idx').on(table.roundId),
+    index('matches_home_team_id_idx').on(table.homeTeamId),
+    index('matches_away_team_id_idx').on(table.awayTeamId),
+  ]
+);
+
+export const results = pgTable(
+  'results',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    matchId: uuid()
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    homeGoals: smallint().notNull(),
+    awayGoals: smallint().notNull(),
+    homeGoalsAfterExtraTime: smallint(),
+    awayGoalsAfterExtraTime: smallint(),
+    homeShootOut: smallint(),
+    awayShootOut: smallint(),
+    bestPlayerId: uuid().references(() => players.id),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'results_goals_counted',
+      sql`least(${table.homeGoals}, ${table.awayGoals}, ${table.homeGoalsAfterExtraTime}, ${table.awayGoalsAfterExtraTime}, ${table.homeShootOut}, ${table.awayShootOut}) >= 0`
+    ),
+    check(
+      'results_extra_time_whole',
+      sql`num_nulls(${table.homeGoalsAfterExtraTime}, ${table.awayGoalsAfterExtraTime}) in (0, 2)`
+    ),
+    check(
+      'results_shoot_out_whole',
+      sql`num_nulls(${table.homeShootOut}, ${table.awayShootOut}) in (0, 2)`
+    ),
+    check('results_shoot_out_decided', sql`${table.homeShootOut} <> ${table.awayShootOut}`),
+    unique('results_match_id_key').on(table.matchId),
+    index('results_best_player_id_idx').on(table.bestPlayerId),
+  ]
+);
+
 export * from '@zigordev/auth/drizzle';
 export { eventsOutbox, handledEvents } from '@zigordev/events';

@@ -27,6 +27,7 @@ export default async function CompetitionData({ searchParams }: CompetitionDataP
   await requireKeeper('/data');
   const { cursor } = await searchParams;
   const t = await getTranslations('data');
+  const rounds = await getTranslations('rounds');
   const locale = await getLocale();
   const page = await seasonsPage([cursor].flat()[0]);
   return (
@@ -55,7 +56,11 @@ export default async function CompetitionData({ searchParams }: CompetitionDataP
                 title={titleOf(season, locale)}
                 detail={t('size', { teams: season.teamCount, matches: season.matchCount })}
                 end={
-                  season.knownTeams < season.teamCount ? (
+                  season.missingResults > 0 ? (
+                    <Pill tone="warning">
+                      {rounds('missingResults', { count: season.missingResults })}
+                    </Pill>
+                  ) : season.knownTeams < season.teamCount ? (
                     <Pill tone="warning">
                       {t('known', { known: season.knownTeams, all: season.teamCount })}
                     </Pill>

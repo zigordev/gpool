@@ -113,4 +113,18 @@ describe('removing a player', () => {
     expect(api.remove).toHaveBeenCalledWith(path);
     expect(router.refresh).toHaveBeenCalled();
   });
+
+  it.each([
+    [{ status: 409, code: 'player.in_results' }, 'player.inResults'],
+    [new Error('offline'), 'player.removeFailed'],
+  ] as const)('says why the player stays: %o', async (error, text) => {
+    api.remove.mockRejectedValueOnce(error);
+    await render(<RemovePlayer {...place} player={simon} teamName="Spain" />);
+
+    await userEvent.click(page.getByRole('button', { name: t('player.remove') }));
+    await userEvent.click(page.getByRole('button', { name: t('player.removeForGood') }));
+
+    await expect.element(page.getByText(t(text))).toBeVisible();
+    expect(router.push).not.toHaveBeenCalled();
+  });
 });

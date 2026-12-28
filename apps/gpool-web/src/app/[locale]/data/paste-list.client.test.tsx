@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from '../../../../test/render.tsx';
 import { textsIn } from '../../../../test/texts.ts';
-import { PasteList } from './paste-list.client.tsx';
+import { PasteList, type PasteListProps } from './paste-list.client.tsx';
 
 interface Reading {
   readonly words: readonly string[];
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function words() {
+function words(more: Partial<PasteListProps<Reading>> = {}) {
   return (
     <PasteList
       label="The words"
@@ -38,6 +38,7 @@ function words() {
       })}
       save={save}
       refusalOf={(error) => (error === 'taken' ? 'Someone was faster' : undefined)}
+      {...more}
     />
   );
 }
@@ -118,6 +119,68 @@ describe('a list to paste', () => {
 
     await expect.element(page.getByRole('status')).not.toBeInTheDocument();
     await expect.element(saveAll).not.toBeInTheDocument();
+  });
+
+  it('forgets what it read as soon as another field changes', async () => {
+    const fields = (onChange: () => void) => (
+      <button type="button" onClick={onChange}>
+        Another language
+      </button>
+    );
+    await render(words({ fields }));
+    await userEvent.fill(list, 'one two');
+    await userEvent.click(check);
+    await expect.element(saveAll).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Another language' }));
+
+    await expect.element(saveAll).not.toBeInTheDocument();
+    await expect.element(list).toHaveValue('one two');
+  });
+
+  it('takes 10,000 characters, or what it is told', async () => {
+    await render(words());
+    await expect.element(list).toHaveAttribute('maxlength', '10000');
+    cleanup();
+
+    await render(words({ maxLength: 50_000 }));
+    await expect.element(list).toHaveAttribute('maxlength', '50000');
+  });
+
+  it('says when the field cut the text off, and keeps what fits', async () => {
+    const cut = page.getByText(t('pasteList.cut', { count: 8 }));
+    await render(words({ maxLength: 8 }));
+
+    await userEvent.fill(list, 'one two');
+    await userEvent.click(check);
+    await expect.element(saveAll).toBeVisible();
+    await expect.element(cut).not.toBeInTheDocument();
+
+    await userEvent.type(list, ' three');
+    await userEvent.click(check);
+
+    await expect.element(cut).toBeVisible();
+    await expect.element(saveAll).toBeVisible();
+    expect(read).toHaveBeenLastCalledWith('one two');
+  });
+
+  it('says when there is nothing left to save', async () => {
+    const outcomeOf = () => ({
+      problems: [],
+      understood: null,
+      ready: '',
+      save: 'Save nothing',
+      done: 'Both words are here already',
+    });
+    await render(words({ outcomeOf }));
+
+    await userEvent.fill(list, 'one two');
+    await userEvent.click(check);
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Both words are here already');
+    await expect
+      .element(page.getByRole('button', { name: 'Save nothing' }))
+      .not.toBeInTheDocument();
   });
 
   it('says when the text holds nothing at all', async () => {

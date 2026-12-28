@@ -8,6 +8,7 @@ import {
   parseSort,
 } from '@zigordev/api';
 import { breaksUnique } from '../../db/errors.ts';
+import { toMatch } from '../matches/service.ts';
 import { toTeam } from '../teams/service.ts';
 import { tournamentPlan } from './formats.ts';
 import type { SeasonParts, SeasonRow, SeasonsRepository } from './repository.ts';
@@ -31,6 +32,7 @@ function toSeason(row: SeasonRow): Season {
     teamCount: row.teamCount,
     knownTeams: row.knownTeams,
     matchCount: row.matchCount,
+    missingResults: row.missingResults,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -45,7 +47,14 @@ function toStages(parts: SeasonParts): Stage[] {
       .map(({ id, name, teamCount }) => ({ id, name, teamCount })),
     rounds: parts.rounds
       .filter((round) => round.stageId === stage.id)
-      .map(({ id, kind, position, matchCount }) => ({ id, kind, position, matchCount })),
+      .map(({ id, kind, position, matchCount, knownMatches, missingResults }) => ({
+        id,
+        kind,
+        position,
+        matchCount,
+        knownMatches,
+        missingResults,
+      })),
   }));
 }
 
@@ -78,6 +87,7 @@ export function seasonsService(repository: SeasonsRepository) {
       ...toSeason(row),
       stages: toStages(parts),
       teams: parts.teams.map(({ team, playerCount }) => ({ ...toTeam(team), playerCount })),
+      matchesWithoutResult: parts.matchesWithoutResult.map(toMatch),
     };
   }
 

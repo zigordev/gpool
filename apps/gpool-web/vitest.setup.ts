@@ -16,6 +16,7 @@ vi.mock('next-intl/server', async () => {
     getLocale: async () => testLocale.current,
     getMessages: async () => messagesOf(testLocale.current),
     getTranslations: async (namespace?: string) => translator(namespace),
+    getTimeZone: async () => timeZone,
     getFormatter: async () => createFormatter({ locale: testLocale.current, timeZone }),
     getRequestConfig: <T>(make: T) => make,
   };

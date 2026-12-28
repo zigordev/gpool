@@ -14,12 +14,15 @@ export interface Outcome {
   readonly understood: ReactNode;
   readonly ready: string;
   readonly save: string;
+  readonly done?: string | undefined;
 }
 
 export interface PasteListProps<Reading> {
   readonly label: string;
   readonly hint: string;
   readonly nothing: string;
+  readonly maxLength?: number;
+  readonly fields?: (onChange: () => void) => ReactNode;
   readonly read: (text: string) => Promise<Reading>;
   readonly outcomeOf: (reading: Reading) => Outcome;
   readonly save: (reading: Reading) => Promise<void>;
@@ -27,22 +30,41 @@ export interface PasteListProps<Reading> {
 }
 
 export function PasteList<Reading>(props: PasteListProps<Reading>) {
-  const { label, hint, nothing, read, outcomeOf, save, refusalOf } = props;
+  const {
+    label,
+    hint,
+    nothing,
+    maxLength = 10_000,
+    fields,
+    read,
+    outcomeOf,
+    save,
+    refusalOf,
+  } = props;
   const t = useTranslations('pasteList');
   const fieldError = useFieldError();
-  const [reading, setReading] = useState<{ readonly of: Reading } | null>(null);
+  const [reading, setReading] = useState<{
+    readonly of: Reading;
+    readonly isCut: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(listFields), defaultValues: { text: '' } });
 
+  function forget() {
+    setReading(null);
+  }
+
   const check = handleSubmit(async ({ text }) => {
     setFailure(null);
+    const isCut = getValues('text').length >= maxLength;
     try {
-      setReading({ of: await read(text) });
+      setReading({ of: await read(text), isCut });
     } catch {
       setReading(null);
       setFailure(t('failed'));
@@ -67,16 +89,18 @@ export function PasteList<Reading>(props: PasteListProps<Reading>) {
           label={label}
           description={hint}
           rows={10}
-          maxLength={10_000}
+          maxLength={maxLength}
           autoComplete="off"
           spellCheck={false}
           error={fieldError(errors.text?.message)}
-          {...register('text', { onChange: () => setReading(null) })}
+          {...register('text', { onChange: forget })}
         />
+        {fields?.(forget)}
         <Button type="submit" variant={reading === null ? 'solid' : 'soft'} loading={isSubmitting}>
           {t('check')}
         </Button>
       </form>
+      {reading?.isCut ? <Alert tone="warning">{t('cut', { count: maxLength })}</Alert> : null}
       {reading === null ? null : (
         <Reading
           {...outcomeOf(reading.of)}
@@ -96,9 +120,13 @@ interface ReadingProps extends Outcome {
   readonly onSave: () => void;
 }
 
-function Reading({ problems, understood, ready, save, nothing, saving, onSave }: ReadingProps) {
+function Reading(props: ReadingProps) {
+  const { problems, understood, ready, save, done, nothing, saving, onSave } = props;
   const t = useTranslations('pasteList');
   const isEmpty = understood === null;
+  if (done !== undefined) {
+    return <Alert tone="success">{done}</Alert>;
+  }
   if (isEmpty && problems.length === 0) {
     return <Alert tone="warning">{nothing}</Alert>;
   }
