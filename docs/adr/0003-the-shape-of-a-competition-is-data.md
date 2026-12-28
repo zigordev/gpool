@@ -1,6 +1,6 @@
 # 0003. The shape of a competition is data
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Supersedes: none
 

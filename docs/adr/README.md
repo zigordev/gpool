@@ -12,5 +12,5 @@ To add one, use the `write-decision-record` skill, or copy [its template](../../
 | ---------------------------------------------------------------------- | -------------------------------------------------------- | ---------- | ----------------------------------- |
 | [0001](0001-gpool-starts-from-the-product-template.md)                 | Gpool starts from the product template                   | 2026-12-28 | accepted, partly superseded by 0002 |
 | [0002](0002-the-templates-examples-go-before-gpools-own-pages-come.md) | The template's examples go before Gpool's own pages come | 2026-12-28 | accepted                            |
-| [0003](0003-the-shape-of-a-competition-is-data.md)                     | The shape of a competition is data                       | 2026-12-28 | proposed                            |
-| [0004](0004-a-setting-names-the-keeper-of-the-match-data.md)           | A setting names the keeper of the match data             | 2026-12-28 | proposed                            |
+| [0003](0003-the-shape-of-a-competition-is-data.md)                     | The shape of a competition is data                       | 2026-12-28 | accepted                            |
+| [0004](0004-a-setting-names-the-keeper-of-the-match-data.md)           | A setting names the keeper of the match data             | 2026-12-28 | accepted                            |

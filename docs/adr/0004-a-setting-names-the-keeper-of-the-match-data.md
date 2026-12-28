@@ -1,6 +1,6 @@
 # 0004. A setting names the keeper of the match data
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Supersedes: none
 
@@ -27,6 +27,6 @@ An email address is personal data, so it never goes into the public repo.
 
 ## Alternatives considered
 
-- **The list, and a page where a keeper names others.** No command and no deploy for a second keeper. It is one table, one page and one more way in to protect, for a job that one person does today. It can still come later, with the list as the way to name the first one.
+- **The list, and a page where a keeper names others.** No command and no deploy for a second keeper. It is one table, one page and one more way in to protect, for a job that one person does today. The owner chose the list alone on 2026-12-28. The page can still come later, with the list as the way to name the first keeper.
 - **The first person who signs up is the keeper.** Whoever finds the address first would own the results.
 - **A mark in the database, set by hand.** Nothing in production is changed by hand, and nobody would see who set it.
