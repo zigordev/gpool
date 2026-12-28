@@ -19,6 +19,11 @@ export interface Gap {
   readonly code: 'date_missing' | 'date_unknown' | 'time_missing';
 }
 
+export interface Stranger {
+  readonly line: number;
+  readonly side: Side;
+}
+
 interface Pair {
   readonly from: number;
   readonly to: number;
@@ -48,6 +53,9 @@ function pairsOf(rows: readonly Row[]): Pair[] {
   let open: { readonly from: number; readonly side: Side; readonly hasVersus: boolean } | undefined;
   for (const [at, row] of rows.entries()) {
     const { pair, first, last } = row;
+    if (open !== undefined && row.clocks.length > 0 && rows[open.from]?.clocks.length !== 0) {
+      open = undefined;
+    }
     if (row.heading !== undefined) {
       heading = row.heading ?? undefined;
     }
@@ -72,13 +80,14 @@ function pairsOf(rows: readonly Row[]): Pair[] {
 
 function clocksOf(rows: readonly Row[], pairs: readonly Pair[]): Path['clocks'] {
   const at = rows.flatMap(({ clocks }, index) => (clocks.length > 0 ? [index] : []));
+  const free = at.filter((row) => rows[row]?.strangers.length === 0);
   let paths: readonly Path[] = [{ cost: 0, clocks: [] }];
   for (const [index, { from, to, isSure }] of pairs.entries()) {
     const previous = pairs[index - 1]?.to ?? -1;
     const next = pairs[index + 1]?.from ?? rows.length;
     const own = at.find((row) => row >= from && row <= to);
-    const above = at.findLast((row) => row > previous && row < from && from - row < widestGap);
-    const below = at.find((row) => row < next && row > to && row - to < widestGap);
+    const above = free.findLast((row) => row > previous && row < from && from - row < widestGap);
+    const below = free.find((row) => row < next && row > to && row - to < widestGap);
     const choices =
       own === undefined
         ? [
@@ -121,7 +130,11 @@ export function fixturesIn(
   timeZone: string,
   season: string,
   find: FindTeam
-): { readonly fixtures: Fixture[]; readonly gaps: Gap[] } {
+): {
+  readonly fixtures: readonly Fixture[];
+  readonly strangers: readonly Stranger[];
+  readonly gaps: readonly Gap[];
+} {
   const rows = linesOf(text.replaceAll('🆚', ' vs ')).map((typed, at) =>
     rowOf(typed, at + 1, find)
   );
@@ -160,5 +173,13 @@ export function fixturesIn(
     const isZoned = zone !== undefined;
     fixtures.push({ line: from + 1, quote, heading, home, away, kickOff, isZoned });
   }
-  return { fixtures, gaps: gaps.filter(({ match }) => !found.has(match)) };
+  const strangers = [
+    ...fixtures.flatMap(({ line, home, away }) =>
+      [home, away].filter(({ team }) => team === undefined).map((side) => ({ line, side }))
+    ),
+    ...rows.flatMap(({ line, strangers: names }, at) =>
+      clocks.includes(at) ? [] : names.map((side) => ({ line, side }))
+    ),
+  ];
+  return { fixtures, strangers, gaps: gaps.filter(({ match }) => !found.has(match)) };
 }

@@ -52,23 +52,24 @@ const zones = new Map([
 ]);
 
 const monthWord = [...months.keys()].sort((one, other) => other.length - one.length).join('|');
-const yearAfter = String.raw`(?:(?:,|-|\s)?\s*(?:del?\s+)?(?<year>\d{4})(?![\d:.]))?`;
+const space = String.raw`[^\S${cut}]`;
+const yearAfter = String.raw`(?:[,-]?${space}*(?:del?${space}+)?(?<year>\d{4})(?![\d:.]))?`;
 const dayPatterns = [
-  /(?<!\d)(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})(?!\d)/g,
+  /(?<!\d)(?<year>\d{4})([/-])(?<month>\d{1,2})\2(?<day>\d{1,2})(?!\d)/g,
   /(?<![\d/.-])(?<day>\d{1,2})([/.-])(?<month>\d{1,2})\2(?<year>\d{4}|\d{2})(?!\d)/g,
   new RegExp(
-    String.raw`(?<!\d)(?<day>\d{1,2})(?:st|nd|rd|th|\.?[ºª])?[\s-]+(?:(?:de|of)\s+)?(?<month>${monthWord})\b\.?${yearAfter}`,
+    String.raw`(?<!\d|\d[:h–−-]|\d{2}\.|[^\s\d]\s*\d{1,2}\s*[–−-]\s*)(?<day>\d{1,2})(?:st|nd|rd|th|\.?[ºª])?(?:${space}|-)+(?:(?:de|of)${space}+)?(?<month>${monthWord})\b\.?${yearAfter}`,
     'gi'
   ),
   /(?<![\d/])(?<day>\d{1,2})\/(?<month>\d{1,2})(?![\d/]|\s*(?:de\s+)?final)/gi,
   new RegExp(
-    String.raw`\b(?<month>${monthWord})\b\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?(?![\d:])${yearAfter}`,
+    String.raw`\b(?<month>${monthWord})\b\.?${space}+(?<day>\d{1,2})(?:st|nd|rd|th)?(?![\d:])${yearAfter}`,
     'gi'
   ),
 ];
 const clockOrZone = new RegExp(
   [
-    String.raw`(?<![\d:.,+−–-])(?<hour>\d{1,2})(?:(?<mark>[:h.])(?<minute>\d{2}))?(?![\d:'’])(?:\s*(?:(?<half>[AaPp])\.?\s?[Mm]\b\.?|(?<hours>h(?:oras|rs|s)?)\b\.?))?`,
+    String.raw`(?<![\d:.+−–-]|\d,)(?<hour>\d{1,2})(?:(?<mark>[:h.])(?<minute>\d{2})(?::\d{2})?)?(?![\d:'’])(?:\s*(?:(?<half>[AaPp])\.?\s?[Mm]\b\.?|(?<hours>h(?:oras|rs|s)?)\b\.?))?`,
     String.raw`\b(?:UTC|GMT)(?:\s*(?<sign>[+−–-])\s*(?<offset>\d{1,2})(?::?(?<rest>\d{2}))?)?(?![\d:])`,
     String.raw`\b(?<name>${[...zones.keys()].join('|')})\b`,
   ].join('|'),

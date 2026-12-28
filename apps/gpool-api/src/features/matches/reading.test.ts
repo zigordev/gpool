@@ -65,9 +65,20 @@ describe('reading a list of matches', () => {
     ['no year', '14 June 21:00 Spain v Croatia'],
     ['the short form of a versus', '14 jun 9 pm Spain vs. Croatia'],
     ['a score in the place of the versus', '14/06 21.00 Spain 3–0 Croatia'],
+    ['a score behind the teams', '14 June 21:00 Spain-Croatia 3-0'],
+    ['a score before the day', 'Spain v Croatia 2–2 June 14 21:00'],
+    ['a score before the day of the week', 'Spain : Croatia 3-0 Wednesday 14 June 21:00'],
+    ['commas between its parts', '14/06/2028,21:00,Spain,Croatia'],
+    ['quotes around its parts', '"14/06/2028","21:00:00","Spain","Croatia"'],
+    ['the marks of bold text', '14 June 21:00 **Spain** - **Croatia**'],
     ['cells of a table', '14 June 2028\t21:00\tSpain\t3–0\tCroatia\tOlympiastadion, Berlin'],
     ['little pictures', '📅 14 June ⏰ 21:00 🇪🇸 Spain 🆚 Croatia 🇭🇷'],
     ['a stadium behind it', '14 June, 21:00, Spain - Croatia, Olympiastadion'],
+    ['the time before the day', '21:00 June 14 Spain - Croatia'],
+    ['the time between the teams', '14 June Spain 21:00 Croatia'],
+    ['the mark of a list, and no space around the hyphen', '- Spain-Croatia 14 June 21:00'],
+    ['the day of the week behind the teams', 'Spain - Croatia Wednesday 14 June 21:00'],
+    ['the short day of the week, in Spanish', 'España - Croacia mié 14 jun 21h'],
   ])('takes one match per line, with %s', (_, text) => {
     expect(read(text)).toEqual(['matchday 1, 2028-06-14T19:00Z, Spain - Croatia']);
     expect(problems(text)).toEqual([]);
@@ -201,6 +212,24 @@ describe('reading a list of matches', () => {
     );
   });
 
+  it.each([
+    ['Guinea vs Guinea-Bissau', 'Guinea - Guinea-Bissau'],
+    ['- Guinea-Guinea-Bissau', 'Guinea - Guinea-Bissau'],
+    ['Guinea-Bissau-Guinea', 'Guinea-Bissau - Guinea'],
+    ['Leeds - Sheffield Wednesday', 'Leeds - Sheffield Wednesday'],
+    ['Leeds-Sheffield Wednesday Wed', 'Leeds - Sheffield Wednesday'],
+  ])('leaves the teams of %s their whole names', (text, match) => {
+    const teams = ['Guinea', 'Guinea-Bissau', 'Leeds', 'Sheffield Wednesday'].map((name) => ({
+      id: name,
+      groupId: 'A',
+      names: { en: name, es: name },
+    }));
+
+    expect(read(`${text} 14 June 21:00`, { teams })).toEqual([
+      `matchday 1, 2028-06-14T19:00Z, ${match}`,
+    ]);
+  });
+
   it('takes the time zone of the page for times that name none', () => {
     expect(read('14/06 21:00 Spain - Croatia', {}, '-04:00')).toEqual([
       'matchday 1, 2028-06-15T01:00Z, Spain - Croatia',
@@ -281,6 +310,45 @@ describe('what a list of matches gets wrong', () => {
     expect(read(text)).toHaveLength(1);
   });
 
+  it.each([
+    ['no space around the hyphen', '14 June 21:00 Spain-Atlantis'],
+    ['the mark of a list and a stadium', '- Mié 14 jun 21:00 Atlantis-Italia, Olympiastadion'],
+    ['a long line', 'Wednesday 14 June 2028 21:00 Switzerland-Atlantis, Olympiastadion'],
+    ['cells of a table', '14/06/2028\t21:00\tSpain\tAtlantis\tBerlin'],
+    ['the time between the teams', '- 14 June Atlantis 21:00 Croatia'],
+  ])('names it too with %s', (_, text) => {
+    expect(problems(text)).toEqual(['1 team_unknown Atlantis']);
+    expect(read(text)).toEqual([]);
+  });
+
+  it('names both names beside a team when either may be the other team', () => {
+    expect(problems('14/06\t21:00\tBerlin\tSpain\tAtlantis')).toEqual([
+      '1 team_unknown Berlin',
+      '1 team_unknown Atlantis',
+    ]);
+  });
+
+  it('makes no match of two lines that both have a time and a team that is unknown', () => {
+    const text = ['14 June', 'Atlantis 18:00 Croatia', 'Spain 21:00 Narnia'].join('\n');
+
+    expect(problems(text)).toEqual(['2 team_unknown Atlantis', '3 team_unknown Narnia']);
+    expect(read(text)).toEqual([]);
+  });
+
+  it('gives the time of a line with an unknown team to no other match', () => {
+    const text = ['14 June', 'Atlantis 18:00 Croatia', 'Spain - Italy'].join('\n');
+
+    expect(problems(text)).toEqual(['2 team_unknown Atlantis', '3 time_missing Spain - Italy']);
+    expect(read(text)).toEqual([]);
+  });
+
+  it('leaves a match its time when a sentence with a hyphen stands between them', () => {
+    const text = ['14 June 2028', '21:00', 'Spain-born referee', 'Spain - Croatia'].join('\n');
+
+    expect(read(text)).toEqual(['matchday 1, 2028-06-14T19:00Z, Spain - Croatia']);
+    expect(problems(text)).toEqual([]);
+  });
+
   it('names a match without its time, and one without its day', () => {
     const text = [
       '21:00 Germany - Scotland',
@@ -298,6 +366,15 @@ describe('what a list of matches gets wrong', () => {
     expect(problems('14 June Spain - Croatia\n15 June Italy - Albania')).toEqual([
       '1 time_missing Spain - Croatia',
     ]);
+  });
+
+  it.each([
+    'Spain - Croatia Thursday 21:00',
+    'España-Croacia jue. 21:00',
+    '- Spain 21:00 Croatia Thu',
+    'Spain - Croatia 3-0 Thursday 21:00',
+  ])('names a day of the week without its date, as in %s, though a day stands above', (text) => {
+    expect(problems(`Wednesday 14 June\n${text}`)).toEqual([`2 date_unknown ${text}`]);
   });
 
   it.each(['31 June', 'Tomorrow', 'Mañana'])('names %s, which is no day', (day) => {

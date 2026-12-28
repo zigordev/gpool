@@ -36,23 +36,21 @@ function teamFinder(teams: readonly SeasonTeam[]): FindTeam {
 
 export function readMatches(text: string, timeZone: string, season: SeasonSoFar): MatchesReading {
   const { problems, say } = lineProblems<MatchLineProblem>();
-  const strangers = new Set<string>();
-  const { fixtures, gaps } = fixturesIn(text, timeZone, season.name, teamFinder(season.teams));
+  const said = new Set<string>();
+  const find = teamFinder(season.teams);
+  const { fixtures, strangers, gaps } = fixturesIn(text, timeZone, season.name, find);
 
   function sayStranger(line: number, { quote }: Side): void {
-    if (!strangers.has(keyOf(quote))) {
-      strangers.add(keyOf(quote));
+    if (!said.has(keyOf(quote))) {
+      said.add(keyOf(quote));
       say(line, 'team_unknown', quote);
     }
   }
 
-  const known = fixtures.filter(({ line, home, away }) => {
-    const unknown = [home, away].filter(({ team }) => team === undefined);
-    for (const side of unknown) {
-      sayStranger(line, side);
-    }
-    return unknown.length === 0;
-  });
+  for (const { line, side } of strangers.toSorted((one, other) => one.line - other.line)) {
+    sayStranger(line, side);
+  }
+  const known = fixtures.filter(({ home, away }) => ![home.team, away.team].includes(undefined));
   const { matches, unchanged, refusals } = calendarOf(known, season);
   for (const { fixture, rule } of refusals) {
     if (rule === 'team_missing') {

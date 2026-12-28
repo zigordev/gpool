@@ -21,6 +21,7 @@ describe('the days and times in a text', () => {
     'miércoles 14 de junio del 2028',
     '14-jun-2028',
     '2028-06-14',
+    '2028/06/14',
     '14/06/2028',
     '14/6/28',
     '14.06.2028',
@@ -28,12 +29,20 @@ describe('the days and times in a text', () => {
     expect(days(text)).toEqual(['2028-6-14']);
   });
 
-  it.each(['14 June', 'Jun 14', '14 de junio', '14/06', 'Mié. 14 jun.', '14 June 21:00'])(
-    'knows %s as a day without its year',
-    (text) => {
-      expect(days(text)).toEqual(['?-6-14']);
-    }
-  );
+  it.each([
+    '14 June',
+    'Jun 14',
+    '14 de junio',
+    '14/06',
+    'Mié. 14 jun.',
+    '14 June 21:00',
+    'Croatia 2–2 Jun 14',
+    'Croatia 2 - 2 June 14',
+    'Croacia 3-0 mar 14 jun',
+    '2 - 14 June',
+  ])('knows %s as a day without its year', (text) => {
+    expect(days(text)).toEqual(['?-6-14']);
+  });
 
   it.each(['Cuartos de final', '1/8 de final', 'Match 14', '2–1', 'Aged 14', 'March'])(
     'finds no day in %s',
@@ -42,9 +51,31 @@ describe('the days and times in a text', () => {
     }
   );
 
+  it.each(['21:00 June 14', '21.00 June 14, 2028', '21h00 Jun 14', '21:00 14 June'])(
+    'keeps the time and the day of %s apart',
+    (text) => {
+      expect(days(text).map((day) => day.replace('2028', '?'))).toEqual(['?-6-14']);
+      expect(clocks(text)).toEqual(['21:0']);
+    }
+  );
+
+  it.each([
+    '21.00 mar 13 jun',
+    'mar 13 jun 21h',
+    'mar. 13 jun 21.00',
+    'mar 13/6 21h',
+    'Mar 2028-06-13 21h',
+  ])('knows that the day of %s is a Tuesday, and no day of March', (text) => {
+    expect(days(text).map((day) => day.replace('2028', '?'))).toEqual(['?-6-13']);
+    expect(clocks(text)).toEqual(['21:0']);
+  });
+
   it.each([
     ['21:00', '21:0'],
     ['21.00', '21:0'],
+    ['21:00:00', '21:0'],
+    ['9:00:00 PM', '21:0'],
+    ['14/06/2028,21:00', '21:0'],
     ['21:45 h', '21:45'],
     ['21h', '21:0'],
     ['21h45', '21:45'],
@@ -57,7 +88,7 @@ describe('the days and times in a text', () => {
     expect(clocks(text)).toEqual([clock]);
   });
 
-  it.each(['2–1', '2-1 (4-3)', "45+2'", '67.640', '1.85', '25:00', '14', '4:3'])(
+  it.each(['2–1', '2-1 (4-3)', "45+2'", '67.640', '1.85', '25:00', '14', '4:3', '68,21:00'])(
     'finds no time in %s',
     (text) => {
       expect(clocks(text)).toEqual([]);

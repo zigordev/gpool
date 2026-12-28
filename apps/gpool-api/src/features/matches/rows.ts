@@ -24,13 +24,14 @@ export interface Row {
   readonly clocks: readonly Clock[];
   readonly zone: string | undefined;
   readonly pair: readonly [Side, Side] | undefined;
+  readonly strangers: readonly Side[];
   readonly hasVersus: boolean;
   readonly isEmpty: boolean;
   readonly first: Side | undefined;
   readonly last: Side | undefined;
 }
 
-type Item = Side | 'versus' | 'dash';
+type Item = Side | 'versus' | 'dash' | 'day';
 
 const footnote = /\[[^\][]*\]/g;
 const inBrackets = /\([^)]*\)/g;
@@ -38,23 +39,28 @@ const wholeNumber = /^[+−–-]?\d+$/;
 const longestCaption = 40;
 const longestHeading = 80;
 const longestCell = 200;
+const mostHyphens = 6;
 const between = /[,;|·•\n]|(?<!\d):|:(?!\d)/;
 const separator =
-  /(\s*(?<![\d:])\d{1,2}\s*[–−:-]\s*\d{1,2}(?![\d:])\s*|(?:^|\s+)(?:vs?\.?|x|contra)(?:\s+|$)|(?:^|\s+)[-–—](?:\s+|$)|(?<=\p{L})[–—](?=\p{L}))/iu;
-const dash = /^[-–—]$/;
+  /(\s*(?<![\d:])\d{1,2}\s*[–−:-]\s*\d{1,2}(?![\d:])\s*|(?:^|\s+)(?:vs?\.?|x|contra)(?:\s+|$)|(?:^|\s+)[-–—−](?:\s+|$)|(?<=\p{L})[–—−](?=\p{L}))/iu;
+const dash = /^[-–—−]$/;
 const matchNumber = /^(?:match|partido|game)\s*\d{1,3}$/i;
-const listMark = /^(?:\d{1,3}[.)]\s+|[*†‡]\s*)|\s*[*†‡]+$/g;
 const flag = /^(.*?)\s*\b(?:bandera de|flag of)\s+(.*)$/i;
 const unknownDay: Day = { year: undefined, month: 0, day: 0 };
 
-const dayWords = ['today', 'tomorrow', 'hoy', 'manana'];
+const weekdays: string[] = [];
 for (const locale of ['en', 'es']) {
   for (const weekday of ['long', 'short'] as const) {
     const names = new Intl.DateTimeFormat(locale, { weekday, timeZone: 'UTC' });
-    dayWords.push(...Array.from({ length: 7 }, (_, at) => keyOf(names.format(at * 86_400_000))));
+    const days = Array.from({ length: 7 }, (_, at) => names.format(at * 86_400_000));
+    weekdays.push(...days, ...days.map(keyOf));
   }
 }
-const dayWord = new RegExp(String.raw`^(?:${dayWords.join('|')})\.?\s*\d{0,2}$`);
+const dayWord = new RegExp(
+  String.raw`^(?:today|tomorrow|hoy|manana|${weekdays.join('|')})\.?\s*\d{0,2}$`
+);
+const lastDay = new RegExp(String.raw`\s+(?:${weekdays.join('|')})\.?$`, 'iu');
+const listMark = /^(?:\d{1,3}[.)]\s+|[-–—−]\s+|[*†‡"“”«»]+\s*)|\s*[*†‡"“”«»]+$/gu;
 
 function tidy(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim();
@@ -81,40 +87,62 @@ function sideOf(text: string, find: FindTeam): Side {
           .map((_, at) => words.slice(at + 1).join(' '))
           .find((end) => find(end) !== undefined) ?? words.slice(words.length / 2).join(' '))
       : before || text;
-  const quote = name.replaceAll(listMark, '');
-  const team = find(name);
-  return { quote, team: team === undefined ? find(quote) : team };
+  const typed = name.replaceAll(listMark, '');
+  const bare = typed.replace(lastDay, '');
+  const quote = [name, typed, bare].find((one) => find(one) !== undefined) ?? bare;
+  return { quote, team: find(quote) };
+}
+
+function isName(item: Item | undefined): item is Side {
+  return isSide(item) && item.quote.length <= longestCaption && /^\D+$/.test(item.quote);
+}
+
+function areTeams(home: Side, away: Side): boolean {
+  return isTeam(home) && isTeam(away);
+}
+
+function isWithStranger(home: Side, away: Side): boolean {
+  return isTeam(home) !== isTeam(away) && isName(home) && isName(away);
+}
+
+function aroundHyphen(
+  text: string,
+  find: FindTeam,
+  isPair: (home: Side, away: Side) => boolean
+): readonly [Side, Side] | undefined {
+  for (const { index } of [...text.matchAll(/-/g)].slice(0, mostHyphens)) {
+    const home = sideOf(tidy(text.slice(0, index)), find);
+    const away = sideOf(tidy(text.slice(index + 1)), find);
+    if (isPair(home, away)) {
+      return [home, away];
+    }
+  }
+  return undefined;
+}
+
+function partOf(text: string, find: FindTeam): Item[] {
+  if (text === '') {
+    return [];
+  }
+  if (dayWord.test(keyOf(text.replaceAll(listMark, '')))) {
+    return ['day'];
+  }
+  const side = sideOf(text, find);
+  const pair = side.team ? undefined : aroundHyphen(text, find, areTeams);
+  const items: Item[] = pair === undefined ? [side] : [pair[0], 'versus', pair[1]];
+  const { quote } = pair?.[1] ?? side;
+  return lastDay.test(text) && !lastDay.test(quote) ? [...items, 'day'] : items;
 }
 
 function itemsOf(chunk: string, find: FindTeam): Item[] {
   if (matchNumber.test(chunk)) {
     return ['versus'];
   }
-  const whole = sideOf(chunk, find);
-  if (whole.team) {
-    return [whole];
-  }
-  for (const { index } of chunk.matchAll(/-/g)) {
-    const sides = [chunk.slice(0, index), chunk.slice(index + 1)].map((text) =>
-      sideOf(tidy(text), find)
-    );
-    if (sides.every(isTeam)) {
-      return [sides[0] as Side, 'versus', sides[1] as Side];
-    }
-  }
-  return chunk
-    .split(separator)
-    .map(tidy)
-    .flatMap((part, at): Item[] => {
-      if (at % 2 === 1) {
-        return [dash.test(part) ? 'dash' : 'versus'];
-      }
-      return part === '' ? [] : [sideOf(part, find)];
-    });
-}
-
-function isName(item: Item | undefined): item is Side {
-  return isSide(item) && item.quote.length <= longestCaption && !/\d/.test(item.quote);
+  const parts = sideOf(chunk, find).team ? [chunk] : chunk.split(separator).map(tidy);
+  return parts.flatMap((part, at): Item[] => {
+    const isBetween = at % 2 === 1;
+    return isBetween ? [dash.test(part) ? 'dash' : 'versus'] : partOf(part, find);
+  });
 }
 
 function pairOf(items: readonly Item[]): readonly [Side, Side] | undefined {
@@ -131,6 +159,16 @@ function pairOf(items: readonly Item[]): readonly [Side, Side] | undefined {
   }
   const [home, away, ...others] = items.filter(isTeam);
   return home !== undefined && away !== undefined && others.length === 0 ? [home, away] : undefined;
+}
+
+function strangersIn(items: readonly Item[], find: FindTeam): readonly Side[] {
+  const sides = items.filter(isSide);
+  if (!sides.some(isTeam)) {
+    const halves = sides.map(({ quote }) => aroundHyphen(quote, find, isWithStranger));
+    return halves.flatMap((pair) => pair?.filter((side) => !isTeam(side)) ?? []);
+  }
+  const [at, ...others] = sides.flatMap(({ team }, index) => (team ? [index] : []));
+  return at === undefined || others.length > 0 ? [] : [sides[at - 1], sides[at + 1]].filter(isName);
 }
 
 function headingIn(headings: readonly Heading[]): Heading | null | undefined {
@@ -160,13 +198,14 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
       const heading = cell.length > longestHeading ? undefined : headingOf(chunk);
       if (heading !== undefined) {
         headings.push(heading);
-      } else if (dayWord.test(keyOf(chunk))) {
-        namesDay = true;
       } else {
-        found.push(...itemsOf(chunk, find));
+        const named = itemsOf(chunk, find);
+        namesDay ||= named.includes('day');
+        found.push(...named.filter((item) => item !== 'day'));
       }
     }
-    if (found.some(isTeam) || chunks.join(' ').length <= longestCaption) {
+    const isShort = chunks.join(' ').length <= longestCaption;
+    if (isShort || found.some(isTeam) || strangersIn(found, find).length > 0) {
       days.push(...moments.days);
       clocks.push(...moments.clocks);
     }
@@ -186,6 +225,7 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
     clocks,
     zone: zones.length === 1 ? zones[0] : undefined,
     pair,
+    strangers: pair === undefined && clocks.length > 0 ? strangersIn(items, find) : [],
     hasVersus: items.some((item) => !isSide(item)),
     isEmpty: read.length === cells.length && !items.some(isSide) && headings.length === 0,
     first: isSide(first) ? first : undefined,
