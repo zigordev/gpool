@@ -11,7 +11,7 @@ const request = vi.hoisted(() => ({
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  usePathname: () => '/notes',
+  usePathname: () => '/account',
   useSearchParams: () => new URLSearchParams(),
   useParams: () => ({ locale: testLocale.current }),
   useRouter: () => ({}),
@@ -76,9 +76,9 @@ describe('the root layout', () => {
     expect(html).not.toContain('role="menu"');
     expect(html).not.toContain('ds-account-menu');
     expect(html).toContain(`<nav aria-label="${asHtml(t('nav.label'))}" class="ds-app-nav">`);
-    expect(html).toContain('<a class="ds-app-nav__link" aria-current="page" href="/notes">');
+    expect(html).toContain('<a class="ds-app-nav__link" aria-current="page" href="/account">');
     expect(html).toContain('<a class="ds-app-nav__link" href="/">');
-    for (const place of ['nav.home', 'nav.notes', 'nav.account'] as const) {
+    for (const place of ['nav.home', 'nav.account'] as const) {
       expect(html).toContain(`<span class="ds-app-nav__label">${asHtml(t(place))}</span>`);
     }
     expect(html).toMatch(
@@ -141,7 +141,7 @@ describe('the root layout', () => {
     expect(html).toContain(`<nav aria-label="${asHtml(t('nav.label'))}" class="ds-app-nav">`);
     expect(html).toContain(`>${asHtml(t('app.skipToContent'))}</a>`);
     expect(html).toMatch(/href="\/es"><img /);
-    expect(html).toMatch(/href="\/es\/notes"/);
+    expect(html).toMatch(/href="\/es\/account"/);
   });
 
   it('answers 404 for a language the app does not have', async () => {

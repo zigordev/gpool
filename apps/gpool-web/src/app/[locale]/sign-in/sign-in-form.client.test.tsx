@@ -30,7 +30,7 @@ async function signIn(email: string, password: string): Promise<void> {
 
 describe('the sign-in form', () => {
   it('asks for the email and the password before it sends anything', async () => {
-    await render(<SignInForm next="/notes" />);
+    await render(<SignInForm next="/pools" />);
 
     await userEvent.click(page.getByRole('button', { name: t('signIn.submit') }));
 
@@ -40,11 +40,11 @@ describe('the sign-in form', () => {
 
   it('signs in with the password and goes on to the next page', async () => {
     auth.signIn.email.mockResolvedValue({ data: {}, error: null });
-    await render(<SignInForm next="/notes" />);
+    await render(<SignInForm next="/pools" />);
 
     await signIn('ada@example.com', 'secret');
 
-    await vi.waitFor(() => expect(navigate.go).toHaveBeenCalledWith('/notes'));
+    await vi.waitFor(() => expect(navigate.go).toHaveBeenCalledWith('/pools'));
     expect(auth.signIn.email).toHaveBeenCalledWith({
       email: 'ada@example.com',
       password: 'secret',
@@ -56,7 +56,7 @@ describe('the sign-in form', () => {
       data: null,
       error: { code: 'INVALID_EMAIL_OR_PASSWORD' },
     });
-    await render(<SignInForm next="/notes" />);
+    await render(<SignInForm next="/pools" />);
 
     await signIn('ada@example.com', 'wrong');
 
@@ -66,13 +66,13 @@ describe('the sign-in form', () => {
 
   it('starts Google, and says so when it is not available', async () => {
     auth.signIn.social.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: {} });
-    await render(<SignInForm next="/notes" />);
+    await render(<SignInForm next="/pools" />);
     const google = page.getByRole('button', { name: t('signIn.google') });
 
     await userEvent.click(google);
     expect(auth.signIn.social).toHaveBeenCalledWith({
       provider: 'google',
-      callbackURL: '/es/notes',
+      callbackURL: '/es/pools',
     });
     await userEvent.click(google);
 
@@ -81,14 +81,14 @@ describe('the sign-in form', () => {
 
   it('signs in with a passkey, and says so when the passkey did not work', async () => {
     auth.signIn.passkey.mockResolvedValueOnce({ error: { code: 'X' } }).mockResolvedValueOnce({});
-    await render(<SignInForm next="/notes" />);
+    await render(<SignInForm next="/pools" />);
     const passkey = page.getByRole('button', { name: t('signIn.passkey') });
 
     await userEvent.click(passkey);
     await expect.element(page.getByRole('alert')).toHaveTextContent(t('signIn.passkeyFailed'));
     await userEvent.click(passkey);
 
-    await vi.waitFor(() => expect(navigate.go).toHaveBeenCalledWith('/notes'));
+    await vi.waitFor(() => expect(navigate.go).toHaveBeenCalledWith('/pools'));
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
   });
 });

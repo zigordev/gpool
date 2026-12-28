@@ -22,7 +22,6 @@ function placesIn(locale: 'en' | 'es') {
     label: t('nav.label'),
     places: [
       { href: '/', label: t('nav.home'), icon: 'house' },
-      { href: '/notes', label: t('nav.notes'), icon: 'notebook-pen' },
       { href: '/account', label: t('nav.account'), icon: 'circle-user' },
     ] as const,
   };
@@ -30,7 +29,7 @@ function placesIn(locale: 'en' | 'es') {
 
 describe('the main navigation', () => {
   it('marks the place of the page shown, deeper pages included, with links of the router', async () => {
-    route.pathname = '/notes/01938c2e-0000-7000-8000-0000000000aa';
+    route.pathname = '/account/passkeys';
     const { label, places } = placesIn('en');
     const t = textsIn('en');
 
@@ -38,10 +37,10 @@ describe('the main navigation', () => {
 
     const nav = page.getByRole('navigation', { name: t('nav.label') });
     await expect.element(nav).toBeVisible();
-    const notes = nav.getByRole('link', { name: t('nav.notes') });
-    await expect.element(notes).toHaveAttribute('aria-current', 'page');
-    await expect.element(notes).toHaveAttribute('href', '/notes');
-    await expect.element(notes).toHaveAttribute('data-next-link');
+    const account = nav.getByRole('link', { name: t('nav.account') });
+    await expect.element(account).toHaveAttribute('aria-current', 'page');
+    await expect.element(account).toHaveAttribute('href', '/account');
+    await expect.element(account).toHaveAttribute('data-next-link');
     await expect
       .element(nav.getByRole('link', { name: t('nav.home') }))
       .not.toHaveAttribute('aria-current');

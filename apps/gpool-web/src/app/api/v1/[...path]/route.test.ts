@@ -35,7 +35,7 @@ describe('the API forwarder of the dev server', () => {
     const route = await import('./route.ts');
 
     const response = await route.POST(
-      new Request('http://localhost:3001/api/v1/notes?x=1', {
+      new Request('http://localhost:3001/api/v1/pools?x=1', {
         method: 'POST',
         headers: { cookie: 'gpool.session_token=abc', 'content-type': 'application/json' },
         body: '{"title":"Buy milk"}',
@@ -45,7 +45,7 @@ describe('the API forwarder of the dev server', () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ id: '1' });
     expect(seen).toEqual([
-      { method: 'POST', path: '/api/v1/notes?x=1', cookie: 'gpool.session_token=abc' },
+      { method: 'POST', path: '/api/v1/pools?x=1', cookie: 'gpool.session_token=abc' },
     ]);
     expect([route.GET, route.PATCH, route.DELETE]).toEqual([route.POST, route.POST, route.POST]);
   });

@@ -53,9 +53,9 @@ describe('the sign-in check of a page', () => {
   it("sends a person who is not signed in to the sign-in page in the page's language", async () => {
     testLocale.current = 'es';
 
-    await requireUser('/notes?status=open');
+    await requireUser('/pools?status=open');
 
-    expect(auth.requireUser).toHaveBeenLastCalledWith('/es/sign-in', '/notes?status=open');
+    expect(auth.requireUser).toHaveBeenLastCalledWith('/es/sign-in', '/pools?status=open');
   });
 
   it('makes one sign-in check per language, with English at the address without one', () => {

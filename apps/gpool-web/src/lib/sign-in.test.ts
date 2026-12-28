@@ -48,15 +48,15 @@ describe('signing in with a password', () => {
     const { client, auth } = clientAnswering({});
 
     expect(
-      await signInWithPassword(auth, { email: 'ada@example.com', password: 'p' }, '/notes', go)
+      await signInWithPassword(auth, { email: 'ada@example.com', password: 'p' }, '/pools', go)
     ).toBeNull();
     expect(client.signIn.email).toHaveBeenCalledWith({ email: 'ada@example.com', password: 'p' });
-    expect(go).toHaveBeenCalledWith('/notes');
+    expect(go).toHaveBeenCalledWith('/pools');
 
     const twoFactor = clientAnswering({ email: ok({ twoFactorRedirect: true }) });
     go.mockClear();
     expect(
-      await signInWithPassword(twoFactor.auth, { email: '', password: '' }, '/notes', go)
+      await signInWithPassword(twoFactor.auth, { email: '', password: '' }, '/pools', go)
     ).toBeNull();
     expect(go).not.toHaveBeenCalled();
   });
@@ -88,10 +88,10 @@ describe('the other ways to sign in', () => {
   it('starts Google with the next page as its callback', async () => {
     const { client, auth } = clientAnswering({});
 
-    expect(await signInWithGoogle(auth, '/notes')).toBeNull();
+    expect(await signInWithGoogle(auth, '/pools')).toBeNull();
     expect(client.signIn.social).toHaveBeenCalledWith({
       provider: 'google',
-      callbackURL: '/notes',
+      callbackURL: '/pools',
     });
     expect(await signInWithGoogle(clientAnswering({ social: failed() }).auth, '/')).toBe('failed');
   });
@@ -99,8 +99,8 @@ describe('the other ways to sign in', () => {
   it('signs in with a passkey and goes on, or says why not', async () => {
     const go = vi.fn();
 
-    expect(await signInWithPasskey(clientAnswering({}).auth, '/notes', go)).toBeNull();
-    expect(go).toHaveBeenCalledWith('/notes');
+    expect(await signInWithPasskey(clientAnswering({}).auth, '/pools', go)).toBeNull();
+    expect(go).toHaveBeenCalledWith('/pools');
     expect(await signInWithPasskey(clientAnswering({ passkey: failed() }).auth, '/', go)).toBe(
       'failed'
     );

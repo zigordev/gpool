@@ -54,7 +54,7 @@ function followedLinks() {
 
 describe('the language selector', () => {
   it('links each language to the same page in that language, with what the address asks for', async () => {
-    route.pathname = '/notes';
+    route.pathname = '/pools';
     route.search = new URLSearchParams({ status: 'open' });
     const t = textsIn('en');
     await render(<Languages {...propsIn('en')} />);
@@ -62,10 +62,10 @@ describe('the language selector', () => {
     const menu = await open('en');
 
     const english = menu.getByRole('menuitem', { name: t('language.en') });
-    await expect.element(english).toHaveAttribute('href', '/notes?status=open');
+    await expect.element(english).toHaveAttribute('href', '/pools?status=open');
     await expect.element(english).toHaveAttribute('aria-current', 'page');
     const spanish = menu.getByRole('menuitem', { name: t('language.es') });
-    await expect.element(spanish).toHaveAttribute('href', '/es/notes?status=open');
+    await expect.element(spanish).toHaveAttribute('href', '/es/pools?status=open');
     await expect.element(spanish).toHaveAttribute('hreflang', 'es');
     await expect.element(spanish).not.toHaveAttribute('aria-current');
     await expect.element(spanish.getByText(t('language.es'))).toHaveAttribute('lang', 'es');
@@ -74,7 +74,7 @@ describe('the language selector', () => {
     await userEvent.click(spanish);
     links.stop();
 
-    expect(links.followed).toEqual(['/es/notes?status=open']);
+    expect(links.followed).toEqual(['/es/pools?status=open']);
     await expect.element(menu).not.toBeInTheDocument();
   });
 

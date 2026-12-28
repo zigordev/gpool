@@ -82,9 +82,9 @@ describe('the sign-in page', () => {
     const { default: SignIn } = await import('./page.tsx');
 
     await expect(
-      SignIn({ searchParams: Promise.resolve({ next: '/notes' }) })
+      SignIn({ searchParams: Promise.resolve({ next: '/pools' }) })
     ).rejects.toMatchObject({
-      digest: expect.stringContaining(';/notes;'),
+      digest: expect.stringContaining(';/pools;'),
     });
   });
 });

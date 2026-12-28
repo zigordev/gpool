@@ -11,6 +11,7 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { asHtml, textsIn } from '../test/texts.ts';
 
 interface Attribute {
   readonly key: string;
@@ -28,6 +29,27 @@ const serverKind = 2;
 const clientKind = 3;
 const folder = fileURLToPath(new URL('..', import.meta.url));
 const next = createRequire(import.meta.url).resolve('next/dist/bin/next');
+const sessionPath = '/api/auth/get-session';
+const userId = '01938c2e-0000-7000-8000-000000000001';
+const madeAt = '2026-12-28T10:00:00.000Z';
+const session = {
+  user: {
+    id: userId,
+    email: 'ada@example.com',
+    name: 'Ada Lovelace',
+    emailVerified: true,
+    image: null,
+    createdAt: madeAt,
+    updatedAt: madeAt,
+  },
+  session: {
+    id: '01938c2e-0000-7000-8000-000000000002',
+    userId,
+    expiresAt: '2027-01-04T10:00:00.000Z',
+    createdAt: madeAt,
+    updatedAt: madeAt,
+  },
+};
 let api: Server;
 let receiver: Server;
 let child: ChildProcess | undefined;
@@ -52,7 +74,8 @@ beforeEach(async () => {
       traceparent: typeof traceparent === 'string' ? traceparent : undefined,
     });
     response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ message: 'Hello from the stand-in', status: 'ok' }));
+    const asksWho = request.url?.startsWith(sessionPath) === true;
+    response.end(JSON.stringify(asksWho ? session : { status: 'ok' }));
   });
   receiver = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -198,7 +221,7 @@ function spans(): ExportedSpan[] {
 }
 
 describe('the web app as a process', () => {
-  it('shows what the API says, and answers its health route with its version', async () => {
+  it('says what Gpool is, and answers its health route with its version', async () => {
     const server = await start({
       OTEL_SERVICE_NAME: 'gpool-web',
       OTEL_SERVICE_VERSION: '1f3a9c2',
@@ -209,7 +232,7 @@ describe('the web app as a process', () => {
     const health = await fetch(`${server.base}/health`);
 
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('Hello from the stand-in');
+    expect(await page.text()).toContain(`>${asHtml(textsIn('en')('home.what'))}</`);
     expect(health.status).toBe(200);
     expect(await health.json()).toEqual({
       status: 'ok',
@@ -219,20 +242,23 @@ describe('the web app as a process', () => {
     });
   }, 60_000);
 
-  it('carries the trace of a page into its call to the API', async () => {
+  it('asks the API once who is signed in, and carries the trace of the page into that call', async () => {
     const server = await start({ OTEL_SERVICE_NAME: 'gpool-web' });
     await ready(server);
 
-    await (await fetch(`${server.base}/`)).text();
+    const headers = { cookie: 'gpool.session_token=stand-in' };
+    const html = await (await fetch(`${server.base}/`, { headers })).text();
     await until(() => spans().some((span) => span.kind === clientKind), 15);
 
     const page = spans().find((span) => span.kind === serverKind && span.name === 'GET /[locale]');
     const [call, ...others] = spans().filter((span) => span.kind === clientKind);
-    const hello = calls.find((entry) => entry.path === '/api/v1/hello');
+    const asked = calls.filter((entry) => entry.path.startsWith(sessionPath));
+    expect(html).toContain(`>${asHtml(textsIn('en')('home.account'))}</a>`);
     expect(page).toBeDefined();
     expect(call?.traceId).toBe(page?.traceId);
     expect(others).toEqual([]);
-    expect(hello?.traceparent).toContain(page?.traceId);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.traceparent).toContain(page?.traceId);
     expect(spans().filter((span) => span.name.includes('/health'))).toEqual([]);
   }, 60_000);
 

@@ -14,9 +14,9 @@ describe('go', () => {
     const assign = vi.fn();
     vi.stubGlobal('window', { location: { assign } });
 
-    go('/notes');
+    go('/pools');
 
-    expect(assign).toHaveBeenCalledWith('/notes');
+    expect(assign).toHaveBeenCalledWith('/pools');
   });
 
   it("loads it in the page's language", () => {
@@ -34,10 +34,10 @@ describe('localized', () => {
   it("puts the page's language in front of a path, and leaves English without one", () => {
     onAPageIn('es');
     expect(localized('/')).toBe('/es');
-    expect(localized('/sign-in?next=%2Fnotes')).toBe('/es/sign-in?next=%2Fnotes');
+    expect(localized('/sign-in?next=%2Fpools')).toBe('/es/sign-in?next=%2Fpools');
 
     onAPageIn('en');
-    expect(localized('/notes')).toBe('/notes');
+    expect(localized('/pools')).toBe('/pools');
   });
 });
 

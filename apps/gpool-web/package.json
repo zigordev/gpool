@@ -2,7 +2,7 @@
   "name": "gpool-web",
   "version": "0.0.0",
   "private": true,
-  "description": "The web app of Gpool: a Next.js app that shows what the API says",
+  "description": "The web app of Gpool: a Next.js app in English and Spanish, with sign-in",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
@@ -23,7 +23,6 @@
     "@tanstack/react-query": "catalog:",
     "@zigordev/auth": "catalog:",
     "@zigordev/config": "catalog:",
-    "@zigordev/live": "catalog:",
     "@zigordev/otel": "catalog:",
     "@zigordev/rum": "catalog:",
     "@zigordev/ui": "catalog:",
