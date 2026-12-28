@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const t = textsIn('en');
-const totpURI = 'otpauth://totp/Notes:ada?secret=ABC';
+const totpURI = 'otpauth://totp/Gpool:ada?secret=ABC';
 
 describe('the account actions', () => {
   it('asks for the name of the device before it adds a passkey', async () => {

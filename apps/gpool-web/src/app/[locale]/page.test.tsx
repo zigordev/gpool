@@ -1,35 +1,22 @@
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../test/locale.ts';
 import { asHtml, textsIn } from '../../../test/texts.ts';
 import { messagesOf } from '../../i18n/messages.ts';
+import Home from './page.tsx';
 
-let server: Server;
+const request = vi.hoisted(() => ({
+  user: null as { readonly name: string; readonly email: string } | null,
+}));
 
-beforeEach(async () => {
-  server = createServer((_request, response) => {
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ message: 'Hello from the stand-in' }));
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  vi.stubEnv('OTEL_SERVICE_NAME', 'gpool-web');
-  vi.stubEnv('LOG_LEVEL', 'error');
+vi.mock('../../lib/auth.ts', () => ({ signedInUser: async () => request.user }));
+
+afterEach(() => {
+  request.user = null;
 });
 
-afterEach(async () => {
-  await new Promise((resolve) => server.close(resolve));
-  vi.unstubAllEnvs();
-  vi.resetModules();
-  Reflect.deleteProperty(globalThis, Symbol.for('zigordev.gpool-web.logger'));
-});
-
-async function render(apiUrl: string): Promise<string> {
-  vi.stubEnv('APP_URL', 'http://gpool.localhost');
-  vi.stubEnv('API_URL', apiUrl);
-  const { default: Home } = await import('./page.tsx');
+async function render(): Promise<string> {
   const locale = testLocale.current;
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={messagesOf(locale)} timeZone="UTC">
@@ -38,34 +25,42 @@ async function render(apiUrl: string): Promise<string> {
   );
 }
 
-describe('the home page', () => {
-  it('shows what the API says', async () => {
-    const html = await render(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+function linksIn(html: string): string[] {
+  return [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(
+    ([, href, text]) => `${href} ${text}`
+  );
+}
 
-    const en = textsIn('en');
-    expect(html).toContain(
-      `<h1 class="ds-page-header__title">${asHtml(en('home.title'))}</h1></div></header><p>Hello from the stand-in</p>`
-    );
-    expect(html).toMatch(/href="\/notes"[^>]*>/);
-    expect(html).toMatch(/href="\/account"[^>]*>/);
-    expect(html).toContain(`>${asHtml(en('home.account'))}</a>`);
+describe('the start page', () => {
+  it('says what Gpool is, and offers a visitor to sign in or to sign up', async () => {
+    const t = textsIn('en');
+
+    const html = await render();
+
+    expect(html).toContain(`<h1 class="ds-page-header__title">${asHtml(t('home.title'))}</h1>`);
+    expect(html).toContain(asHtml(t('home.what')));
+    expect(linksIn(html)).toEqual([
+      `/sign-in ${asHtml(t('home.signIn'))}`,
+      `/sign-up ${asHtml(t('home.signUp'))}`,
+    ]);
+  });
+
+  it('leads someone signed in to their account', async () => {
+    request.user = { name: 'Ada Lovelace', email: 'ada@example.com' };
+
+    expect(linksIn(await render())).toEqual([`/account ${asHtml(textsIn('en')('home.account'))}`]);
   });
 
   it('says it in Spanish when Spanish is chosen', async () => {
     testLocale.current = 'es';
+    const t = textsIn('es');
 
-    const html = await render('http://127.0.0.1:9');
+    const html = await render();
 
-    const es = textsIn('es');
-    expect(html).toContain(`<p>${asHtml(es('home.apiDown'))}</p>`);
-    expect(html).toContain(`>${asHtml(es('home.account'))}</a>`);
-    expect(html).toMatch(/href="\/es\/notes"[^>]*>/);
-    expect(html).toMatch(/href="\/es\/account"[^>]*>/);
-  });
-
-  it('still renders when the API does not answer', async () => {
-    const html = await render('http://127.0.0.1:9');
-
-    expect(html).toContain(`<p>${asHtml(textsIn('en')('home.apiDown'))}</p>`);
+    expect(html).toContain(asHtml(t('home.what')));
+    expect(linksIn(html)).toEqual([
+      `/es/sign-in ${asHtml(t('home.signIn'))}`,
+      `/es/sign-up ${asHtml(t('home.signUp'))}`,
+    ]);
   });
 });

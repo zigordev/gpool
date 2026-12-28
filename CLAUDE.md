@@ -1,6 +1,6 @@
 # gpool
 
-Gpool is a product of the zigordev platform. A football pool for friends, families and offices. It is an API on its own PostgreSQL and a web app, made on 2026-12-28 from toolkit's product template at v1.116.1. Until its own pages replace them, it shows the template's examples under its own name, and it is not deployed yet. [Record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says why it starts this way, and [How Gpool reaches production](docs/cloud-first-deploy.md) what is missing until it is live. The table at the top of the [README](README.md) says where everything lives. The core rules in `.claude/rules/core.md` apply here as everywhere.
+Gpool is a product of the zigordev platform. A football pool for friends, families and offices. It is an API on its own PostgreSQL and a web app, made on 2026-12-28 from toolkit's product template at v1.116.1. The template's examples are gone, its own pages come one pull request at a time, and it is not deployed yet. [Record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says why it starts this way, [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) what went and what stayed, and [How Gpool reaches production](docs/cloud-first-deploy.md) what is missing until it is live. The table at the top of the [README](README.md) says where everything lives. The core rules in `.claude/rules/core.md` apply here as everywhere.
 
 ## Commands
 
@@ -24,6 +24,7 @@ Gpool is a product of the zigordev platform. A football pool for friends, famili
 - A new secret is a new line `NAME=` in `.env.production.example` and a line on the page [How Gpool reaches production](docs/cloud-first-deploy.md). Its value is the owner's to store in Parameter Store before the merge that needs it.
 - The PostgreSQL of this product listens on `127.0.0.1:5434` on the laptop. No other product uses that port.
 - Browser monitoring sends from every page to `/rum`. A new interaction joins `apps/gpool-web/src/lib/interactions.ts` in the pull request that records it.
-- A write that changes what a page shows sends its notice through `notifyChange` of `@zigordev/live`, inside the same transaction, as the notes repository does.
+- Only a person reaches the API, with their session. A page calls it through `serverApi()` on the server and `browserApi` in the browser, never with `fetch` by hand.
+- A write that changes what an open page shows sends its notice through `notifyChange` of `@zigordev/live`, inside the same transaction. The first such write brings the package back from the template, as record 0002 says.
 - A text of the web app changes in every file of `apps/gpool-web/messages/` together. A commit that changes only files in a `messages/` folder may come from Fink, the translators' editor, and keeps its translator as author.
 - A shared file is changed in toolkit, never here. `pnpm check` fails while a copy differs.

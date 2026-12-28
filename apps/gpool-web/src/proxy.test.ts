@@ -31,11 +31,11 @@ describe('the proxy', () => {
   });
 
   it('serves English at the address without a language, and leaves a Spanish address as it is', () => {
-    const english = proxy(new NextRequest('http://gpool.localhost/notes?status=open'));
-    const spanish = proxy(new NextRequest('http://gpool.localhost/es/notes'));
+    const english = proxy(new NextRequest('http://gpool.localhost/pools?status=open'));
+    const spanish = proxy(new NextRequest('http://gpool.localhost/es/pools'));
 
     expect(english.headers.get('x-middleware-rewrite')).toBe(
-      'http://gpool.localhost/en/notes?status=open'
+      'http://gpool.localhost/en/pools?status=open'
     );
     expect(english.headers.get('x-middleware-request-x-next-intl-locale')).toBe('en');
     expect(spanish.headers.get('x-middleware-rewrite')).toBeNull();
@@ -46,10 +46,10 @@ describe('the proxy', () => {
   });
 
   it('sends an address with the English prefix to the one without, and keeps no cookie', () => {
-    const response = proxy(new NextRequest('http://gpool.localhost/en/notes'));
+    const response = proxy(new NextRequest('http://gpool.localhost/en/pools'));
 
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe('http://gpool.localhost/notes');
+    expect(response.headers.get('location')).toBe('http://gpool.localhost/pools');
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
@@ -66,13 +66,13 @@ describe('the proxy', () => {
   });
 
   it('names the page in every language, with English as the default, for search engines', () => {
-    const response = proxy(new NextRequest('http://gpool.localhost/es/notes'));
+    const response = proxy(new NextRequest('http://gpool.localhost/es/pools'));
 
     expect(response.headers.get('link')).toBe(
       [
-        '<http://gpool.localhost/notes>; rel="alternate"; hreflang="en"',
-        '<http://gpool.localhost/es/notes>; rel="alternate"; hreflang="es"',
-        '<http://gpool.localhost/notes>; rel="alternate"; hreflang="x-default"',
+        '<http://gpool.localhost/pools>; rel="alternate"; hreflang="en"',
+        '<http://gpool.localhost/es/pools>; rel="alternate"; hreflang="es"',
+        '<http://gpool.localhost/pools>; rel="alternate"; hreflang="x-default"',
       ].join(', ')
     );
   });
@@ -87,7 +87,7 @@ describe('the proxy', () => {
 
     expect(covered('/')).toBe(true);
     expect(covered('/sign-in')).toBe(true);
-    expect(covered('/notes/icon.svg-ideas')).toBe(true);
+    expect(covered('/pools/icon.svg-ideas')).toBe(true);
     expect(covered('/api/auth/get-session')).toBe(false);
     expect(covered('/_next/static/chunks/a.js')).toBe(false);
     expect(covered('/health')).toBe(false);

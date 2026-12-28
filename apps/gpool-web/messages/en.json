@@ -12,9 +12,7 @@
   "nav": {
     "label": "Main",
     "home": "Home",
-    "notes": "Notes",
-    "account": "Account",
-    "breadcrumbs": "Breadcrumb"
+    "account": "Account"
   },
   "accountMenu": {
     "label": "Your account, {name}",
@@ -26,9 +24,10 @@
   },
   "home": {
     "title": "Gpool",
-    "apiDown": "The API does not answer.",
-    "account": "Your account",
-    "notes": "Your notes"
+    "what": "A football pool for friends, families and offices.",
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "account": "Your account"
   },
   "problems": {
     "wrongCredentials": "The email or the password is wrong.",
@@ -91,20 +90,6 @@
     "deleteAsked": "Check your inbox: a link there deletes your account.",
     "deleteFailed": "The request failed."
   },
-  "push": {
-    "title": "Notifications",
-    "channel": "Notes",
-    "turnOn": "Turn on notifications",
-    "on": "Notifications are on for this phone.",
-    "denied": "Notifications are off in this phone's settings.",
-    "unavailable": "This build of the app cannot receive notifications.",
-    "failed": "Notifications could not be turned on. Try again.",
-    "test": "Send a test notification",
-    "testSent": "Sent. It reaches each of your phones within a few seconds.",
-    "testWait": "Wait a minute before the next test.",
-    "testNone": "This phone no longer receives notifications. Turn them on again.",
-    "testFailed": "The test could not be sent. Try again."
-  },
   "fields": {
     "required": "Fill this in.",
     "email": "Enter an email address, such as ada@example.com.",
@@ -121,38 +106,5 @@
     "title": "Something went wrong",
     "text": "The page could not load. Try again in a moment.",
     "retry": "Try again"
-  },
-  "notes": {
-    "title": "Your notes",
-    "new": "New note",
-    "searchLabel": "Search the titles",
-    "search": "Search",
-    "filterLabel": "Show",
-    "allNotes": "All",
-    "openNotes": "Open",
-    "doneNotes": "Done",
-    "countAll": "All notes",
-    "countOpen": "Open",
-    "countDone": "Done",
-    "open": "Open",
-    "done": "Done",
-    "markDone": "Done",
-    "emptyTitle": "No notes yet",
-    "emptyText": "Write the first one.",
-    "noMatch": "No note matches",
-    "noMatchText": "Try another search, or show all notes.",
-    "more": "Show more",
-    "loadFailed": "The notes could not load. Try again in a moment.",
-    "newTitle": "New note",
-    "titleLabel": "Title",
-    "bodyLabel": "Text",
-    "save": "Save note",
-    "saved": "Note saved.",
-    "saveFailed": "The note was not saved. Try again.",
-    "delete": "Delete note",
-    "deleteQuestion": "Delete this note for good?",
-    "deleteForGood": "Delete it",
-    "keep": "Keep it",
-    "deleteFailed": "The note was not deleted. Try again."
   }
 }

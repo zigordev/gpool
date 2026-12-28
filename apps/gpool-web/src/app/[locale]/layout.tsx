@@ -48,7 +48,6 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   const languages = { en: language('en'), es: language('es') };
   const places = [
     { href: '/', label: nav('home'), icon: 'house' },
-    { href: '/notes', label: nav('notes'), icon: 'notebook-pen' },
     { href: '/account', label: nav('account'), icon: 'circle-user' },
   ] satisfies Place[];
   const config = getConfig();
