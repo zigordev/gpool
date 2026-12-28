@@ -1,0 +1,34 @@
+services:
+  gpool-api:
+    build:
+      context: .
+      dockerfile: apps/gpool-api/Dockerfile
+    environment:
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=local
+      DATABASE_URL: postgresql://gpool_api:local-only@gpool-postgres:5432/gpool_api
+      AUTH_SECRET: local-only-sign-in-secret-of-the-gpool-api
+      AUTH_URL: http://gpool.localhost
+      KAFKA_PASSWORD: local-only-gpool-api
+    labels:
+      traefik.http.routers.gpool-api.rule: Host(`gpool.localhost`) && PathPrefix(`/api`)
+
+  gpool-api-migrate:
+    environment:
+      DATABASE_URL: postgresql://gpool_api:local-only@gpool-postgres:5432/gpool_api
+      DATABASE_ADMIN_URL: postgresql://postgres:local-only@gpool-postgres:5432/postgres
+
+  gpool-postgres:
+    environment:
+      POSTGRES_PASSWORD: local-only
+    ports:
+      - 127.0.0.1:5434:5432
+
+  gpool-web:
+    build:
+      context: .
+      dockerfile: apps/gpool-web/Dockerfile
+    environment:
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=local
+      APP_URL: http://gpool.localhost
+    labels:
+      traefik.http.routers.gpool-web.rule: Host(`gpool.localhost`)

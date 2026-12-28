@@ -1,0 +1,14 @@
+{
+  "maker": 1,
+  "mark": "67ddeec025b43a5cdecc09cce2ee2f0517a1e4664d4db8e76c79c302bd631b0a",
+  "product": "gpool",
+  "tile": "#6fd7bd",
+  "ink": "#0d1914",
+  "files": {
+    "apps/gpool-web/src/app/icon.svg": "2c2268e3624ff5bb0738391e2510b6ddcfdbde815b4a040515dfb14504b048a2",
+    "apps/gpool-web/src/app/favicon.ico": "4e83a836db97d29cbb6595a30f59553861e87ccb83f3ba7fe42a2bd66d6357d5",
+    "apps/gpool-web/src/app/apple-icon.png": "c6e171482bf0c99b60f3b3932a1819b8704a1242b7835c47162ffa9d6e163e98",
+    "apps/gpool-web/src/app/opengraph-image.png": "b8c819eae5d6790f516019153a921aa63fa0038fe432a49317ec722ef94cc3d0",
+    "apps/gpool-web/public/logo/email.png": "fb1fdb48a33cf7241a2d0a8f93ff1fba831de3c0553e83747ab488d062da1490"
+  }
+}
