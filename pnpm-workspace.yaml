@@ -28,6 +28,7 @@ catalog:
   "@zigordev/email": 1.116.1
   "@zigordev/events": 1.116.1
   "@zigordev/flags": 1.116.1
+  "@zigordev/live": 1.116.1
   "@zigordev/notifications-events": 1.7.1
   "@zigordev/otel": 1.116.1
   "@zigordev/rum": 1.116.1

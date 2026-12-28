@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { isLocale, timeZone } from '../../i18n/locales.ts';
 import { signedInUser } from '../../lib/auth.ts';
 import { environmentOf, getConfig } from '../../lib/config.ts';
+import { signedInKeeper } from '../../lib/keeper.ts';
 import { Link } from '../../lib/link.ts';
 import { modeCookie, modeFrom } from '../../lib/mode.ts';
 import { Account } from './account-menu.client.tsx';
@@ -45,6 +46,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   const account = await getTranslations('account');
   const mode = modeFrom((await cookies()).get(modeCookie)?.value);
   const user = await signedInUser();
+  const keeper = user !== null && (await signedInKeeper());
   const languages = { en: language('en'), es: language('es') };
   const places = [
     { href: '/', label: nav('home'), icon: 'house' },
@@ -86,6 +88,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
                         name={user.name}
                         email={user.email}
                         mode={mode}
+                        keeper={keeper}
                         texts={{
                           label: accountMenu('label', { name: user.name }),
                           appearance: accountMenu('appearance'),
@@ -94,6 +97,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
                             light: accountMenu('light'),
                             dark: accountMenu('dark'),
                           },
+                          data: accountMenu('data'),
                           settings: accountMenu('settings'),
                           signOut: account('signOut'),
                         }}

@@ -1,11 +1,19 @@
 import type { FieldErrors, FieldValues, Resolver } from 'react-hook-form';
 import * as z from 'zod';
+import { longest } from './seasons.ts';
 
 z.config({ jitless: true });
 
 export const passwordLength = { shortest: 15, longest: 128 } as const;
 
-export type FieldProblem = 'required' | 'email' | 'password-too-short' | 'password-too-long';
+export type FieldProblem =
+  | 'required'
+  | 'email'
+  | 'password-too-short'
+  | 'password-too-long'
+  | 'competition-exists'
+  | 'season-exists'
+  | 'team-exists';
 
 const filled = z.string().trim().min(1, { error: 'required' });
 const email = filled.pipe(z.email({ error: 'email' }));
@@ -23,6 +31,20 @@ export const codeFields = z.object({ code: filled, trust: z.boolean() });
 export const passkeyFields = z.object({ name: filled });
 export const passwordFields = z.object({ password });
 export const confirmFields = z.object({ code: filled });
+export const seasonNamesFields = z.object({
+  nameEn: filled.max(longest.competition),
+  nameEs: filled.max(longest.competition),
+  season: filled.max(longest.season),
+});
+export const newSeasonFields = seasonNamesFields.extend({
+  teams: z.enum(['16', '24', '32', '48']),
+  thirdPlace: z.boolean(),
+});
+export const teamListFields = z.object({ text: filled });
+export const teamFields = z.object({
+  nameEn: filled.max(longest.team),
+  nameEs: filled.max(longest.team),
+});
 
 export type SignInValues = z.output<typeof signInFields>;
 export type SignUpValues = z.output<typeof signUpFields>;

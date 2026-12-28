@@ -1,6 +1,16 @@
 import { users } from '@zigordev/auth/drizzle';
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const devicePlatforms = ['android', 'ios'] as const;
 
@@ -19,6 +29,125 @@ export const devices = pgTable(
   (table) => [
     check('devices_platform_known', sql`${table.platform} in ('android', 'ios')`),
     index('devices_owner_id_idx').on(table.ownerId),
+  ]
+);
+
+export const competitions = pgTable(
+  'competitions',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    nameEn: text().notNull(),
+    nameEs: text().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('competitions_name_en_key').on(sql`lower(${table.nameEn})`)]
+);
+
+export const seasons = pgTable(
+  'seasons',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    competitionId: uuid()
+      .notNull()
+      .references(() => competitions.id),
+    name: text().notNull(),
+    teamCount: smallint().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('seasons_competition_id_name_key').on(
+      table.competitionId,
+      sql`lower(${table.name})`
+    ),
+  ]
+);
+
+export const stageKinds = ['table', 'knockout'] as const;
+
+export const stages = pgTable(
+  'stages',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    seasonId: uuid()
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    position: smallint().notNull(),
+    kind: text({ enum: stageKinds }).notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('stages_kind_known', sql`${table.kind} in ('table', 'knockout')`),
+    unique('stages_season_id_position_key').on(table.seasonId, table.position),
+  ]
+);
+
+export const roundKinds = [
+  'matchday',
+  'round_of_32',
+  'round_of_16',
+  'quarter_finals',
+  'semi_finals',
+  'third_place',
+  'final',
+] as const;
+
+export const rounds = pgTable(
+  'rounds',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    stageId: uuid()
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    position: smallint().notNull(),
+    kind: text({ enum: roundKinds }).notNull(),
+    matchCount: smallint().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'rounds_kind_known',
+      sql`${table.kind} in ('matchday', 'round_of_32', 'round_of_16', 'quarter_finals', 'semi_finals', 'third_place', 'final')`
+    ),
+    unique('rounds_stage_id_position_key').on(table.stageId, table.position),
+  ]
+);
+
+export const groups = pgTable(
+  'groups',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    stageId: uuid()
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    position: smallint().notNull(),
+    name: text(),
+    teamCount: smallint().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [unique('groups_stage_id_position_key').on(table.stageId, table.position)]
+);
+
+export const teams = pgTable(
+  'teams',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    seasonId: uuid()
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    groupId: uuid().references(() => groups.id, { onDelete: 'set null' }),
+    nameEn: text().notNull(),
+    nameEs: text().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('teams_season_id_name_en_key').on(table.seasonId, sql`lower(${table.nameEn})`),
+    index('teams_group_id_idx').on(table.groupId),
   ]
 );
 

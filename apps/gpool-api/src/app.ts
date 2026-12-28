@@ -9,6 +9,10 @@ import { devices as devicesTable } from './db/schema.ts';
 import { account } from './features/account/routes.ts';
 import { forgetDevice } from './features/devices/repository.ts';
 import { devices } from './features/devices/routes.ts';
+import { seasons } from './features/seasons/routes.ts';
+import { teams } from './features/teams/routes.ts';
+import { keepersOf } from './plugins/keeper.ts';
+import { serveLive } from './plugins/live.ts';
 import {
   type NotificationTopics,
   notificationOutcomes,
@@ -43,12 +47,15 @@ export async function buildApp(options: AppOptions) {
       tags: [
         { name: 'account', description: 'The person who is signed in' },
         { name: 'devices', description: 'The phones that receive push messages' },
+        { name: 'seasons', description: 'The seasons of each competition, for the keeper' },
+        { name: 'teams', description: 'The teams of a season, for the keeper' },
       ],
     },
     authenticate: (request) => sessions?.(request),
   });
   const db = addDatabase(app, { url: config.DATABASE_URL, schema: { devices: devicesTable } });
   const topics = options.notifications?.topics ?? notificationTopicsOf(service);
+  const isKeeper = keepersOf(config.KEEPER_EMAILS);
   if (signIn !== undefined) {
     const auth = createAuth({
       appName: product.name,
@@ -68,6 +75,7 @@ export async function buildApp(options: AppOptions) {
     });
     sessions = authenticateWith(auth);
     await serveAuth(app, auth);
+    serveLive(app, { url: config.DATABASE_URL, logger, isKeeper });
   }
   const flags = await startFlags({ app: service, file: config.FLAGS_FILE });
   addHealthComponent(app, flags.health);
@@ -86,8 +94,10 @@ export async function buildApp(options: AppOptions) {
     addHealthComponent(app, events.topics);
     app.addHook('onClose', () => events.stop());
   }
-  await app.register(account, { prefix: '/api/v1' });
+  await app.register(account, { prefix: '/api/v1', isKeeper });
   await app.register(devices, { prefix: '/api/v1/devices', db });
+  await app.register(seasons, { prefix: '/api/v1/seasons', db, isKeeper });
+  await app.register(teams, { prefix: '/api/v1', db, isKeeper });
   await app.ready();
   return app;
 }

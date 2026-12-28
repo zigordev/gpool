@@ -26,6 +26,7 @@ describe('readConfig', () => {
       OTEL_SERVICE_NAME: 'gpool-api',
       DATABASE_URL: database,
       FLAGS_FILE: fileURLToPath(new URL('../flags.json', import.meta.url)),
+      KEEPER_EMAILS: [],
     });
   });
 
@@ -86,6 +87,27 @@ describe('the Kafka settings', () => {
     expect(issues(() => readConfig({ ...base, ...kafka, KAFKA_BROKERS: 'kafka' }))).toEqual([
       expect.stringMatching(/^KAFKA_BROKERS/),
     ]);
+  });
+});
+
+describe("the keeper's addresses", () => {
+  it('are a list with commas', () => {
+    expect(
+      readConfig({ ...base, KEEPER_EMAILS: 'keeper@example.com, second@example.com,' })
+        .KEEPER_EMAILS
+    ).toEqual(['keeper@example.com', 'second@example.com']);
+  });
+
+  it('refuse to start with one that is no address, and never print it', () => {
+    let message = '';
+    try {
+      readConfig({ ...base, KEEPER_EMAILS: 'keeper@example.com,somebody' });
+    } catch (error) {
+      message = (error as ConfigError).message;
+    }
+
+    expect(message).toContain('KEEPER_EMAILS.1');
+    expect(message).not.toMatch(/somebody|keeper@/);
   });
 });
 
