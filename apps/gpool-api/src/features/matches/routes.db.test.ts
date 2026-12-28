@@ -1,8 +1,15 @@
 import { expectProblem } from '@zigordev/test/app';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addCup, type Cup, clearMatchData, hoursAgo } from '../../../test/cup.ts';
+import {
+  addCup,
+  type Cup,
+  clearMatchData,
+  hoursAgo,
+  whileSeasonChanges,
+} from '../../../test/cup.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
+import { matches } from '../../db/schema.ts';
 import type { Season, SeasonDetail } from '../seasons/schemas.ts';
 import type { Match, MatchDetail, MatchesReading, RoundDetail } from './schemas.ts';
 
@@ -37,6 +44,15 @@ async function save(matches: unknown, seasonId = cup.season.id) {
 
 async function roundOf(roundId: string): Promise<RoundDetail> {
   return (await keeper('GET', `/api/v1/rounds/${roundId}`)).json() as RoundDetail;
+}
+
+function opener() {
+  return {
+    roundId: cup.round('matchday'),
+    homeTeamId: cup.team('Spain').id,
+    awayTeamId: cup.team('Croatia').id,
+    kickOff: new Date(),
+  };
 }
 
 async function matchRows(): Promise<unknown> {
@@ -429,6 +445,15 @@ describe('what a match holds on to', () => {
     expect((await keeper('DELETE', `/api/v1/teams/${spain.id}`)).statusCode).toBe(204);
   });
 
+  it('is its teams, also when one should go while the match is saved', async () => {
+    const response = await whileSeasonChanges(server.app, cup.season.id, {
+      call: () => keeper('DELETE', `/api/v1/teams/${cup.team('Spain').id}`),
+      change: (tx) => tx.insert(matches).values(opener()),
+    });
+
+    expectProblem(response, { status: 409, code: 'team.has_matches' });
+  });
+
   it('goes with the season', async () => {
     const [match] = await cup.save(
       cup.planned(cup.round('matchday'), ['Spain', 'Croatia'], hoursAgo(3))
@@ -436,6 +461,16 @@ describe('what a match holds on to', () => {
     await keeper('PUT', `/api/v1/matches/${match?.id}/result`, goalless);
 
     expect((await keeper('DELETE', `/api/v1/seasons/${cup.season.id}`)).statusCode).toBe(204);
+    expect(await matchRows()).toBe(0);
+  });
+
+  it('goes with the season, also when it is saved while the season goes', async () => {
+    const response = await whileSeasonChanges(server.app, cup.season.id, {
+      call: () => keeper('DELETE', `/api/v1/seasons/${cup.season.id}`),
+      change: (tx) => tx.insert(matches).values(opener()),
+    });
+
+    expect(response.statusCode).toBe(204);
     expect(await matchRows()).toBe(0);
   });
 });

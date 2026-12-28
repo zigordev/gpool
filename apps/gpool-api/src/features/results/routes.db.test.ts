@@ -1,13 +1,19 @@
 import { expectProblem } from '@zigordev/test/app';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addCup, type Cup, type CupTeam, clearMatchData, hoursAgo } from '../../../test/cup.ts';
+import {
+  addCup,
+  type Cup,
+  type CupTeam,
+  clearMatchData,
+  hoursAgo,
+  whileSeasonChanges,
+} from '../../../test/cup.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
-import type { App } from '../../app.ts';
+import { results } from '../../db/schema.ts';
 import type { MatchDetail } from '../matches/schemas.ts';
 import type { Player } from '../players/schemas.ts';
 import type { RoundKind } from '../seasons/formats.ts';
-import { lockSeason } from '../seasons/lock.ts';
 import type { Result } from './schemas.ts';
 
 const { server, logs, nobody, signIn } = useSignedInApp();
@@ -58,13 +64,6 @@ async function addPlayer(team: CupTeam, name: string): Promise<Player> {
   });
   const [player] = (response.json() as { items: Player[] }).items;
   return player as Player;
-}
-
-async function waitingForLock({ db }: Pick<App, 'db'>): Promise<number> {
-  const { rows } = await db.execute(
-    sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
-  );
-  return (rows as { waiting: number }[])[0]?.waiting ?? 0;
 }
 
 describe('who reaches the results', () => {
@@ -179,22 +178,14 @@ describe('PUT /api/v1/matches/{matchId}/result', () => {
   });
 
   it('waits for a change of the season, and then checks the match as it is by then', async () => {
-    const { db } = server.app;
     const url = await addMatch('matchday');
-    const saving: ReturnType<Call>[] = [];
 
-    await db.transaction(async (tx) => {
-      await lockSeason(tx, cup.season.id);
-      saving.push(keeper('PUT', `${url}/result`, result('2-1')));
-      await expect.poll(async () => waitingForLock(server.app)).toBe(1);
-      await tx.execute(sql`UPDATE matches SET kick_off = now() + interval '1 hour'`);
+    const response = await whileSeasonChanges(server.app, cup.season.id, {
+      call: () => keeper('PUT', `${url}/result`, result('2-1')),
+      change: (tx) => tx.execute(sql`UPDATE matches SET kick_off = now() + interval '1 hour'`),
     });
 
-    const [response] = await Promise.all(saving);
-    expectProblem(response as Awaited<ReturnType<Call>>, {
-      status: 409,
-      code: 'match.not_started',
-    });
+    expectProblem(response, { status: 409, code: 'match.not_started' });
     expect((await keeper('GET', url)).json()).toMatchObject({ result: null });
   });
 
@@ -243,5 +234,25 @@ describe('the best player of a match', () => {
     });
     await keeper('PUT', `${url}/result`, result('3-0'));
     expect((await keeper('DELETE', `/api/v1/players/${striker.id}`)).statusCode).toBe(204);
+  });
+
+  it('stays in the squad, also when they should go while the result is saved', async () => {
+    const [match] = await cup.save(
+      cup.planned(cup.round('matchday'), ['Spain', 'Croatia'], hoursAgo(3))
+    );
+    const striker = await addPlayer('Spain', 'Álvaro Morata');
+
+    const response = await whileSeasonChanges(server.app, cup.season.id, {
+      call: () => keeper('DELETE', `/api/v1/players/${striker.id}`),
+      change: (tx) =>
+        tx.insert(results).values({
+          matchId: match?.id as string,
+          homeGoals: 1,
+          awayGoals: 0,
+          bestPlayerId: striker.id,
+        }),
+    });
+
+    expectProblem(response, { status: 409, code: 'player.in_results' });
   });
 });

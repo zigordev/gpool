@@ -285,7 +285,7 @@ A list takes up to 50,000 characters, and the page says so when it cuts one. The
 - In a round of a table, both teams are known and in the same group, and they meet once. In a league they meet as often as its matchdays ask for.
 - In a knockout round, a team may be open.
 
-Two keepers can save at the same time: every write of a match or a result first locks its season, in `src/features/seasons/lock.ts`, and then checks the rules against what is there.
+Two keepers can save at the same time. So every write of a match or a result, and every removal of a season, a team or a player, first locks the season, in `src/features/seasons/lock.ts`. Then it checks the rules against what is there.
 
 A result needs both teams and a kick-off that has passed. It keeps the goals after 90 minutes and, for a match that needs a winner, the goals after extra time and the shoot-out, because a pool may count the score after either. `src/features/results/rules.ts` holds those rules, and `apps/gpool-web/src/lib/results.ts` the same ones for the form.
 

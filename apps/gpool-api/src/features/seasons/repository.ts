@@ -14,6 +14,7 @@ import {
 import { lacksResult, matchesWithoutResult, roundsOfSeason } from '../matches/repository.ts';
 import type { SeasonPlan } from './formats.ts';
 import { announceSeason } from './live.ts';
+import { lockSeason } from './lock.ts';
 import type { SeasonChange } from './schemas.ts';
 
 export interface SeasonListing {
@@ -176,6 +177,7 @@ export function seasonsRepository(db: Database) {
     },
     async remove(seasonId: string): Promise<boolean> {
       return db.transaction(async (tx) => {
+        await lockSeason(tx, seasonId);
         await tx.delete(matches).where(inArray(matches.roundId, roundsOfSeason(tx, seasonId)));
         const [season] = await tx
           .delete(seasons)

@@ -1,7 +1,10 @@
+import type { Database } from '@zigordev/events';
 import { sql } from 'drizzle-orm';
+import { expect } from 'vitest';
 import type { App } from '../src/app.ts';
 import type { Match } from '../src/features/matches/schemas.ts';
 import type { RoundKind } from '../src/features/seasons/formats.ts';
+import { lockSeason } from '../src/features/seasons/lock.ts';
 import type { SeasonDetail } from '../src/features/seasons/schemas.ts';
 import type { Team } from '../src/features/teams/schemas.ts';
 import type { Call } from './signed-in.ts';
@@ -31,6 +34,11 @@ export interface Cup {
     kickOff: string
   ) => NewMatch;
   readonly save: (...matches: NewMatch[]) => Promise<Match[]>;
+}
+
+interface Pair {
+  readonly call: () => ReturnType<Call>;
+  readonly change: (tx: Database) => Promise<unknown>;
 }
 
 export function hoursAgo(hours: number): string {
@@ -93,6 +101,29 @@ export async function addCup(keeper: Call, name = '2028'): Promise<Cup> {
         )
       ).items,
   };
+}
+
+async function waitingForLock(db: App['db']): Promise<unknown> {
+  const { rows } = await db.execute(
+    sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+  );
+  return rows[0]?.waiting;
+}
+
+export async function whileSeasonChanges(
+  { db }: Pick<App, 'db'>,
+  seasonId: string,
+  { call, change }: Pair
+): Promise<Awaited<ReturnType<Call>>> {
+  const calls: ReturnType<Call>[] = [];
+  await db.transaction(async (tx) => {
+    await lockSeason(tx, seasonId);
+    calls.push(call());
+    await expect.poll(async () => waitingForLock(db)).toBe(1);
+    await change(tx);
+  });
+  const [answered] = await Promise.all(calls);
+  return answered as Awaited<ReturnType<Call>>;
 }
 
 export async function clearMatchData({ db }: Pick<App, 'db'>): Promise<void> {

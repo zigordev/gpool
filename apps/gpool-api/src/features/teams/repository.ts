@@ -81,16 +81,14 @@ export function teamsRepository(db: Database) {
         return team;
       });
     },
-    async remove(teamId: string): Promise<boolean> {
+    async remove({ id, seasonId }: Pick<TeamRow, 'id' | 'seasonId'>): Promise<boolean> {
       return db.transaction(async (tx) => {
-        const [team] = await tx
-          .delete(teams)
-          .where(eq(teams.id, teamId))
-          .returning({ seasonId: teams.seasonId });
-        if (team === undefined) {
+        await lockSeason(tx, seasonId);
+        const removed = await tx.delete(teams).where(eq(teams.id, id)).returning({ id: teams.id });
+        if (removed.length === 0) {
           return false;
         }
-        await announceSeason(tx, 'season.updated', team.seasonId);
+        await announceSeason(tx, 'season.updated', seasonId);
         return true;
       });
     },

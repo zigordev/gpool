@@ -104,8 +104,9 @@ export function teamsService(
       return toTeam(changed);
     },
     async remove(teamId: string): Promise<void> {
+      const team = await repository.find(teamId);
       try {
-        if (!(await repository.remove(teamId))) {
+        if (team === undefined || !(await repository.remove(team))) {
           throw missing(teamId);
         }
       } catch (error) {
