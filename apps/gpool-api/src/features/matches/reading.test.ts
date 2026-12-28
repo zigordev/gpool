@@ -70,11 +70,13 @@ describe('reading a list of matches', () => {
     ['a score before the day of the week', 'Spain : Croatia 3-0 Wednesday 14 June 21:00'],
     ['commas between its parts', '14/06/2028,21:00,Spain,Croatia'],
     ['quotes around its parts', '"14/06/2028","21:00:00","Spain","Croatia"'],
+    ['quotes around a team and its score', '"14/06/2028","21:00","Spain","Croatia 3-0"'],
     ['the marks of bold text', '14 June 21:00 **Spain** - **Croatia**'],
     ['cells of a table', '14 June 2028\t21:00\tSpain\t3–0\tCroatia\tOlympiastadion, Berlin'],
     ['little pictures', '📅 14 June ⏰ 21:00 🇪🇸 Spain 🆚 Croatia 🇭🇷'],
     ['a stadium behind it', '14 June, 21:00, Spain - Croatia, Olympiastadion'],
     ['the time before the day', '21:00 June 14 Spain - Croatia'],
+    ['a comma behind the day of the week', '1. 21:00 Wed, 14 June Spain\tCroatia\tOslo, Norway'],
     ['the time between the teams', '14 June Spain 21:00 Croatia'],
     ['the mark of a list, and no space around the hyphen', '- Spain-Croatia 14 June 21:00'],
     ['the day of the week behind the teams', 'Spain - Croatia Wednesday 14 June 21:00'],
@@ -315,6 +317,8 @@ describe('what a list of matches gets wrong', () => {
     ['the mark of a list and a stadium', '- Mié 14 jun 21:00 Atlantis-Italia, Olympiastadion'],
     ['a long line', 'Wednesday 14 June 2028 21:00 Switzerland-Atlantis, Olympiastadion'],
     ['cells of a table', '14/06/2028\t21:00\tSpain\tAtlantis\tBerlin'],
+    ['commas between the parts', '14/06/2028, 21:00, Atlantis, Croatia'],
+    ['the country of a stadium', '14 June 21:00 Spain-Atlantis, Berlin, Germany'],
     ['the time between the teams', '- 14 June Atlantis 21:00 Croatia'],
   ])('names it too with %s', (_, text) => {
     expect(problems(text)).toEqual(['1 team_unknown Atlantis']);
@@ -375,6 +379,36 @@ describe('what a list of matches gets wrong', () => {
     'Spain - Croatia 3-0 Thursday 21:00',
   ])('names a day of the week without its date, as in %s, though a day stands above', (text) => {
     expect(problems(`Wednesday 14 June\n${text}`)).toEqual([`2 date_unknown ${text}`]);
+  });
+
+  it.each([
+    ['above a match', ['@', 'Spain - Croatia', '@', 'Italy - Albania']],
+    ['above two teams', ['@', 'Spain', 'Croatia', '@', 'Italy', 'Albania']],
+    ['below a match', ['Spain - Croatia', '@', 'Italy - Albania', '@']],
+    ['below two teams', ['Spain', 'Croatia', '@', 'Italy', 'Albania', '@']],
+    ['in the last cell of a row', ['Spain\tCroatia\t@', 'Italy\tAlbania\t@']],
+  ])('takes the country of a stadium for no team when it stands %s', (_, lines) => {
+    const places = [
+      '14 June 2028, 21:00 · Olympiastadion, Berlin, Germany',
+      '15 June 2028, 18:00 · MHPArena, Stuttgart, Germany',
+    ];
+    const text = lines.map((line) => line.replace('@', () => places.shift() ?? '')).join('\n');
+
+    expect(read(text)).toEqual([
+      'matchday 1, 2028-06-14T19:00Z, Spain - Croatia',
+      'matchday 1, 2028-06-15T16:00Z, Italy - Albania',
+    ]);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes no name for a day of the week that ends like one', () => {
+    const text = ['14 June', '18:00 Italy - Albania', 'Viña del Mar', '21:00 Spain - Croatia'];
+
+    expect(read(text.join('\n'))).toEqual([
+      'matchday 1, 2028-06-14T16:00Z, Italy - Albania',
+      'matchday 1, 2028-06-14T19:00Z, Spain - Croatia',
+    ]);
+    expect(problems(text.join('\n'))).toEqual([]);
   });
 
   it.each(['31 June', 'Tomorrow', 'Mañana'])('names %s, which is no day', (day) => {

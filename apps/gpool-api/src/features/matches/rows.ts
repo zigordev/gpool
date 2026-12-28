@@ -25,6 +25,7 @@ export interface Row {
   readonly zone: string | undefined;
   readonly pair: readonly [Side, Side] | undefined;
   readonly strangers: readonly Side[];
+  readonly keepsTime: boolean;
   readonly hasVersus: boolean;
   readonly isEmpty: boolean;
   readonly first: Side | undefined;
@@ -45,6 +46,7 @@ const separator =
   /(\s*(?<![\d:])\d{1,2}\s*[–−:-]\s*\d{1,2}(?![\d:])\s*|(?:^|\s+)(?:vs?\.?|x|contra)(?:\s+|$)|(?:^|\s+)[-–—−](?:\s+|$)|(?<=\p{L})[–—−](?=\p{L}))/iu;
 const dash = /^[-–—−]$/;
 const matchNumber = /^(?:match|partido|game)\s*\d{1,3}$/i;
+const endOfPlace = /,[^\S\n]+[^,;|·•\n]+[\s,;|·•]*$/;
 const flag = /^(.*?)\s*\b(?:bandera de|flag of)\s+(.*)$/i;
 const unknownDay: Day = { year: undefined, month: 0, day: 0 };
 
@@ -121,17 +123,19 @@ function aroundHyphen(
 }
 
 function partOf(text: string, find: FindTeam): Item[] {
-  if (text === '') {
+  const bare = text.replaceAll(listMark, '');
+  if (bare === '') {
     return [];
   }
-  if (dayWord.test(keyOf(text.replaceAll(listMark, '')))) {
+  if (dayWord.test(keyOf(bare))) {
     return ['day'];
   }
   const side = sideOf(text, find);
   const pair = side.team ? undefined : aroundHyphen(text, find, areTeams);
   const items: Item[] = pair === undefined ? [side] : [pair[0], 'versus', pair[1]];
-  const { quote } = pair?.[1] ?? side;
-  return lastDay.test(text) && !lastDay.test(quote) ? [...items, 'day'] : items;
+  const last = pair?.[1] ?? side;
+  const isDayBehind = isTeam(last) && lastDay.test(text) && !lastDay.test(last.quote);
+  return isDayBehind ? [...items, 'day'] : items;
 }
 
 function itemsOf(chunk: string, find: FindTeam): Item[] {
@@ -184,6 +188,7 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
   const zones: string[] = [];
   const headings: Heading[] = [];
   const items: Item[] = [];
+  const countries = new Set<Item>();
   let namesDay = false;
   const read = isStanding ? [] : cells.filter((cell) => cell.length <= longestCell);
   for (const cell of read) {
@@ -204,6 +209,10 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
         found.push(...named.filter((item) => item !== 'day'));
       }
     }
+    const [place, country] = found.slice(-2);
+    if (isName(place) && !isTeam(place) && isTeam(country) && endOfPlace.test(moments.rest)) {
+      countries.add(country);
+    }
     const isShort = chunks.join(' ').length <= longestCaption;
     if (isShort || found.some(isTeam) || strangersIn(found, find).length > 0) {
       days.push(...moments.days);
@@ -214,9 +223,12 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
     }
     items.push(...found);
   }
-  const pair = pairOf(items);
-  const first = items[0];
-  const last = items.at(-1);
+  const playing = items.filter((item) => !countries.has(item));
+  const pair = pairOf(playing);
+  const isLeft = pair === undefined && clocks.length > 0;
+  const strangers = isLeft ? strangersIn(playing, find) : [];
+  const first = playing[0];
+  const last = playing.at(-1);
   return {
     line,
     text: cells.join(' '),
@@ -225,7 +237,8 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
     clocks,
     zone: zones.length === 1 ? zones[0] : undefined,
     pair,
-    strangers: pair === undefined && clocks.length > 0 ? strangersIn(items, find) : [],
+    strangers: isLeft && strangers.length === 0 ? strangersIn(items, find) : strangers,
+    keepsTime: strangers.length > 0,
     hasVersus: items.some((item) => !isSide(item)),
     isEmpty: read.length === cells.length && !items.some(isSide) && headings.length === 0,
     first: isSide(first) ? first : undefined,

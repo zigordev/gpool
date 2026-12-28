@@ -80,7 +80,7 @@ function pairsOf(rows: readonly Row[]): Pair[] {
 
 function clocksOf(rows: readonly Row[], pairs: readonly Pair[]): Path['clocks'] {
   const at = rows.flatMap(({ clocks }, index) => (clocks.length > 0 ? [index] : []));
-  const free = at.filter((row) => rows[row]?.strangers.length === 0);
+  const free = at.filter((row) => !rows[row]?.keepsTime);
   let paths: readonly Path[] = [{ cost: 0, clocks: [] }];
   for (const [index, { from, to, isSure }] of pairs.entries()) {
     const previous = pairs[index - 1]?.to ?? -1;
