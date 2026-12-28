@@ -9,7 +9,9 @@ import { devices as devicesTable } from './db/schema.ts';
 import { account } from './features/account/routes.ts';
 import { forgetDevice } from './features/devices/repository.ts';
 import { devices } from './features/devices/routes.ts';
+import { matches } from './features/matches/routes.ts';
 import { players } from './features/players/routes.ts';
+import { results } from './features/results/routes.ts';
 import { seasons } from './features/seasons/routes.ts';
 import { teams } from './features/teams/routes.ts';
 import { keepersOf } from './plugins/keeper.ts';
@@ -51,6 +53,11 @@ export async function buildApp(options: AppOptions) {
         { name: 'seasons', description: 'The seasons of each competition, for the keeper' },
         { name: 'teams', description: 'The teams of a season, for the keeper' },
         { name: 'players', description: 'The squad of each team, for the keeper' },
+        {
+          name: 'matches',
+          description: 'The rounds of a season and their matches, for the keeper',
+        },
+        { name: 'results', description: 'The result of each match, for the keeper' },
       ],
     },
     authenticate: (request) => sessions?.(request),
@@ -101,6 +108,8 @@ export async function buildApp(options: AppOptions) {
   await app.register(seasons, { prefix: '/api/v1/seasons', db, isKeeper });
   await app.register(teams, { prefix: '/api/v1', db, isKeeper });
   await app.register(players, { prefix: '/api/v1', db, isKeeper });
+  await app.register(matches, { prefix: '/api/v1', db, isKeeper });
+  await app.register(results, { prefix: '/api/v1', db, isKeeper });
   await app.ready();
   return app;
 }

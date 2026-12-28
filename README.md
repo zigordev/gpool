@@ -2,29 +2,29 @@
 
 A football pool for friends, families and offices.
 
-It was made on 2026-12-28 as a copy of [toolkit](https://github.com/zigordev/toolkit)'s product template at v1.116.1, as [record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says. The template's examples are gone, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. So far it holds a start page that says what Gpool is, sign-in, the account page, and the first of the keeper's pages, where one person enters the competitions, their teams and the squads. The matches come next, then the pools, the picks and the standings, each in a pull request of its own.
+It was made on 2026-12-28 as a copy of [toolkit](https://github.com/zigordev/toolkit)'s product template at v1.116.1, as [record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says. The template's examples are gone, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. So far it holds a start page that says what Gpool is, sign-in, the account page, and the keeper's pages, where one person enters the competitions with their teams, squads, matches and results. The pools come next, then the picks and the standings, each in a pull request of its own.
 
 ## What it is
 
 A product on the platform is an API and a web app that is one of its clients. This is the smallest product of that shape, wired with the shared packages, `@zigordev/*`.
 
-| Path                              | What it holds                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/gpool-api`                  | The API: a Fastify service on `@zigordev/api` with sign-in, whose emails it sends to the notifications service over Kafka, the competitions with their seasons, teams and squads, and the phones that receive push messages. Its flags in `flags.json`, its migrations in `drizzle/`, its `openapi.json` and its `Dockerfile` |
-| `apps/gpool-web`                  | The web app: a Next.js app with the start page, the sign-in pages and the keeper's pages, its texts in `messages/en.json` and `messages/es.json`, its inlang project in `project.inlang/`, and the `Dockerfile` of it                                                                                                         |
-| `packages/gpool-api-client`       | The API's typed client: the types written from `openapi.json`, and `createGpoolApiClient()` on openapi-fetch                                                                                                                                                                                                                  |
-| `packages/gpool-client-generator` | The one package that writes those types, with openapi-typescript on its own TypeScript 5.9.3                                                                                                                                                                                                                                  |
-| `compose.yaml`                    | The whole product as it runs everywhere: both apps, the API's migrate job and the product's PostgreSQL, each with its limits and health check                                                                                                                                                                                 |
-| `compose.local.yaml`              | What differs on the laptop: the images are built here, and the address is `gpool.localhost`                                                                                                                                                                                                                                   |
-| `compose.production.yaml`         | What differs in production: the address, and that the deploy runs the migrate job itself                                                                                                                                                                                                                                      |
-| `compose.test.ts`                 | The test that holds the three compose files and the two Dockerfiles to the container rules                                                                                                                                                                                                                                    |
-| `package.json`                    | The scripts `local:up`, `local:down`, `local:reset`, `check:contract` and `test:journeys`                                                                                                                                                                                                                                     |
-| `.env.production.example`         | The names of the secrets that production needs. Only the names: the values live in AWS Parameter Store                                                                                                                                                                                                                        |
-| `docs/user-manual.md`             | The user manual: every part of the app, screen by screen and flow by flow, as the people who use it see it                                                                                                                                                                                                                    |
-| `docs/local-first-start.md`       | From a laptop with nothing installed to the product running in containers                                                                                                                                                                                                                                                     |
-| `docs/cloud-first-deploy.md`      | How a merge reaches production, and the list of what is still missing until it does                                                                                                                                                                                                                                           |
-| `.github/workflows/ci.yml`        | The product's caller: the pipeline on every pull request, then publish and, once the product is live, deploy on every merge to `main`                                                                                                                                                                                         |
-| `.github/workflows/rerun.yml`     | Runs a pull request's jobs again when none of GitHub's machines picked them up, as toolkit's record 0095 says. toolkit holds the same file                                                                                                                                                                                    |
+| Path                              | What it holds                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/gpool-api`                  | The API: a Fastify service on `@zigordev/api` with sign-in, whose emails it sends to the notifications service over Kafka, the competitions with their seasons, teams, squads, matches and results, and the phones that receive push messages. Its flags in `flags.json`, its migrations in `drizzle/`, its `openapi.json` and its `Dockerfile` |
+| `apps/gpool-web`                  | The web app: a Next.js app with the start page, the sign-in pages and the keeper's pages, its texts in `messages/en.json` and `messages/es.json`, its inlang project in `project.inlang/`, and the `Dockerfile` of it                                                                                                                           |
+| `packages/gpool-api-client`       | The API's typed client: the types written from `openapi.json`, and `createGpoolApiClient()` on openapi-fetch                                                                                                                                                                                                                                    |
+| `packages/gpool-client-generator` | The one package that writes those types, with openapi-typescript on its own TypeScript 5.9.3                                                                                                                                                                                                                                                    |
+| `compose.yaml`                    | The whole product as it runs everywhere: both apps, the API's migrate job and the product's PostgreSQL, each with its limits and health check                                                                                                                                                                                                   |
+| `compose.local.yaml`              | What differs on the laptop: the images are built here, and the address is `gpool.localhost`                                                                                                                                                                                                                                                     |
+| `compose.production.yaml`         | What differs in production: the address, and that the deploy runs the migrate job itself                                                                                                                                                                                                                                                        |
+| `compose.test.ts`                 | The test that holds the three compose files and the two Dockerfiles to the container rules                                                                                                                                                                                                                                                      |
+| `package.json`                    | The scripts `local:up`, `local:down`, `local:reset`, `check:contract` and `test:journeys`                                                                                                                                                                                                                                                       |
+| `.env.production.example`         | The names of the secrets that production needs. Only the names: the values live in AWS Parameter Store                                                                                                                                                                                                                                          |
+| `docs/user-manual.md`             | The user manual: every part of the app, screen by screen and flow by flow, as the people who use it see it                                                                                                                                                                                                                                      |
+| `docs/local-first-start.md`       | From a laptop with nothing installed to the product running in containers                                                                                                                                                                                                                                                                       |
+| `docs/cloud-first-deploy.md`      | How a merge reaches production, and the list of what is still missing until it does                                                                                                                                                                                                                                                             |
+| `.github/workflows/ci.yml`        | The product's caller: the pipeline on every pull request, then publish and, once the product is live, deploy on every merge to `main`                                                                                                                                                                                                           |
+| `.github/workflows/rerun.yml`     | Runs a pull request's jobs again when none of GitHub's machines picked them up, as toolkit's record 0095 says. toolkit holds the same file                                                                                                                                                                                                      |
 
 Its product name is `gpool`, and each app's name starts with it, such as `gpool-api` and `gpool-web`. Every app has one name, in its folder, its package, its compose service, its image and its telemetry.
 
@@ -152,27 +152,35 @@ The compose files set every one of them that a container needs. An app reads not
 
 The API knows who is signed in, holds [the match data](#the-match-data), and keeps the phones that receive push messages. Better Auth serves sign-in itself under `/api/auth/*`, as [sign-in](#sign-in) says.
 
-| Method and path                              | Operation        | Answers                                                                                               |
-| -------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/me`                             | `getMe`          | 200 with the person who is signed in, and whether they are the keeper                                 |
-| `GET /api/v1/seasons`                        | `listSeasons`    | 200 with a page of seasons, the newest first                                                          |
-| `POST /api/v1/seasons`                       | `createSeason`   | 201 with the season and its `Location`, or 409 when its name or its competition's is taken            |
-| `GET /api/v1/seasons/{seasonId}`             | `getSeason`      | 200 with the season, its stages, groups, rounds and teams, and how many players each team has, or 404 |
-| `PATCH /api/v1/seasons/{seasonId}`           | `updateSeason`   | 200 with the season under its new names, 404, or 409 when a name is taken                             |
-| `DELETE /api/v1/seasons/{seasonId}`          | `deleteSeason`   | 204, or 404. A competition goes with its last season                                                  |
-| `POST /api/v1/seasons/{seasonId}/read-teams` | `readTeams`      | 200 with the teams in a text, and the lines it could not use. It saves nothing                        |
-| `POST /api/v1/seasons/{seasonId}/teams`      | `addTeams`       | 201 with the teams, all of them or none, or 409 when one is there already                             |
-| `GET /api/v1/teams/{teamId}`                 | `getTeam`        | 200 with the team, its season and its squad, or 404                                                   |
-| `PATCH /api/v1/teams/{teamId}`               | `updateTeam`     | 200 with the team under its new names or in its new group, 404, or 409                                |
-| `DELETE /api/v1/teams/{teamId}`              | `removeTeam`     | 204, or 404. Its players go with it                                                                   |
-| `POST /api/v1/teams/{teamId}/read-players`   | `readPlayers`    | 200 with the players in a text, and the lines it could not use. It saves nothing                      |
-| `POST /api/v1/teams/{teamId}/players`        | `addPlayers`     | 201 with the players, all of them or none, 404, or 409 when a name or a number is taken               |
-| `PATCH /api/v1/players/{playerId}`           | `updatePlayer`   | 200 with the player as changed, 404, or 409 when the name or the number is taken                      |
-| `DELETE /api/v1/players/{playerId}`          | `removePlayer`   | 204, or 404                                                                                           |
-| `POST /api/v1/devices`                       | `registerDevice` | 201 with the device and its `Location`, or 200 for a known token                                      |
-| `DELETE /api/v1/devices/{deviceId}`          | `removeDevice`   | 204, or 404 for a device that is not theirs                                                           |
+| Method and path                                | Operation        | Answers                                                                                                                                           |
+| ---------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/me`                               | `getMe`          | 200 with the person who is signed in, and whether they are the keeper                                                                             |
+| `GET /api/v1/seasons`                          | `listSeasons`    | 200 with a page of seasons, the newest first                                                                                                      |
+| `POST /api/v1/seasons`                         | `createSeason`   | 201 with the season and its `Location`, or 409 when its name or its competition's is taken                                                        |
+| `GET /api/v1/seasons/{seasonId}`               | `getSeason`      | 200 with the season, its stages, groups, rounds and teams, how many players and matches are there, and the matches that wait for a result, or 404 |
+| `PATCH /api/v1/seasons/{seasonId}`             | `updateSeason`   | 200 with the season under its new names, 404, or 409 when a name is taken                                                                         |
+| `DELETE /api/v1/seasons/{seasonId}`            | `deleteSeason`   | 204, or 404. A competition goes with its last season                                                                                              |
+| `POST /api/v1/seasons/{seasonId}/read-teams`   | `readTeams`      | 200 with the teams in a text, and the lines it could not use. It saves nothing                                                                    |
+| `POST /api/v1/seasons/{seasonId}/teams`        | `addTeams`       | 201 with the teams, all of them or none, or 409 when one is there already                                                                         |
+| `GET /api/v1/teams/{teamId}`                   | `getTeam`        | 200 with the team, its season and its squad, or 404                                                                                               |
+| `PATCH /api/v1/teams/{teamId}`                 | `updateTeam`     | 200 with the team under its new names or in its new group, 404, or 409                                                                            |
+| `DELETE /api/v1/teams/{teamId}`                | `removeTeam`     | 204, 404, or 409 while it has matches. Its players go with it                                                                                     |
+| `POST /api/v1/teams/{teamId}/read-players`     | `readPlayers`    | 200 with the players in a text, and the lines it could not use. It saves nothing                                                                  |
+| `POST /api/v1/teams/{teamId}/players`          | `addPlayers`     | 201 with the players, all of them or none, 404, or 409 when a name or a number is taken                                                           |
+| `PATCH /api/v1/players/{playerId}`             | `updatePlayer`   | 200 with the player as changed, 404, or 409 when the name or the number is taken                                                                  |
+| `DELETE /api/v1/players/{playerId}`            | `removePlayer`   | 204, 404, or 409 while a result names them as the best player                                                                                     |
+| `POST /api/v1/seasons/{seasonId}/read-matches` | `readMatches`    | 200 with the matches in a text, each in its round, and the lines it could not use. It saves nothing                                               |
+| `POST /api/v1/seasons/{seasonId}/save-matches` | `saveMatches`    | 200 with the matches it added and changed, all of them or none, 404, or 409 when one breaks a rule of its round                                   |
+| `GET /api/v1/rounds/{roundId}`                 | `getRound`       | 200 with the round and its matches by kick-off, or 404                                                                                            |
+| `GET /api/v1/matches/{matchId}`                | `getMatch`       | 200 with the match, its round and its result, or 404                                                                                              |
+| `PATCH /api/v1/matches/{matchId}`              | `updateMatch`    | 200 with the match at its new time or with its new teams, 404, or 409                                                                             |
+| `DELETE /api/v1/matches/{matchId}`             | `removeMatch`    | 204, 404, or 409 while it has a result                                                                                                            |
+| `PUT /api/v1/matches/{matchId}/result`         | `saveResult`     | 200 with the result, new or changed, 404, or 409 before the kick-off or while a team is open                                                      |
+| `DELETE /api/v1/matches/{matchId}/result`      | `removeResult`   | 204, or 404                                                                                                                                       |
+| `POST /api/v1/devices`                         | `registerDevice` | 201 with the device and its `Location`, or 200 for a known token                                                                                  |
+| `DELETE /api/v1/devices/{deviceId}`            | `removeDevice`   | 204, or 404 for a device that is not theirs                                                                                                       |
 
-Each of them asks for the session of a person, in the cookie that sign-in sets, and answers 401 without one. The routes of the seasons, the teams and the players answer 403 to anyone but the keeper. No program has a key to the API, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. Every error is a problem in the platform's format, and the docs page at `/api/v1/docs` shows them all.
+Each of them asks for the session of a person, in the cookie that sign-in sets, and answers 401 without one. The routes of the seasons, the teams, the players, the rounds and the matches answer 403 to anyone but the keeper. No program has a key to the API, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. Every error is a problem in the platform's format, and the docs page at `/api/v1/docs` shows them all.
 
 ### The database
 
@@ -208,7 +216,7 @@ After a change to `openapi.json`, write the types again with `pnpm --dir package
 
 ## The match data
 
-A pool will follow one season of a competition, such as the European Championship of 2028. Someone has to enter which teams play in it and who is in each squad, and later each match and its result. That is the keeper: the owner, or someone the owner names, who types or pastes the data on pages that nobody else sees. The matches and the results join these pages next.
+A pool will follow one season of a competition, such as the European Championship of 2028. Someone has to enter which teams play in it, who is in each squad, when each match starts and how it ends. That is the keeper: the owner, or someone the owner names, who types or pastes the data on pages that nobody else sees.
 
 ### Who the keeper is
 
@@ -218,19 +226,23 @@ The API checks it before it looks at the request, in `src/plugins/keeper.ts`: 40
 
 ### How a competition is kept
 
-| Table          | What one row is                                                                                          |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `competitions` | A competition, with its name in English and in Spanish                                                   |
-| `seasons`      | One edition of it, such as `2028`, and how many teams play in it                                         |
-| `stages`       | A part of a season, in order: a `table`, such as the group stage, or a `knockout`                        |
-| `groups`       | A group of a `table` stage, with its letter and how many teams it holds                                  |
-| `rounds`       | A round of a stage, in order: its kind, such as `matchday` or `semi_finals`, and how many matches it has |
-| `teams`        | A team of one season, with its name in both languages and the group it starts in                         |
-| `players`      | A player of one team, with a name, a position and, once it is known, a shirt number                      |
+| Table          | What one row is                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `competitions` | A competition, with its name in English and in Spanish                                                          |
+| `seasons`      | One edition of it, such as `2028`, and how many teams play in it                                                |
+| `stages`       | A part of a season, in order: a `table`, such as the group stage, or a `knockout`                               |
+| `groups`       | A group of a `table` stage, with its letter and how many teams it holds                                         |
+| `rounds`       | A round of a stage, in order: its kind, such as `matchday` or `semi_finals`, and how many matches it has        |
+| `teams`        | A team of one season, with its name in both languages and the group it starts in                                |
+| `players`      | A player of one team, with a name, a position and, once it is known, a shirt number                             |
+| `matches`      | A match of a round, with its kick-off and its two teams, each of them empty until it is known                   |
+| `results`      | The result of one match: the goals after 90 minutes, after extra time and in the shoot-out, and the best player |
 
 When the keeper adds a season, `tournamentPlan()` in `apps/gpool-api/src/features/seasons/formats.ts` turns two answers into its stages, groups and rounds: how many teams play, 16, 24, 32 or 48, and whether there is a match for third place. From then on nothing asks for the format, only for the rows that are there. [Record 0003](docs/adr/0003-the-shape-of-a-competition-is-data.md) says why, and a test keeps a league of 20 teams and 38 matchdays in the same tables.
 
 A squad belongs to a team of one season, so the players of the next one are other rows, and what this season's pools say about a player stays true.
+
+A match does not name its group, because its two teams do. A kick-off is one moment, and a page [shows it in the reader's own time zone](#the-time-zone).
 
 ### How a pasted list is read
 
@@ -254,6 +266,41 @@ Below a group that does not exist, the answer names only the line of the group, 
 
 `positions.ts` beside it knows the four positions in English and in Spanish, as words and as short forms such as `GK`, `POR` or `MF`. The reader leaves out what Gpool does not keep: the head of a table, the club, the age, the mark of a captain, the coach, and flags or other pictures. A number may be missing, because many teams give it late. A player without a position, a heading that is no position, and a name or a number that is there already are lines to change.
 
+#### The matches
+
+One list may hold the matches of a whole season, because web pages sort them by group or by date and not by round. `readMatches()` in `apps/gpool-api/src/features/matches/reading.ts` reads a typed list, such as `14 June 21:00 Spain - Croatia`, and a part copied from a web page, where one match takes several lines. On 2026-12-28 all 51 matches of the European Championship of 2024 and all 104 of the World Cup of 2026 came through from Wikipedia, each in one paste, copied in Chromium and in the engine of Safari.
+
+- **The day and the time**, in `moments.ts`. A date may have words or numbers, in English or in Spanish, and the day comes before the month in `14/6/2028`. A date on a line of its own counts for the matches below it. A year that is missing comes from the season's name. A time may name its zone, as in `12:00 UTC-4`, and a line such as `All times are BRT (UTC-3)` names it for the times below. Every other time is in the zone that the keeper chose on the page.
+- **The teams**, in `rows.ts` and `fixtures.ts`. A team has one of the names that Gpool knows for it. What is left over on a line, such as the score, the scorers, the stadium or the referee, is left out. A side that is not known yet, such as `Winner Group A` or `A2`, leaves its place empty.
+- **The round**, in `calendar.ts`. A heading such as `Matchday 2` or `Octavos de final` names it. Without one, two teams of a group that have not met yet play in the first matchday with a place for both, and the matches after the last one of the groups fill the knockout rounds by their kick-off.
+- **The matches that are there already.** The list may be pasted again, with new times or with the teams that are known by now. A match is the same one when its two teams are, or when it starts at the same time and no team contradicts it. The answer holds what is new and what changes, and counts what stays as it is. A match with a result stays as it is.
+
+A list takes up to 50,000 characters, and the page says so when it cuts one. The whole World Cup of 2026 takes up to 47,000.
+
+### The rules of a match
+
+`rules.ts` beside the reader holds the rules of a round, for a pasted list and for a change by hand alike:
+
+- A round takes as many matches as it has, and a team plays once in it.
+- In a round of a table, both teams are known and in the same group, and they meet once. In a league they meet as often as its matchdays ask for.
+- In a knockout round, a team may be open.
+
+Two keepers can save at the same time: every write of a match or a result first locks its season, in `src/features/seasons/lock.ts`, and then checks the rules against what is there.
+
+A result needs both teams and a kick-off that has passed. It keeps the goals after 90 minutes and, for a match that needs a winner, the goals after extra time and the shoot-out, because a pool may count the score after either. `src/features/results/rules.ts` holds those rules, and `apps/gpool-web/src/lib/results.ts` the same ones for the form.
+
+- While a match has a result, its teams and its kick-off do not change, and it cannot be removed. The keeper removes the result first.
+- A team with matches cannot be removed or change its group, and the best player of a match cannot be removed.
+- A result counts as missing from two hours after the kick-off, `hoursUntilResult` in `src/features/matches/repository.ts`. The list of competitions, the page of a season and the page of a round say so.
+
+### The time zone
+
+The server draws the pages, and only the browser knows where its reader is. `own-time-zone.client.tsx` in `apps/gpool-web/src/app/[locale]/` compares the zone that the page used with the browser's own. When they differ, it calls the server action in `time-zone.ts` beside it, which keeps the zone in the cookie `gpool.time-zone` for a year and draws the page again. `src/i18n/request.ts` reads the cookie for every page, and takes UTC without it or when it holds no zone. So only a first visit, or one from another zone, shows UTC or the old zone for a moment.
+
+The keeper's pages do this today, through `src/app/[locale]/data/layout.tsx`. A page for everyone that shows a time draws `<OwnTimeZone />` too.
+
+### The log of the match data
+
 | Log event        | Level | Fields              | Written when                                                         |
 | ---------------- | ----- | ------------------- | -------------------------------------------------------------------- |
 | `season.created` | info  | `seasonId`          | The keeper added a season                                            |
@@ -265,15 +312,20 @@ Below a group that does not exist, the answer names only the line of the group, 
 | `players.added`  | info  | `teamId`, `count`   | The keeper added players to a team                                   |
 | `player.updated` | info  | `playerId`          | The keeper changed the name, the position or the number of a player  |
 | `player.removed` | info  | `playerId`          | The keeper removed a player from a team                              |
+| `matches.saved`  | info  | `seasonId`, `count` | The keeper saved a list of matches, new ones and changed ones        |
+| `match.updated`  | info  | `matchId`           | The keeper changed the kick-off or the teams of a match              |
+| `match.removed`  | info  | `matchId`           | The keeper removed a match from its round                            |
+| `result.saved`   | info  | `matchId`           | The keeper entered or changed the result of a match                  |
+| `result.removed` | info  | `matchId`           | The keeper removed the result of a match                             |
 
 ### Live updates
 
-A page of the keeper that is open hears at once when a season, one of its teams or a player changes, in another tab, on another device or through the API, and shows the change without a reload. [`@zigordev/live`](https://github.com/zigordev/toolkit/blob/main/packages/live/README.md) carries it, as [record 0044](https://github.com/zigordev/toolkit/blob/main/docs/adr/0044-live-updates-reach-pages-as-server-sent-events.md) says.
+A page of the keeper that is open hears at once when anything in a season changes, from its name to the result of a match, in another tab, on another device or through the API, and shows the change without a reload. [`@zigordev/live`](https://github.com/zigordev/toolkit/blob/main/packages/live/README.md) carries it, as [record 0044](https://github.com/zigordev/toolkit/blob/main/docs/adr/0044-live-updates-reach-pages-as-server-sent-events.md) says.
 
 - The API adds `GET /api/v1/live` when sign-in is on, in `apps/gpool-api/src/plugins/live.ts`. It has one channel so far, `seasons`, and only the keeper hears it.
-- Each write of a season, a team or a player runs in a transaction that also sends a notice, with `announceSeason()` in `src/features/seasons/live.ts`: `season.created`, `season.updated` or `season.deleted`, with the season's id. A change to a team or a player is a `season.updated`.
-- The web app's `apps/gpool-web/src/app/[locale]/data/live-seasons.client.tsx` keeps the stream open on the list, on a season's page and on a team's page, and asks the server for the page again on any change. The pages with a form do not listen, so nothing moves while the keeper types.
-- The page check proves it on the built app: the stand-in API changes a season and sends the change, and the list shows the new name.
+- Each write of the match data runs in a transaction that also sends a notice, with `announceSeason()` in `src/features/seasons/live.ts`: `season.created`, `season.updated` or `season.deleted`, with the season's id. A change to a team, a player, a match or a result is a `season.updated`.
+- The web app's `apps/gpool-web/src/app/[locale]/data/live-seasons.client.tsx` keeps the stream open on the list and on the pages of a season, a team, a round and a match, and asks the server for the page again on any change. On the page of a match, what the keeper has entered stays until the match has another result. The other pages with a form do not listen, so nothing moves while the keeper types.
+- The page check proves it on the built app: the stand-in API changes a season and a match and sends the change, the list shows the new name, and the page of the match the new kick-off and then the new result.
 
 ## The phones for push
 
@@ -405,10 +457,10 @@ Every page wears the design system, `@zigordev/ui`, and follows the person's lig
 
 `pnpm test:journeys` runs the journeys in `apps/gpool-web/journeys/`, in Chromium, against the product's own containers behind the ingress at `http://gpool.localhost`, so start them first with `pnpm local:up`. Each makes an account on a `journeys.example` address through the API, confirms it in the database, and deletes it at the end.
 
-| Journey           | What it walks                                                                                                                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sign-in.test.ts` | Signs in, reads who is signed in on the account page, signs out, and checks that the account page asks to sign in again. It proves the wiring that every product keeps: the ingress, the session cookie, the web app's calls to the API, and the database                     |
-| `keeper.test.ts`  | Signs in as the keeper, adds the competition "Journey Cup", pastes six teams, moves one to another group, pastes its squad, gives a player another number, and deletes the season. It touches no other competition. `compose.local.yaml` names its address in `KEEPER_EMAILS` |
+| Journey           | What it walks                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sign-in.test.ts` | Signs in, reads who is signed in on the account page, signs out, and checks that the account page asks to sign in again. It proves the wiring that every product keeps: the ingress, the session cookie, the web app's calls to the API, and the database                                                                       |
+| `keeper.test.ts`  | Signs in as the keeper, adds the competition "Journey Cup", pastes six teams, moves one to another group, pastes its squad, gives a player another number, pastes two matches, enters a result on penalties, and deletes the season. It touches no other competition. `compose.local.yaml` names its address in `KEEPER_EMAILS` |
 
 They do not test each page, which the page check does. On the way they measure LCP, INP and CLS on the pages they load, print them, and fail above the thresholds that web.dev calls good: 2.5 seconds, 200 milliseconds and 0.1. [Record 0076](https://github.com/zigordev/toolkit/blob/main/docs/adr/0076-the-template-tests-its-web-app-with-one-journey-and-a-speed-check.md) says why the template has one of them and a product adds its own. The pipeline's Journeys job runs them on every pull request. Chromium has to be installed once: `pnpm exec playwright install chromium`.
 

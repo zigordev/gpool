@@ -87,7 +87,7 @@ export const teams: ApiPlugin<TeamsOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Rename a team, or move it to another group',
-        description: forKeeper,
+        description: `A team that has matches stays in its group. ${forKeeper}`,
         tags,
         operationId: 'updateTeam',
         params: teamParams,
@@ -107,13 +107,13 @@ export const teams: ApiPlugin<TeamsOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Remove a team from its season',
-        description: forKeeper,
+        description: `A team that has matches stays until they are removed. ${forKeeper}`,
         tags,
         operationId: 'removeTeam',
         params: teamParams,
         response: {
           204: z.null().describe('The team is removed.'),
-          ...problemResponses(400, 401, 403, 404),
+          ...problemResponses(400, 401, 403, 404, 409),
         },
       },
     },

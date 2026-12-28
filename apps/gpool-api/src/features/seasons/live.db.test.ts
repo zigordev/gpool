@@ -1,6 +1,6 @@
 import { expectProblem } from '@zigordev/test/app';
-import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addCup, clearMatchData, hoursAgo } from '../../../test/cup.ts';
 import { keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import type { SeasonDetail } from './schemas.ts';
 
@@ -17,8 +17,7 @@ afterEach(async () => {
   for (const controller of leaving.splice(0)) {
     controller.abort();
   }
-  await server.app.db.execute(sql`DELETE FROM seasons`);
-  await server.app.db.execute(sql`DELETE FROM competitions`);
+  await clearMatchData(server.app);
 });
 
 async function readInto(messages: string[], body: NonNullable<Response['body']>): Promise<void> {
@@ -165,6 +164,41 @@ describe('the live updates of the match data', () => {
       expect(JSON.parse(text)).toEqual({
         channel: 'seasons',
         changes: [{ type: 'season.updated', id: season.id }],
+      });
+    }
+  });
+
+  it('tell it when a match or a result comes or goes', async () => {
+    const headers = await headersOf(keeperEmail);
+    const keeper = callWith(headers);
+    const cup = await addCup(keeper);
+    const stream = await openStream(headers);
+
+    const [match] = await cup.save(
+      cup.planned(cup.round('matchday'), ['Spain', 'Croatia'], hoursAgo(3))
+    );
+    await heard(stream, 1);
+    const steps = [
+      () =>
+        keeper('PUT', `/api/v1/matches/${match?.id}/result`, {
+          afterNinetyMinutes: { home: 2, away: 1 },
+          afterExtraTime: null,
+          shootOut: null,
+          bestPlayerId: null,
+        }),
+      () => keeper('DELETE', `/api/v1/matches/${match?.id}/result`),
+      () => keeper('DELETE', `/api/v1/matches/${match?.id}`),
+    ];
+    for (const [index, step] of steps.entries()) {
+      await new Promise((resolve) => setTimeout(resolve, quiet));
+      expect((await step()).statusCode).toBeLessThan(300);
+      await heard(stream, index + 2);
+    }
+
+    for (const text of stream.news()) {
+      expect(JSON.parse(text)).toEqual({
+        channel: 'seasons',
+        changes: [{ type: 'season.updated', id: cup.season.id }],
       });
     }
   });

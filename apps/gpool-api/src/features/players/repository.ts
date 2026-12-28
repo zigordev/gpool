@@ -21,6 +21,13 @@ export function playersRepository(db: Database) {
     async hasTeam(teamId: string): Promise<boolean> {
       return (await db.$count(teams, eq(teams.id, teamId))) > 0;
     },
+    async teamOf(playerId: string): Promise<string | undefined> {
+      const [player] = await db
+        .select({ teamId: players.teamId })
+        .from(players)
+        .where(eq(players.id, playerId));
+      return player?.teamId;
+    },
     async squadOf(teamId: string): Promise<PlayerRow[]> {
       return db
         .select()

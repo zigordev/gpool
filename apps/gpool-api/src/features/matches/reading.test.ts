@@ -1,0 +1,557 @@
+import { describe, expect, it } from 'vitest';
+import { tournamentPlan } from '../seasons/formats.ts';
+import { namesOf } from '../teams/names.ts';
+import type { KnownMatch, SeasonSoFar } from './calendar.ts';
+import { readMatches } from './reading.ts';
+
+const groups = {
+  A: ['Spain', 'Croatia', 'Italy', 'Albania'],
+  B: ['Germany', 'Scotland', 'Hungary', 'Switzerland'],
+  C: ['England', 'Denmark', 'Serbia', 'South Korea'],
+  D: ['France', 'Austria', 'Poland', 'USA'],
+};
+
+const season: SeasonSoFar = {
+  name: '2028',
+  teams: Object.entries(groups).flatMap(([groupId, teams]) =>
+    teams.map((name) => ({ id: name, groupId, names: namesOf(name).names }))
+  ),
+  rounds: tournamentPlan({ teams: 16, thirdPlace: true }).stages.flatMap(
+    ({ kind: stage, rounds }) =>
+      rounds.map((round, at) => ({
+        ...round,
+        id: round.kind === 'matchday' ? `matchday ${at + 1}` : round.kind,
+        stage,
+        position: at + 1,
+      }))
+  ),
+  matches: [],
+};
+
+function known(
+  id: string,
+  roundId: string,
+  teams: readonly [string | null, string | null],
+  kickOff: string,
+  hasResult = false
+): KnownMatch {
+  const [homeTeamId, awayTeamId] = teams;
+  return { id, roundId, homeTeamId, awayTeamId, kickOff: Date.parse(kickOff), hasResult };
+}
+
+function read(text: string, so: Partial<SeasonSoFar> = {}, zone = 'Europe/Madrid'): string[] {
+  return readMatches(text, zone, { ...season, ...so }).matches.map(
+    ({ matchId, roundId, kickOff, homeTeamId, awayTeamId }) =>
+      [
+        ...(matchId === null ? [] : [`${matchId}:`]),
+        `${roundId}, ${kickOff.replace(/:00\.000Z$/, 'Z')},`,
+        `${homeTeamId ?? '?'} - ${awayTeamId ?? '?'}`,
+      ].join(' ')
+  );
+}
+
+function problems(text: string, so: Partial<SeasonSoFar> = {}): string[] {
+  return readMatches(text, 'Europe/Madrid', { ...season, ...so }).problems.map(
+    ({ line, text: quote, code }) => `${line} ${code} ${quote}`
+  );
+}
+
+describe('reading a list of matches', () => {
+  it.each([
+    ['the day, the time and the teams', '14/06/2028 21:00 Spain - Croatia'],
+    ['the teams first', 'Spain - Croatia, 14 June 2028, 21:00'],
+    ['the time in brackets', '14 June 2028: Spain-Croatia (21:00)'],
+    ['the day in words, in Spanish', 'Miércoles 14 de junio de 2028, 21:00 h: España - Croacia'],
+    ['no year', '14 June 21:00 Spain v Croatia'],
+    ['the short form of a versus', '14 jun 9 pm Spain vs. Croatia'],
+    ['a score in the place of the versus', '14/06 21.00 Spain 3–0 Croatia'],
+    ['cells of a table', '14 June 2028\t21:00\tSpain\t3–0\tCroatia\tOlympiastadion, Berlin'],
+    ['little pictures', '📅 14 June ⏰ 21:00 🇪🇸 Spain 🆚 Croatia 🇭🇷'],
+    ['a stadium behind it', '14 June, 21:00, Spain - Croatia, Olympiastadion'],
+  ])('takes one match per line, with %s', (_, text) => {
+    expect(read(text)).toEqual(['matchday 1, 2028-06-14T19:00Z, Spain - Croatia']);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes a day on a line of its own, for the matches below it', () => {
+    const text = [
+      'Jornada 1',
+      'Miércoles 14 de junio',
+      '18:00 Italia - Albania',
+      '21:00 España - Croacia',
+      '',
+      'Jueves 15 de junio',
+      '21:00 Alemania - Escocia',
+    ].join('\r\n');
+
+    expect(read(text)).toEqual([
+      'matchday 1, 2028-06-14T16:00Z, Italy - Albania',
+      'matchday 1, 2028-06-14T19:00Z, Spain - Croatia',
+      'matchday 1, 2028-06-15T19:00Z, Germany - Scotland',
+    ]);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes the boxes of the English Wikipedia, with their goals and referees', () => {
+    const text = [
+      'Matchday 1',
+      '14 June 2028',
+      '21:00 CEST (UTC+2)',
+      'Spain \t3–0\t Croatia',
+      '',
+      'Morata 29′',
+      'Fabián 32′',
+      'Report',
+      '',
+      'Olympiastadion, Berlin',
+      'Attendance: 68,844',
+      'Referee: Michael Oliver (England)',
+      '15 June 2028',
+      '18:00 BST (UTC+1)',
+      'Italy \tMatch 2\t Albania',
+      '',
+      'Westfalenstadion, Dortmund',
+    ].join('\n');
+
+    expect(read(text)).toEqual([
+      'matchday 1, 2028-06-14T19:00Z, Spain - Croatia',
+      'matchday 1, 2028-06-15T17:00Z, Italy - Albania',
+    ]);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes the boxes of the Spanish Wikipedia, with the time below the teams', () => {
+    const text = [
+      'Grupo A',
+      '[editar]',
+      'Equipo\tPts\tPJ\tPG\tPE\tPP\tGF\tGC\tDif',
+      'Bandera de España España\t3\t1\t1\t0\t0\t3\t0\t+3',
+      '14 de junio\tEspaña Bandera de España\t',
+      '3:0 (3:0)',
+      'Bandera de Croacia Croacia\tEstadio Olímpico, Berlín\t',
+      "12:00 (UTC-4)\tMorata Anotado en el minuto 29 29'\tReporte\t\tAsistencia: 68 844 espectadores",
+      'Árbitro(s): Bandera de Inglaterra Michael Oliver',
+      'VAR: Bandera de Francia Jérôme Brisard',
+      '15 de junio\tItalia Bandera de Italia\t',
+      'Partido 2',
+      'Bandera de Albania Albania\tWestfalenstadion, Dortmund\t',
+      '15:00 (UTC-4)\t\tReporte\t\t',
+    ].join('\n');
+
+    expect(read(text)).toEqual([
+      'matchday 1, 2028-06-14T16:00Z, Spain - Croatia',
+      'matchday 1, 2028-06-15T19:00Z, Italy - Albania',
+    ]);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes a match once that a line-up repeats below its box', () => {
+    const text = [
+      'España vs. Croacia',
+      '14 de junio de 2028\tEspaña Bandera de España\t',
+      '3:0',
+      'Bandera de Croacia Croacia\tEstadio Olímpico, Berlín\t',
+      '12:00 (UTC-4)\t\tReporte\t\tAsistencia: 68 844 espectadores',
+      'España',
+      'Bandera de España',
+      'España',
+      '3',
+      'Bandera de Croacia',
+      'Croacia',
+      '0',
+      '14 de junio, 12:00 (UTC-4)',
+      'Estadio Olímpico, Berlín — 68 844 espectadores',
+      '23\tGuardameta\tUnai Simón\t',
+      'Entrenador\tBandera de España Luis de la Fuente',
+    ].join('\n');
+
+    expect(read(text)).toEqual(['matchday 1, 2028-06-14T16:00Z, Spain - Croatia']);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes the cards of a sports app, one name per line', () => {
+    const text = [
+      'Wed, 14 Jun',
+      '18:00',
+      'Italy',
+      'Albania',
+      '21:00',
+      'Spain',
+      'Croatia',
+      'Thu, 15 Jun',
+      '21:00',
+      'Germany',
+      'Scotland',
+    ].join('\n');
+
+    expect(read(text)).toEqual([
+      'matchday 1, 2028-06-14T16:00Z, Italy - Albania',
+      'matchday 1, 2028-06-14T19:00Z, Spain - Croatia',
+      'matchday 1, 2028-06-15T19:00Z, Germany - Scotland',
+    ]);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('knows a team by any name of its country', () => {
+    expect(read('14 June 21:00 Korea Republic - Inglaterra\n15 June 21:00 EEUU - Polonia')).toEqual(
+      [
+        'matchday 1, 2028-06-14T19:00Z, South Korea - England',
+        'matchday 1, 2028-06-15T19:00Z, USA - Poland',
+      ]
+    );
+  });
+
+  it('takes the time zone of the page for times that name none', () => {
+    expect(read('14/06 21:00 Spain - Croatia', {}, '-04:00')).toEqual([
+      'matchday 1, 2028-06-15T01:00Z, Spain - Croatia',
+    ]);
+  });
+
+  it('takes the time zone that the text gives for all of its times', () => {
+    const text = 'All times are local (UTC−3).\n14 June\n13:00 Spain - Croatia';
+
+    expect(read(text)).toEqual(['matchday 1, 2028-06-14T16:00Z, Spain - Croatia']);
+  });
+
+  it('says whether it needed the time zone of the page', () => {
+    const own = '14 June 13:00 (UTC−3) Spain - Croatia';
+    const none = '15 June 13:00 Italy - Albania';
+
+    expect(readMatches(own, 'UTC', season).timeZoneUsed).toBe(false);
+    expect(readMatches(`${none}\n${own}`, 'UTC', season).timeZoneUsed).toBe(true);
+  });
+
+  it("takes the year from the season's name, and from two years the right one", () => {
+    const winter = { name: '2028-29' };
+
+    expect(read('14 December 21:00 Spain - Croatia', winter)).toEqual([
+      'matchday 1, 2028-12-14T20:00Z, Spain - Croatia',
+    ]);
+    expect(read('14 January 21:00 Spain - Croatia', winter)).toEqual([
+      'matchday 1, 2029-01-14T20:00Z, Spain - Croatia',
+    ]);
+  });
+
+  it('leaves out the tables of a group, and everything else that is no match', () => {
+    const text = [
+      'Group A',
+      'Pos\tTeam\tPld\tW\tD\tL\tGF\tGA\tGD\tPts',
+      '1\tSpain\t3\t3\t0\t0\t5\t0\t+5\t9',
+      '2\tItaly\t3\t1\t1\t1\t3\t3\t0\t4',
+      'Spain beat Croatia in their first match, which 68,844 people saw.',
+      '14 June 2028 21:00 Spain - Croatia',
+    ].join('\n');
+
+    expect(read(text)).toEqual(['matchday 1, 2028-06-14T19:00Z, Spain - Croatia']);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('leaves a line out that is far too long for a match', () => {
+    const text = `${'- '.repeat(20_000)}\n14 June 21:00 Spain - Croatia`;
+
+    expect(read(text)).toHaveLength(1);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('finds nothing in a text without matches, and says nothing about its lines', () => {
+    expect(readMatches('Hello\nSpain\n14 June', 'UTC', season)).toEqual({
+      matches: [],
+      unchanged: 0,
+      timeZoneUsed: false,
+      problems: [],
+    });
+  });
+
+  it('takes a match once that stands in the list twice', () => {
+    const line = '14 June 21:00 Spain - Croatia';
+
+    expect(read(`${line}\n${line}`)).toHaveLength(1);
+  });
+});
+
+describe('what a list of matches gets wrong', () => {
+  it('names a team once that the season does not have', () => {
+    const text = [
+      '14 June 21:00 Spain - Croatia',
+      '15 June 21:00 Atlantis - Italy',
+      '19 June 21:00 Spain - Atlantis',
+    ].join('\n');
+
+    expect(problems(text)).toEqual(['2 team_unknown Atlantis']);
+    expect(read(text)).toHaveLength(1);
+  });
+
+  it('names a match without its time, and one without its day', () => {
+    const text = [
+      '21:00 Germany - Scotland',
+      '14 June 21:00 Spain - Croatia',
+      '15 June Italy - Albania',
+    ].join('\n');
+
+    expect(problems(text)).toEqual([
+      '1 date_missing Germany - Scotland',
+      '3 time_missing Italy - Albania',
+    ]);
+  });
+
+  it('says it once when the list holds no time at all', () => {
+    expect(problems('14 June Spain - Croatia\n15 June Italy - Albania')).toEqual([
+      '1 time_missing Spain - Croatia',
+    ]);
+  });
+
+  it.each(['31 June', 'Tomorrow', 'Mañana'])('names %s, which is no day', (day) => {
+    expect(problems(`${day}\n21:00 Spain - Croatia`)).toEqual([`1 date_unknown ${day}`]);
+  });
+
+  it('names teams of two groups that meet before the groups are over', () => {
+    const text = '14 June 21:00 Spain - Germany\n15 June 21:00 Italy - Albania';
+
+    expect(problems(text)).toEqual(['1 groups_differ Spain - Germany']);
+  });
+
+  it('names a round that the season does not have', () => {
+    expect(problems('Round of 32\n14 June 21:00 Spain - Germany')).toEqual([
+      '2 round_unknown Spain - Germany',
+    ]);
+  });
+
+  it('names a team that plays twice in one round', () => {
+    const text = 'Matchday 1\n14 June 21:00 Spain - Croatia\n15 June 21:00 Spain - Italy';
+
+    expect(problems(text)).toEqual(['3 team_busy Spain - Italy']);
+  });
+
+  it('names two teams that meet a second time in one group', () => {
+    const text = '14 June 21:00 Spain - Croatia\n19 June 21:00 Croatia - Spain';
+
+    expect(problems(text)).toEqual(['2 teams_met Croatia - Spain']);
+  });
+
+  it('lets the teams of a league meet as often as its rounds ask for', () => {
+    const league = {
+      name: '2028-29',
+      teams: season.teams.slice(0, 4),
+      rounds: [1, 2, 3, 4, 5, 6].map((position) => ({
+        id: `matchday ${position}`,
+        stage: 'table' as const,
+        kind: 'matchday' as const,
+        position,
+        matchCount: 2,
+      })),
+    };
+    const twice = '2 September 18:00 Spain - Croatia\n3 February 18:00 Croatia - Spain';
+
+    expect(read(twice, league)).toEqual([
+      'matchday 1, 2028-09-02T16:00Z, Spain - Croatia',
+      'matchday 2, 2029-02-03T17:00Z, Croatia - Spain',
+    ]);
+    expect(problems(`${twice}\n4 March 18:00 Spain - Croatia`, league)).toEqual([
+      '3 teams_met Spain - Croatia',
+    ]);
+  });
+
+  it('names a match that no longer fits into its round', () => {
+    const text = 'Final\n9 July 21:00 Spain - England\n10 July 21:00 France - Germany';
+
+    expect(problems(text)).toEqual(['3 round_full France - Germany']);
+  });
+
+  it('names a place that stands for a team in a group, where every team is known', () => {
+    expect(problems('Group A\n14 June 21:00 Spain - A2')).toEqual(['2 team_unknown A2']);
+  });
+});
+
+describe('the round of each match', () => {
+  it('finds the matchday by who has played before', () => {
+    const text = [
+      'Group A',
+      '23 June 21:00 Croatia - Italy',
+      '23 June 21:00 Albania - Spain',
+      '14 June 21:00 Spain - Croatia',
+      '19 June 18:00 Croatia - Albania',
+      '15 June 21:00 Italy - Albania',
+      '19 June 21:00 Spain - Italy',
+    ].join('\n');
+
+    expect(read(text)).toEqual([
+      'matchday 1, 2028-06-14T19:00Z, Spain - Croatia',
+      'matchday 1, 2028-06-15T19:00Z, Italy - Albania',
+      'matchday 2, 2028-06-19T16:00Z, Croatia - Albania',
+      'matchday 2, 2028-06-19T19:00Z, Spain - Italy',
+      'matchday 3, 2028-06-23T19:00Z, Croatia - Italy',
+      'matchday 3, 2028-06-23T19:00Z, Albania - Spain',
+    ]);
+  });
+
+  it('takes the knockout matches with places that stand for their teams', () => {
+    const text = [
+      'Quarter-finals',
+      '30 June 21:00 Winner Group A - Runner-up Group B',
+      '1 July 21:00 1C - 2D',
+      'Semi-finals',
+      '5 July 21:00 Winner Match 25 – Winner Match 26',
+      'Third place',
+      '8 July 21:00 TBD - TBD',
+      'Final',
+      '9 July 21:00 Ganador semifinal 1 - Ganador semifinal 2',
+    ].join('\n');
+
+    expect(read(text)).toEqual([
+      'quarter_finals, 2028-06-30T19:00Z, ? - ?',
+      'quarter_finals, 2028-07-01T19:00Z, ? - ?',
+      'semi_finals, 2028-07-05T19:00Z, ? - ?',
+      'third_place, 2028-07-08T19:00Z, ? - ?',
+      'final, 2028-07-09T19:00Z, ? - ?',
+    ]);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('fills the knockout rounds by date when no heading names them', () => {
+    const text = [
+      '14 June 21:00 Spain - Croatia',
+      '30 June 21:00 Spain - Scotland',
+      '1 July 21:00 England - France',
+      '2 July 18:00 Germany - Croatia',
+      '2 July 21:00 Austria - Denmark',
+      '5 July 21:00 Spain - England',
+      '6 July 21:00 Germany - Austria',
+      '9 July 18:00 England - Austria',
+      '9 July 21:00 Spain - Germany',
+    ].join('\n');
+
+    expect(read(text).map((match) => match.split(',')[0])).toEqual([
+      'matchday 1',
+      ...Array.from({ length: 4 }, () => 'quarter_finals'),
+      'semi_finals',
+      'semi_finals',
+      'third_place',
+      'final',
+    ]);
+  });
+
+  it('knows two teams of one group that meet again in a knockout match', () => {
+    const matches = [known('m1', 'matchday 1', ['Spain', 'Croatia'], '2028-06-14T19:00:00Z')];
+
+    expect(read('Final\n9 July 21:00 Croatia - Spain', { matches })).toEqual([
+      'final, 2028-07-09T19:00Z, Croatia - Spain',
+    ]);
+  });
+
+  it('knows it without a heading too, once the group stage is complete', () => {
+    const group = [
+      ['Spain', 'Croatia'],
+      ['Italy', 'Albania'],
+      ['Spain', 'Italy'],
+      ['Croatia', 'Albania'],
+      ['Albania', 'Spain'],
+      ['Croatia', 'Italy'],
+    ] as const;
+    const smallest: Partial<SeasonSoFar> = {
+      rounds: season.rounds.map((round) => ({
+        ...round,
+        matchCount: round.stage === 'table' ? 2 : round.matchCount,
+      })),
+      matches: group.map((teams, at) =>
+        known(`m${at}`, `matchday ${Math.floor(at / 2) + 1}`, teams, `2028-06-1${at}T19:00:00Z`)
+      ),
+    };
+
+    expect(read('9 July 21:00 Croatia - Spain', smallest)).toEqual([
+      'quarter_finals, 2028-07-09T19:00Z, Croatia - Spain',
+    ]);
+  });
+});
+
+describe('a list over matches that Gpool has', () => {
+  const opening = known('m1', 'matchday 1', ['Spain', 'Croatia'], '2028-06-14T19:00:00Z');
+  const semiFinals = [
+    known('s1', 'semi_finals', [null, null], '2028-07-05T19:00:00Z'),
+    known('s2', 'semi_finals', [null, null], '2028-07-06T19:00:00Z'),
+  ];
+
+  it('counts what stays as it is, whichever team is named first', () => {
+    const text = '14 June 21:00 Croatia - Spain\n15 June 21:00 Italy - Albania';
+
+    expect(readMatches(text, 'Europe/Madrid', { ...season, matches: [opening] })).toMatchObject({
+      matches: [{ matchId: null, homeTeamId: 'Italy' }],
+      unchanged: 1,
+      problems: [],
+    });
+  });
+
+  it('moves a kick-off', () => {
+    expect(read('15 June 18:00 Spain - Croatia', { matches: [opening] })).toEqual([
+      'm1: matchday 1, 2028-06-15T16:00Z, Spain - Croatia',
+    ]);
+  });
+
+  it('gives a knockout match its teams, by its kick-off', () => {
+    const text = 'Semi-finals\n6 July 21:00 Germany - Austria\n5 July 21:00 Spain - England';
+
+    expect(read(text, { matches: semiFinals })).toEqual([
+      's1: semi_finals, 2028-07-05T19:00Z, Spain - England',
+      's2: semi_finals, 2028-07-06T19:00Z, Germany - Austria',
+    ]);
+  });
+
+  it('gives a knockout match the one team that is known', () => {
+    const matches = [known('s1', 'semi_finals', ['Spain', null], '2028-07-05T19:00:00Z')];
+
+    expect(read('Semi-finals\n5 July 21:00 Spain - England', { matches })).toEqual([
+      's1: semi_finals, 2028-07-05T19:00Z, Spain - England',
+    ]);
+    expect(read('Semi-finals\n5 July 21:00 Spain - Winner Match 28', { matches })).toEqual([]);
+  });
+
+  it('gives a knockout match its second team, on whichever side it stands', () => {
+    const matches = [known('s1', 'semi_finals', ['Spain', null], '2028-07-05T19:00:00Z')];
+
+    expect(read('Semi-finals\n5 July 21:00 Winner Match 27 - England', { matches })).toEqual([
+      's1: semi_finals, 2028-07-05T19:00Z, Spain - England',
+    ]);
+    expect(read('Semi-finals\n5 July 21:00 England - Winner Match 28', { matches })).toEqual([
+      'semi_finals, 2028-07-05T19:00Z, England - ?',
+    ]);
+  });
+
+  it('names a team that another match of the round has already, and keeps both matches', () => {
+    const matches = [
+      known('s1', 'semi_finals', ['Spain', null], '2028-07-05T19:00:00Z'),
+      known('s2', 'semi_finals', [null, null], '2028-07-06T19:00:00Z'),
+    ];
+    const text = 'Semi-finals\n6 July 21:00 Spain - England\n7 July 21:00 France - Germany';
+
+    expect(problems(text, { matches })).toEqual([
+      '2 team_busy Spain - England',
+      '3 round_full France - Germany',
+    ]);
+  });
+
+  it('takes a full round whose kick-offs moved for the matches it has', () => {
+    const text = 'Semi-finals\n5 July 18:00 Spain - England\n6 July 18:00 Germany - Austria';
+
+    expect(read(text, { matches: semiFinals })).toEqual([
+      's1: semi_finals, 2028-07-05T16:00Z, Spain - England',
+      's2: semi_finals, 2028-07-06T16:00Z, Germany - Austria',
+    ]);
+  });
+
+  it('never takes a team out of a match again', () => {
+    const matches = [known('s1', 'semi_finals', ['Spain', 'England'], '2028-07-05T19:00:00Z')];
+    const text = 'Semi-finals\n5 July 21:00 Winner Match 25 - Winner Match 26';
+
+    expect(readMatches(text, 'Europe/Madrid', { ...season, matches })).toMatchObject({
+      matches: [],
+      unchanged: 1,
+    });
+  });
+
+  it('leaves a match alone that has its result', () => {
+    const played = { ...opening, hasResult: true };
+
+    expect(
+      readMatches('15 June 18:00 Spain - Croatia', 'UTC', { ...season, matches: [played] })
+    ).toMatchObject({ matches: [], unchanged: 1, problems: [] });
+  });
+});

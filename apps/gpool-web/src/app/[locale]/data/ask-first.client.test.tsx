@@ -60,4 +60,18 @@ describe('asking before something goes for good', () => {
 
     await expect.element(page.getByText(texts.failed)).not.toBeInTheDocument();
   });
+
+  it('says why it was refused when the answer tells', async () => {
+    const onConfirm = vi.fn().mockRejectedValueOnce('used').mockRejectedValueOnce('offline');
+    const refusalOf = (error: unknown) => (error === 'used' ? 'Something needs it.' : undefined);
+    await render(<AskFirst texts={texts} onConfirm={onConfirm} refusalOf={refusalOf} />);
+
+    await userEvent.click(start);
+    await userEvent.click(confirm);
+    await expect.element(page.getByText('Something needs it.')).toBeVisible();
+    await userEvent.click(confirm);
+
+    await expect.element(page.getByText(texts.failed)).toBeVisible();
+    await expect.element(page.getByText('Something needs it.')).not.toBeInTheDocument();
+  });
 });

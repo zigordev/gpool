@@ -1,4 +1,14 @@
-import type { Player, Season, SeasonDetail, Team, TeamDetail } from '../src/lib/seasons.ts';
+import type {
+  Match,
+  MatchDetail,
+  MatchesReading,
+  Player,
+  RoundDetail,
+  Season,
+  SeasonDetail,
+  Team,
+  TeamDetail,
+} from '../src/lib/seasons.ts';
 
 function id(last: string): string {
   return `01938c2e-0000-7000-8000-0000000000${last}`;
@@ -23,6 +33,47 @@ export const portugal: Team = {
   playerCount: 0,
 };
 
+function inMatch({ playerCount: _playerCount, ...team }: Team): NonNullable<Match['homeTeam']> {
+  return team;
+}
+
+export const opener: Match = {
+  id: id('d1'),
+  roundId: id('11'),
+  kickOff: '2026-06-12T19:00:00.000Z',
+  homeTeam: inMatch(spain),
+  awayTeam: inMatch(portugal),
+  result: null,
+  resultMissing: true,
+};
+
+export const semiFinal: Match = {
+  id: id('d2'),
+  roundId: id('22'),
+  kickOff: '2126-07-05T19:00:00.000Z',
+  homeTeam: inMatch(spain),
+  awayTeam: null,
+  result: null,
+  resultMissing: false,
+};
+
+export const final: Match = {
+  id: id('d3'),
+  roundId: id('24'),
+  kickOff: '2026-07-12T18:00:00.000Z',
+  homeTeam: inMatch(portugal),
+  awayTeam: inMatch(spain),
+  result: {
+    afterNinetyMinutes: { home: 1, away: 1 },
+    afterExtraTime: { home: 2, away: 2 },
+    shootOut: { home: 3, away: 4 },
+    bestPlayerId: id('b3'),
+  },
+  resultMissing: false,
+};
+
+const known = (matches: number) => ({ knownMatches: matches, missingResults: 0 });
+
 export const euro: SeasonDetail = {
   id: id('e1'),
   name: '2028',
@@ -30,6 +81,8 @@ export const euro: SeasonDetail = {
   teamCount: 16,
   knownTeams: 2,
   matchCount: 32,
+  missingResults: 1,
+  matchesWithoutResult: [opener],
   ...times,
   stages: [
     {
@@ -45,6 +98,8 @@ export const euro: SeasonDetail = {
         kind: 'matchday',
         position,
         matchCount: 8,
+        knownMatches: position === 1 ? 1 : 0,
+        missingResults: position === 1 ? 1 : 0,
       })),
     },
     {
@@ -52,10 +107,10 @@ export const euro: SeasonDetail = {
       kind: 'knockout',
       groups: [],
       rounds: [
-        { id: id('21'), kind: 'quarter_finals', position: 1, matchCount: 4 },
-        { id: id('22'), kind: 'semi_finals', position: 2, matchCount: 2 },
-        { id: id('23'), kind: 'third_place', position: 3, matchCount: 1 },
-        { id: id('24'), kind: 'final', position: 4, matchCount: 1 },
+        { id: id('21'), kind: 'quarter_finals', position: 1, matchCount: 4, ...known(0) },
+        { id: id('22'), kind: 'semi_finals', position: 2, matchCount: 2, ...known(1) },
+        { id: id('23'), kind: 'third_place', position: 3, matchCount: 1, ...known(0) },
+        { id: id('24'), kind: 'final', position: 4, matchCount: 1, ...known(1) },
       ],
     },
   ],
@@ -69,6 +124,8 @@ export const league: SeasonDetail = {
   teamCount: 2,
   knownTeams: 2,
   matchCount: 2,
+  missingResults: 0,
+  matchesWithoutResult: [],
   ...times,
   stages: [
     {
@@ -80,6 +137,7 @@ export const league: SeasonDetail = {
         kind: 'matchday',
         position,
         matchCount: 1,
+        ...known(1),
       })),
     },
   ],
@@ -99,9 +157,69 @@ export const league: SeasonDetail = {
   ],
 };
 
-export function listed({ stages: _stages, teams: _teams, ...season }: SeasonDetail): Season {
-  return season;
+export function listed(season: SeasonDetail): Season {
+  const { stages: _stages, teams: _teams, matchesWithoutResult: _waiting, ...rest } = season;
+  return rest;
 }
+
+export const matchday: RoundDetail = {
+  id: opener.roundId,
+  kind: 'matchday',
+  position: 1,
+  seasonId: euro.id,
+  stage: 'table',
+  matchCount: 8,
+  matches: [opener],
+};
+
+export const finals: RoundDetail = {
+  id: final.roundId,
+  kind: 'final',
+  position: 4,
+  seasonId: euro.id,
+  stage: 'knockout',
+  matchCount: 1,
+  matches: [final],
+};
+
+function detailOf(match: Match, { kind, position, stage }: Omit<RoundDetail, 'matches'>) {
+  return {
+    ...match,
+    seasonId: euro.id,
+    stage,
+    round: { id: match.roundId, kind, position },
+  } satisfies MatchDetail;
+}
+
+export const openerDetail: MatchDetail = detailOf(opener, matchday);
+export const semiFinalDetail: MatchDetail = detailOf(semiFinal, {
+  ...finals,
+  kind: 'semi_finals',
+  position: 2,
+});
+export const finalDetail: MatchDetail = detailOf(final, finals);
+
+export const matchesReading: MatchesReading = {
+  matches: [
+    {
+      matchId: null,
+      roundId: opener.roundId,
+      kickOff: '2028-06-10T16:00:00.000Z',
+      homeTeamId: portugal.id,
+      awayTeamId: spain.id,
+    },
+    {
+      matchId: semiFinal.id,
+      roundId: semiFinal.roundId,
+      kickOff: '2028-07-05T19:00:00.000Z',
+      homeTeamId: spain.id,
+      awayTeamId: null,
+    },
+  ],
+  unchanged: 3,
+  timeZoneUsed: true,
+  problems: [],
+};
 
 export const simon: Player = {
   id: id('b1'),
@@ -124,10 +242,25 @@ export const pedri: Player = {
   shirtNumber: 20,
 };
 
+export const ronaldo: Player = {
+  id: id('b4'),
+  name: 'Cristiano Ronaldo',
+  position: 'forward',
+  shirtNumber: 7,
+};
+
 export const squadOfSpain: TeamDetail = {
   id: spain.id,
   groupId: spain.groupId,
   names: spain.names,
   seasonId: euro.id,
   players: [pedri, simon, raya],
+};
+
+export const squadOfPortugal: TeamDetail = {
+  id: portugal.id,
+  groupId: portugal.groupId,
+  names: portugal.names,
+  seasonId: euro.id,
+  players: [ronaldo],
 };

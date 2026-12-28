@@ -7,9 +7,9 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, getTranslations } from 'next-intl/server';
+import { getMessages, getTimeZone, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { isLocale, timeZone } from '../../i18n/locales.ts';
+import { isLocale } from '../../i18n/locales.ts';
 import { signedInUser } from '../../lib/auth.ts';
 import { environmentOf, getConfig } from '../../lib/config.ts';
 import { signedInKeeper } from '../../lib/keeper.ts';
@@ -39,6 +39,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   }
   await connection();
   const messages = await getMessages();
+  const timeZone = await getTimeZone();
   const app = await getTranslations('app');
   const language = await getTranslations('language');
   const nav = await getTranslations('nav');

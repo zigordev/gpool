@@ -1,10 +1,14 @@
 import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { roundKinds, stageKinds } from '../../db/schema.ts';
+import { matchSchema } from '../matches/schemas.ts';
 import { listedTeamSchema, namesSchema } from '../teams/schemas.ts';
 import { tournamentSizes } from './formats.ts';
 
 const count = z.int().nonnegative();
+const missingResults = count.describe(
+  'How many matches started two hours ago or earlier and have no result yet'
+);
 
 export const seasonSchema = z.object({
   id: z.uuid(),
@@ -13,6 +17,7 @@ export const seasonSchema = z.object({
   teamCount: count.describe('How many teams take part'),
   knownTeams: count.describe('How many of them have a name so far'),
   matchCount: count.describe('How many matches all its rounds hold'),
+  missingResults,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -36,7 +41,9 @@ export const stageSchema = z.object({
       id: z.uuid(),
       kind: z.enum(roundKinds),
       position: z.int().positive().describe('Its place in the stage, from 1'),
-      matchCount: count,
+      matchCount: count.describe('How many matches it has when it is complete'),
+      knownMatches: count.describe('How many of them Gpool knows so far'),
+      missingResults,
     })
   ),
 });
@@ -46,6 +53,9 @@ export type Stage = z.output<typeof stageSchema>;
 export const seasonDetailSchema = seasonSchema.extend({
   stages: z.array(stageSchema),
   teams: z.array(listedTeamSchema),
+  matchesWithoutResult: z
+    .array(matchSchema)
+    .describe('The matches that wait for their result, the first one played first'),
 });
 
 export type SeasonDetail = z.output<typeof seasonDetailSchema>;

@@ -16,19 +16,20 @@ export interface AskFirstTexts {
 export interface AskFirstProps {
   readonly texts: AskFirstTexts;
   readonly onConfirm: () => Promise<void>;
+  readonly refusalOf?: (error: unknown) => string | undefined;
 }
 
-export function AskFirst({ texts, onConfirm }: AskFirstProps) {
+export function AskFirst({ texts, onConfirm, refusalOf }: AskFirstProps) {
   const start = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   function ask() {
     flushSync(() => {
       setAsking(true);
-      setFailed(false);
+      setFailure(null);
     });
     keep.current?.focus();
   }
@@ -40,11 +41,11 @@ export function AskFirst({ texts, onConfirm }: AskFirstProps) {
 
   async function confirm() {
     setBusy(true);
-    setFailed(false);
+    setFailure(null);
     try {
       await onConfirm();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(refusalOf?.(error) ?? texts.failed);
       setBusy(false);
     }
   }
@@ -68,7 +69,7 @@ export function AskFirst({ texts, onConfirm }: AskFirstProps) {
           {texts.keep}
         </Button>
       </div>
-      {failed ? <p>{texts.failed}</p> : null}
+      {failure === null ? null : <p>{failure}</p>}
     </Alert>
   );
 }

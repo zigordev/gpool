@@ -1,0 +1,154 @@
+'use client';
+
+import { Alert, Button, Select, TextField } from '@zigordev/ui';
+import { useLocale, useTimeZone, useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useRouter } from '../../../../../../../i18n/navigation.ts';
+import { problemCode } from '../../../../../../../lib/api-problems.ts';
+import { browserApi } from '../../../../../../../lib/browser-api.ts';
+import { useFieldError } from '../../../../../../../lib/field-errors.ts';
+import { kickOffFields, zodResolver } from '../../../../../../../lib/forms.ts';
+import { momentOf, wallClockOf } from '../../../../../../../lib/kick-offs.ts';
+import { type MatchDetail, matchPath, roundPath } from '../../../../../../../lib/seasons.ts';
+import { zoneName } from '../../../../../../../lib/time-zone.ts';
+import styles from '../../../../../forms.module.css';
+import { AskFirst } from '../../../../ask-first.client.tsx';
+
+export interface EditMatchProps {
+  readonly seasonId: string;
+  readonly match: Pick<MatchDetail, 'id' | 'stage' | 'kickOff' | 'homeTeam' | 'awayTeam'>;
+  readonly teams: readonly { readonly id: string; readonly name: string }[];
+}
+
+const open = 'open';
+
+export function EditMatch(props: EditMatchProps) {
+  const timeZone = useTimeZone() ?? 'UTC';
+  return <EditMatchIn key={timeZone} {...props} timeZone={timeZone} />;
+}
+
+function EditMatchIn(props: EditMatchProps & { readonly timeZone: string }) {
+  const { seasonId, match, teams, timeZone } = props;
+  const t = useTranslations('matchForm');
+  const fieldError = useFieldError();
+  const locale = useLocale();
+  const router = useRouter();
+  const update = browserApi.useMutation('patch', '/api/v1/matches/{matchId}');
+  const [homeTeamId, setHomeTeamId] = useState(match.homeTeam?.id ?? open);
+  const [awayTeamId, setAwayTeamId] = useState(match.awayTeam?.id ?? open);
+  const [failure, setFailure] = useState<string | null>(null);
+  const starting = { kickOff: wallClockOf(match.kickOff, timeZone) };
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(kickOffFields), defaultValues: starting });
+  const options = [
+    ...(match.stage === 'table' ? [] : [{ value: open, label: t('open') }]),
+    ...teams.map(({ id, name }) => ({ value: id, label: name })),
+  ];
+
+  function refusalOf(error: unknown): string {
+    switch (problemCode(error)) {
+      case 'match.has_result':
+        return t('hasResult');
+      case 'match.team_missing':
+        return t('teamMissing');
+      case 'match.groups_differ':
+        return t('groupsDiffer');
+      case 'match.teams_met':
+        return t('teamsMet');
+      case 'match.team_busy':
+        return t('teamBusy');
+      default:
+        return t('failed');
+    }
+  }
+
+  const save = handleSubmit(async ({ kickOff }) => {
+    if (homeTeamId === awayTeamId && homeTeamId !== open) {
+      setFailure(t('sameTeam'));
+      return;
+    }
+    setFailure(null);
+    try {
+      await update.mutateAsync({
+        params: { path: { matchId: match.id } },
+        body: {
+          ...(kickOff === starting.kickOff ? {} : { kickOff: momentOf(kickOff, timeZone) }),
+          homeTeamId: homeTeamId === open ? null : homeTeamId,
+          awayTeamId: awayTeamId === open ? null : awayTeamId,
+        },
+      });
+      router.push(matchPath(seasonId, match.id));
+      router.refresh();
+    } catch (error) {
+      setFailure(refusalOf(error));
+    }
+  });
+
+  return (
+    <form className={styles.form} onSubmit={save} noValidate>
+      <Select
+        label={t('homeTeam')}
+        options={options}
+        value={homeTeamId}
+        onValueChange={(chosen) => setHomeTeamId(chosen ?? open)}
+      />
+      <Select
+        label={t('awayTeam')}
+        options={options}
+        value={awayTeamId}
+        onValueChange={(chosen) => setAwayTeamId(chosen ?? open)}
+      />
+      <TextField
+        label={t('kickOff')}
+        description={t('kickOffHint', { zone: zoneName(timeZone, locale) })}
+        type="datetime-local"
+        error={fieldError(errors.kickOff?.message)}
+        defaultValue={starting.kickOff}
+        {...register('kickOff')}
+      />
+      <Button type="submit" loading={isSubmitting}>
+        {t('save')}
+      </Button>
+      {failure === null ? null : <Alert tone="danger">{failure}</Alert>}
+    </form>
+  );
+}
+
+export interface RemoveMatchProps {
+  readonly seasonId: string;
+  readonly roundId: string;
+  readonly matchId: string;
+  readonly title: string;
+}
+
+export function RemoveMatch({ seasonId, roundId, matchId, title }: RemoveMatchProps) {
+  const t = useTranslations('matchForm');
+  const router = useRouter();
+  const remove = browserApi.useMutation('delete', '/api/v1/matches/{matchId}');
+
+  async function removeIt() {
+    await remove.mutateAsync({ params: { path: { matchId } } });
+    router.push(roundPath(seasonId, roundId));
+    router.refresh();
+  }
+
+  return (
+    <AskFirst
+      texts={{
+        start: t('remove'),
+        question: t('removeQuestion', { match: title }),
+        confirm: t('removeForGood'),
+        keep: t('keep'),
+        failed: t('removeFailed'),
+      }}
+      onConfirm={removeIt}
+      refusalOf={(error) =>
+        problemCode(error) === 'match.has_result' ? t('hasResult') : undefined
+      }
+    />
+  );
+}

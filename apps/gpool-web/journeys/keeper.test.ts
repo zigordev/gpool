@@ -27,6 +27,12 @@ let browser: Browser | undefined;
 
 async function forgetCup(client: pg.Client): Promise<void> {
   await client.query(
+    `DELETE FROM matches USING rounds, stages, seasons, competitions
+    WHERE round_id = rounds.id AND stage_id = stages.id AND season_id = seasons.id
+    AND competition_id = competitions.id AND name_en = $1`,
+    [cup.en]
+  );
+  await client.query(
     'DELETE FROM seasons USING competitions WHERE competition_id = competitions.id AND name_en = $1',
     [cup.en]
   );
@@ -50,8 +56,11 @@ afterAll(async () => {
 });
 
 describe("the keeper's journey", () => {
-  it('adds a competition, pastes its teams and a squad, changes both and deletes it all', async () => {
-    const context = await (browser as Browser).newContext({ locale: 'en' });
+  it('adds a competition, pastes its teams, a squad and its matches, enters a result and deletes it all', async () => {
+    const context = await (browser as Browser).newContext({
+      locale: 'en',
+      timezoneId: 'America/Bogota',
+    });
     await context.addInitScript(watchSpeed);
     const page = await context.newPage();
     const speeds: Record<string, Speed> = {};
@@ -104,9 +113,37 @@ describe("the keeper's journey", () => {
         await page.getByText(t('season.known', { known: 1, all: 4 })).waitFor();
         await page.getByText(t('season.playerCount', { count: 2 })).waitFor();
 
+        await page.getByRole('link', { name: t('season.addMatches') }).click();
+        await page
+          .getByRole('textbox', { name: t('matchList.label') })
+          .fill(
+            '12 June 2026\n18:00 Spain - Croatia\nQuarter-finals\n3 July 2026 15:00 Italy - Albania'
+          );
+        await page.getByRole('button', { name: t('pasteList.check') }).click();
+        await page.getByRole('button', { name: t('matchList.save', { count: 2 }) }).click();
+        await page.getByRole('heading', { level: 1, name: title }).waitFor();
+        await page.getByText(t('season.known', { known: 2, all: 31 })).waitFor();
+        await page.getByText('Fri, Jun 12, 18:00').waitFor();
+
+        await page.getByRole('link', { name: 'Italy – Albania' }).click();
+        await page.getByRole('heading', { level: 1, name: 'Italy – Albania' }).waitFor();
+        for (const team of ['Italy', 'Albania']) {
+          await page.getByRole('button', { name: t('result.moreGoals', { team }) }).click();
+        }
+        await page.getByRole('combobox', { name: t('result.ended') }).click();
+        await page.getByRole('option', { name: t('result.onPenalties') }).click();
+        for (const team of ['Italy', 'Albania', 'Albania']) {
+          await page.getByRole('button', { name: t('result.moreKicks', { team }) }).click();
+        }
+        await page.getByRole('combobox', { name: t('result.best') }).click();
+        await page.getByRole('option', { name: 'Eva Sanz · Albania' }).click();
+        await page.getByRole('button', { name: t('result.save') }).click();
+        await page.getByRole('heading', { level: 1, name: t('rounds.quarterFinals') }).waitFor();
+        await page.getByText(t('match.onPenalties', { home: 0, away: 1 })).waitFor();
+
         await page.goto(new URL('/data', site).href);
         const row = page.getByRole('link', { name: title });
-        expect(await row.textContent()).toContain(t('data.known', { known: 6, all: 16 }));
+        expect(await row.textContent()).toContain(t('rounds.missingResults', { count: 1 }));
         speeds['/data'] = await speedOf(page);
         await row.click();
         await page.getByRole('link', { name: t('season.edit'), exact: true }).click();

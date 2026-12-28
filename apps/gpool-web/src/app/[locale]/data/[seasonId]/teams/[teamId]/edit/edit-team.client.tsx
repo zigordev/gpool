@@ -26,7 +26,7 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
   const router = useRouter();
   const update = browserApi.useMutation('patch', '/api/v1/teams/{teamId}');
   const [groupId, setGroupId] = useState(team.groupId);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const starting = { nameEn: team.names.en, nameEs: team.names.es };
   const {
     register,
@@ -39,7 +39,7 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
   );
 
   const save = handleSubmit(async ({ nameEn, nameEs }) => {
-    setFailed(false);
+    setFailure(null);
     try {
       await update.mutateAsync({
         params: { path: { teamId: team.id } },
@@ -51,10 +51,11 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
       router.push(teamPath(seasonId, team.id));
       router.refresh();
     } catch (error) {
-      if (problemCode(error) === 'team.exists') {
+      const code = problemCode(error);
+      if (code === 'team.exists') {
         setError('nameEn', { message: 'team-exists' }, { shouldFocus: true });
       } else {
-        setFailed(true);
+        setFailure(code === 'team.has_matches' ? t('hasMatches') : t('failed'));
       }
     }
   });
@@ -83,7 +84,7 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
       <Button type="submit" loading={isSubmitting}>
         {t('save')}
       </Button>
-      {failed ? <Alert tone="danger">{t('failed')}</Alert> : null}
+      {failure === null ? null : <Alert tone="danger">{failure}</Alert>}
     </form>
   );
 }
@@ -115,6 +116,9 @@ export function RemoveTeam({ seasonId, teamId, name }: RemoveTeamProps) {
         failed: t('removeFailed'),
       }}
       onConfirm={removeIt}
+      refusalOf={(error) =>
+        problemCode(error) === 'team.has_matches' ? t('hasMatches') : undefined
+      }
     />
   );
 }

@@ -14,7 +14,7 @@ import { readConfig } from '../src/config.ts';
 const appUrl = 'http://gpool.localhost';
 const password = 'correct horse battery staple';
 
-export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export type Call = (method: Method, url: string, body?: unknown) => Promise<LightMyRequestResponse>;
 

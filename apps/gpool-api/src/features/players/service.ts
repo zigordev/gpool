@@ -1,5 +1,5 @@
 import { conflict, notFound } from '@zigordev/api';
-import { breaksUnique } from '../../db/errors.ts';
+import { breaksReference, breaksUnique } from '../../db/errors.ts';
 import { readPlayers } from './reading.ts';
 import type { PlayerRow, PlayersRepository } from './repository.ts';
 import type { NewPlayer, Player, PlayerChange, PlayersReading } from './schemas.ts';
@@ -30,6 +30,17 @@ async function unlessTaken<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
+async function unlessNamed<T>(remove: () => Promise<T>): Promise<T> {
+  try {
+    return await remove();
+  } catch (error) {
+    if (breaksReference(error, 'results_best_player_id_players_id_fk')) {
+      throw conflict('player.in_results', 'This player is the best player of a match.');
+    }
+    throw error;
+  }
+}
+
 export function playersService(repository: PlayersRepository) {
   return {
     async read(teamId: string, text: string): Promise<PlayersReading> {
@@ -53,7 +64,7 @@ export function playersService(repository: PlayersRepository) {
       return toPlayer(changed);
     },
     async remove(playerId: string): Promise<void> {
-      if (!(await repository.remove(playerId))) {
+      if (!(await unlessNamed(() => repository.remove(playerId)))) {
         throw missing(playerId);
       }
     },

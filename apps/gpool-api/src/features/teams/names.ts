@@ -1,29 +1,34 @@
 import { keyOf } from '../pasted-list.ts';
 import type { Names } from './schemas.ts';
 
-const footballNames: readonly Names[] = [
-  { en: 'England', es: 'Inglaterra' },
-  { en: 'Scotland', es: 'Escocia' },
-  { en: 'Wales', es: 'Gales' },
-  { en: 'Northern Ireland', es: 'Irlanda del Norte' },
-  { en: 'Republic of Ireland', es: 'República de Irlanda' },
-  { en: 'Bosnia and Herzegovina', es: 'Bosnia y Herzegovina' },
-  { en: 'Turkey', es: 'Turquía' },
-  { en: 'Czech Republic', es: 'República Checa' },
-  { en: 'Ivory Coast', es: 'Costa de Marfil' },
-  { en: "Côte d'Ivoire", es: 'Costa de Marfil' },
-  { en: 'DR Congo', es: 'RD del Congo' },
-  { en: 'Congo DR', es: 'RD del Congo' },
-  { en: 'Congo', es: 'Congo' },
-  { en: 'Trinidad and Tobago', es: 'Trinidad y Tobago' },
-  { en: 'Hong Kong', es: 'Hong Kong' },
-  { en: 'Palestine', es: 'Palestina' },
-  { en: 'USA', es: 'EE. UU.' },
-  { en: 'Korea Republic', es: 'República de Corea' },
-  { en: 'IR Iran', es: 'RI de Irán' },
-  { en: 'China PR', es: 'RP China' },
-  { en: 'Chinese Taipei', es: 'China Taipéi' },
-];
+interface Country {
+  readonly code: string;
+  readonly names: Names;
+}
+
+const footballNames = [
+  ['ENG', 'England', 'Inglaterra'],
+  ['SCO', 'Scotland', 'Escocia'],
+  ['WAL', 'Wales', 'Gales'],
+  ['NIR', 'Northern Ireland', 'Irlanda del Norte'],
+  ['IE', 'Republic of Ireland', 'República de Irlanda'],
+  ['BA', 'Bosnia and Herzegovina', 'Bosnia y Herzegovina'],
+  ['TR', 'Turkey', 'Turquía'],
+  ['CZ', 'Czech Republic', 'República Checa'],
+  ['CI', 'Ivory Coast', 'Costa de Marfil'],
+  ['CI', "Côte d'Ivoire", 'Costa de Marfil'],
+  ['CD', 'DR Congo', 'RD del Congo'],
+  ['CD', 'Congo DR', 'RD del Congo'],
+  ['CG', 'Congo', 'Congo'],
+  ['TT', 'Trinidad and Tobago', 'Trinidad y Tobago'],
+  ['HK', 'Hong Kong', 'Hong Kong'],
+  ['PS', 'Palestine', 'Palestina'],
+  ['US', 'USA', 'EE. UU.'],
+  ['KR', 'Korea Republic', 'República de Corea'],
+  ['IR', 'IR Iran', 'RI de Irán'],
+  ['CN', 'China PR', 'RP China'],
+  ['TW', 'Chinese Taipei', 'China Taipéi'],
+] as const;
 
 const alsoCalled = new Map([
   ['arabia saudita', 'saudi arabia'],
@@ -37,22 +42,33 @@ const alsoCalled = new Map([
 
 const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 
-function countryNames(): Names[] {
+function* countries(): Generator<Country> {
+  for (const [code, en, es] of footballNames) {
+    yield { code, names: { en, es } };
+  }
   const english = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
   const spanish = new Intl.DisplayNames(['es'], { type: 'region', fallback: 'none' });
-  return letters
-    .flatMap((first) => letters.map((second) => `${first}${second}`))
-    .map((code) => ({ en: english.of(code), es: spanish.of(code) }))
-    .filter((names): names is Names => names.en !== undefined && names.es !== undefined);
-}
-
-const byKey = new Map<string, Names>();
-for (const names of [...footballNames, ...countryNames()]) {
-  for (const key of [keyOf(names.en), keyOf(names.es)]) {
-    if (!byKey.has(key)) {
-      byKey.set(key, names);
+  for (const typed of letters.flatMap((first) => letters.map((second) => `${first}${second}`))) {
+    const en = english.of(typed);
+    const es = spanish.of(typed);
+    if (en !== undefined && es !== undefined) {
+      yield { code: new Intl.Locale(`und-${typed}`).region ?? typed, names: { en, es } };
     }
   }
+}
+
+const byKey = new Map<string, Country>();
+for (const country of countries()) {
+  for (const key of [keyOf(country.names.en), keyOf(country.names.es)]) {
+    if (!byKey.has(key)) {
+      byKey.set(key, country);
+    }
+  }
+}
+
+function countryOf(typed: string): Country | undefined {
+  const key = keyOf(typed);
+  return byKey.get(alsoCalled.get(key) ?? key);
 }
 
 export interface Named {
@@ -61,9 +77,12 @@ export interface Named {
 }
 
 export function namesOf(typed: string): Named {
-  const key = keyOf(typed);
-  const names = byKey.get(alsoCalled.get(key) ?? key);
-  return names === undefined
+  const country = countryOf(typed);
+  return country === undefined
     ? { names: { en: typed, es: typed }, country: false }
-    : { names, country: true };
+    : { names: country.names, country: true };
+}
+
+export function countryCodeOf(typed: string): string | undefined {
+  return countryOf(typed)?.code;
 }

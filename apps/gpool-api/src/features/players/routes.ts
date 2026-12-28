@@ -90,13 +90,13 @@ export const players: ApiPlugin<PlayersOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Remove a player from the squad',
-        description: forKeeper,
+        description: `The best player of a match stays until its result names another one. ${forKeeper}`,
         tags,
         operationId: 'removePlayer',
         params: playerParams,
         response: {
           204: z.null().describe('The player is removed.'),
-          ...problemResponses(400, 401, 403, 404),
+          ...problemResponses(400, 401, 403, 404, 409),
         },
       },
     },

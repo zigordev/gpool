@@ -1,12 +1,21 @@
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { groups, seasons, stages, teams } from '../../db/schema.ts';
+import { and, asc, eq, notExists, or, sql } from 'drizzle-orm';
+import { groups, matches, seasons, stages, teams } from '../../db/schema.ts';
 import { announceSeason } from '../seasons/live.ts';
+import { lockSeason } from '../seasons/lock.ts';
 import type { NewTeam, TeamChange } from './schemas.ts';
 
 export type TeamRow = typeof teams.$inferSelect;
 
 const firstStage = 1;
+
+function mayPlayIn(tx: Database, groupId: string | null) {
+  const itsMatches = tx
+    .select({ id: matches.id })
+    .from(matches)
+    .where(or(eq(matches.homeTeamId, teams.id), eq(matches.awayTeamId, teams.id)));
+  return or(sql`${teams.groupId} is not distinct from ${groupId}`, notExists(itsMatches));
+}
 
 export function teamsRepository(db: Database) {
   return {
@@ -50,9 +59,13 @@ export function teamsRepository(db: Database) {
       const [team] = await db.select().from(teams).where(eq(teams.id, teamId));
       return team;
     },
-    async update(teamId: string, change: TeamChange): Promise<TeamRow | undefined> {
+    async update(
+      { id, seasonId }: Pick<TeamRow, 'id' | 'seasonId'>,
+      change: TeamChange
+    ): Promise<TeamRow | undefined> {
       const { groupId, names } = change;
       return db.transaction(async (tx) => {
+        await lockSeason(tx, seasonId);
         const [team] = await tx
           .update(teams)
           .set({
@@ -60,10 +73,10 @@ export function teamsRepository(db: Database) {
             ...(names === undefined ? {} : { nameEn: names.en, nameEs: names.es }),
             updatedAt: sql`now()`,
           })
-          .where(eq(teams.id, teamId))
+          .where(and(eq(teams.id, id), groupId === undefined ? undefined : mayPlayIn(tx, groupId)))
           .returning();
         if (team !== undefined) {
-          await announceSeason(tx, 'season.updated', team.seasonId);
+          await announceSeason(tx, 'season.updated', seasonId);
         }
         return team;
       });

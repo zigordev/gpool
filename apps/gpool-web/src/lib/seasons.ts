@@ -22,6 +22,13 @@ export type Player = TeamDetail['players'][number];
 export type Position = Player['position'];
 export type PlayersReading = AnswerOf<operations['readPlayers']>;
 export type PlayerProblem = PlayersReading['problems'][number];
+export type RoundDetail = AnswerOf<operations['getRound']>;
+export type MatchDetail = AnswerOf<operations['getMatch']>;
+export type Match = SeasonDetail['matchesWithoutResult'][number];
+export type Result = NonNullable<Match['result']>;
+export type MatchesReading = AnswerOf<operations['readMatches']>;
+export type MatchProblem = MatchesReading['problems'][number];
+export type ReadMatch = MatchesReading['matches'][number];
 
 export const longest = { competition: 80, season: 20, team: 60, player: 60 } as const;
 
@@ -51,6 +58,18 @@ export function otherNameOf(names: Names, locale: Locale): string | undefined {
 
 export function teamPath(seasonId: string, teamId: string): string {
   return `/data/${seasonId}/teams/${teamId}`;
+}
+
+export function roundPath(seasonId: string, roundId: string): string {
+  return `/data/${seasonId}/rounds/${roundId}`;
+}
+
+export function matchPath(seasonId: string, matchId: string): string {
+  return `/data/${seasonId}/matches/${matchId}`;
+}
+
+export function roundsOf({ stages }: Pick<SeasonDetail, 'stages'>): Round[] {
+  return stages.flatMap(({ rounds }) => rounds);
 }
 
 export function groupsOf({ stages }: Pick<SeasonDetail, 'stages'>): Group[] {
