@@ -1,7 +1,7 @@
 import { afterCursor, type CursorValue, keysetOrder, type SortDirection } from '@zigordev/api';
 import type { Database } from '@zigordev/events';
 import { and, asc, eq, notExists, sql } from 'drizzle-orm';
-import { competitions, groups, rounds, seasons, stages, teams } from '../../db/schema.ts';
+import { competitions, groups, players, rounds, seasons, stages, teams } from '../../db/schema.ts';
 import type { SeasonPlan } from './formats.ts';
 import { announceSeason } from './live.ts';
 import type { SeasonChange } from './schemas.ts';
@@ -73,7 +73,11 @@ export function seasonsRepository(db: Database) {
           .innerJoin(stages, eq(stages.id, rounds.stageId))
           .where(ofSeason)
           .orderBy(asc(rounds.position)),
-        db.select().from(teams).where(eq(teams.seasonId, seasonId)).orderBy(asc(teams.id)),
+        db
+          .select({ team: teams, playerCount: db.$count(players, eq(players.teamId, teams.id)) })
+          .from(teams)
+          .where(eq(teams.seasonId, seasonId))
+          .orderBy(asc(teams.id)),
       ]);
       return {
         stages: stageRows,

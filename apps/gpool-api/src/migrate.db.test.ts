@@ -33,7 +33,7 @@ describe('the migrate job', () => {
 
     expect(code).toBe(0);
     expect(logs.find('migration.finished')).toEqual([
-      expect.objectContaining({ applied: 8, total: 8 }),
+      expect.objectContaining({ applied: 9, total: 9 }),
     ]);
     const client = new pg.Client({ connectionString: address(name, password, name) });
     await client.connect();
@@ -49,6 +49,7 @@ describe('the migrate job', () => {
       'events_outbox',
       'groups',
       'passkeys',
+      'players',
       'rate_limits',
       'rounds',
       'seasons',

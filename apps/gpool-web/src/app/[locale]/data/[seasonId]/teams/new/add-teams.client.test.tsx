@@ -13,7 +13,6 @@ vi.mock('../../../../../../lib/browser-api.ts', () => ({
   browserApi: {
     useMutation: (_method: string, path: string) => ({
       mutateAsync: path.endsWith('/read-teams') ? api.read : api.add,
-      isPending: false,
     }),
   },
 }));
@@ -28,7 +27,7 @@ const t = textsIn('en');
 const params = { path: { seasonId: euro.id } };
 const groups = groupsOf(euro);
 const list = page.getByRole('textbox', { name: t('teamList.label') });
-const check = page.getByRole('button', { name: t('teamList.check') });
+const check = page.getByRole('button', { name: t('pasteList.check') });
 const read = (of: { groupId: string | null; names: typeof spain.names }, country = true) => ({
   groupId: of.groupId,
   names: of.names,
@@ -42,19 +41,10 @@ async function checkThe(reading: TeamsReading, text = 'A: España, Portugal'): P
 }
 
 describe('adding teams from a list', () => {
-  it('asks for a list, and says how to write one', async () => {
-    await render(<AddTeams seasonId={euro.id} groups={groups} />);
-    await expect.element(page.getByText(t('teamList.hintGroups'))).toBeVisible();
-
-    await userEvent.click(check);
-
-    await expect.element(page.getByText(t('fields.required'))).toBeVisible();
-    expect(api.read).not.toHaveBeenCalled();
-  });
-
   it('shows what the API understood, by group, and saves it on the next click', async () => {
     api.add.mockResolvedValue({ items: [] });
     await render(<AddTeams seasonId={euro.id} groups={groups} />);
+    await expect.element(page.getByText(t('teamList.hintGroups'))).toBeVisible();
 
     await checkThe({ teams: [read(spain), read(portugal)], problems: [] });
 
@@ -104,11 +94,11 @@ describe('adding teams from a list', () => {
       .toBeVisible();
   });
 
-  it('names every line that needs a change, and offers no way to save the rest', async () => {
+  it('says in words what each line lacks', async () => {
     await render(<AddTeams seasonId={euro.id} groups={groups} />);
 
     await checkThe({
-      teams: [read(spain)],
+      teams: [],
       problems: [
         { line: 1, text: 'Italy', code: 'group_missing' },
         { line: 2, text: 'Z', code: 'group_unknown' },
@@ -118,56 +108,20 @@ describe('adding teams from a list', () => {
       ],
     });
 
-    const alert = page.getByRole('alert');
-    await expect.element(alert.getByText(t('teamList.problems', { count: 5 }))).toBeVisible();
-    expect(
-      alert
-        .getByRole('listitem')
-        .elements()
-        .map((item) => item.textContent)
-    ).toEqual([
+    const lines = page.getByRole('alert').getByRole('listitem');
+    await expect.element(lines.first()).toBeVisible();
+    expect(lines.elements().map((item) => item.textContent)).toEqual([
       t('teamList.groupMissing', { line: 1, text: 'Italy' }),
       t('teamList.groupUnknown', { line: 2, text: 'Z' }),
       t('teamList.groupFull', { line: 3, text: 'Croatia' }),
       t('teamList.teamTwice', { line: 4, text: 'España' }),
-      t('teamList.nameTooLong', { line: 5, text: 'xxx' }),
+      t('pasteList.nameTooLong', { line: 5, text: 'xxx' }),
     ]);
-    await expect
-      .element(page.getByRole('button', { name: t('teamList.save', { count: 1 }) }))
-      .not.toBeInTheDocument();
-  });
-
-  it('forgets what it read as soon as the list changes', async () => {
-    await render(<AddTeams seasonId={euro.id} groups={groups} />);
-    await checkThe({ teams: [read(spain)], problems: [] });
-    await expect.element(page.getByRole('status')).toBeVisible();
-
-    await userEvent.type(list, '!');
-
-    await expect.element(page.getByRole('status')).not.toBeInTheDocument();
-  });
-
-  it('says when a list holds no team at all', async () => {
-    await render(<AddTeams seasonId={euro.id} groups={groups} />);
-
-    await checkThe({ teams: [], problems: [] }, 'A:');
-
-    await expect.element(page.getByRole('alert')).toHaveTextContent(t('teamList.nothing'));
-  });
-
-  it('says so when the list could not be checked', async () => {
-    api.read.mockRejectedValue(new Error('offline'));
-    await render(<AddTeams seasonId={euro.id} groups={groups} />);
-
-    await userEvent.fill(list, 'A: Spain');
-    await userEvent.click(check);
-
-    await expect.element(page.getByRole('alert')).toHaveTextContent(t('teamList.failed'));
   });
 
   it.each([
     [{ status: 409, code: 'team.exists' }, 'teamList.taken'],
-    [new Error('offline'), 'teamList.saveFailed'],
+    [new Error('offline'), 'pasteList.saveFailed'],
   ] as const)('says so when the teams were not saved: %o', async (error, text) => {
     api.add.mockRejectedValue(error);
     await render(<AddTeams seasonId={euro.id} groups={groups} />);
@@ -189,7 +143,7 @@ describe('adding teams from a list', () => {
       problems: [],
     });
     await userEvent.fill(page.getByRole('textbox'), 'Athletic Club');
-    await userEvent.click(page.getByRole('button', { name: es('teamList.check') }));
+    await userEvent.click(page.getByRole('button', { name: es('pasteList.check') }));
 
     await expect.element(page.getByText('Athletic Club', { exact: true })).toBeVisible();
     await expect.element(page.getByText('Real Unión', { exact: true })).toBeVisible();

@@ -151,5 +151,30 @@ export const teams = pgTable(
   ]
 );
 
+export const playerPositions = ['goalkeeper', 'defender', 'midfielder', 'forward'] as const;
+
+export const players = pgTable(
+  'players',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    teamId: uuid()
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    position: text({ enum: playerPositions }).notNull(),
+    shirtNumber: smallint(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'players_position_known',
+      sql`${table.position} in ('goalkeeper', 'defender', 'midfielder', 'forward')`
+    ),
+    uniqueIndex('players_team_id_name_key').on(table.teamId, sql`lower(${table.name})`),
+    unique('players_team_id_shirt_number_key').on(table.teamId, table.shirtNumber),
+  ]
+);
+
 export * from '@zigordev/auth/drizzle';
 export { eventsOutbox, handledEvents } from '@zigordev/events';

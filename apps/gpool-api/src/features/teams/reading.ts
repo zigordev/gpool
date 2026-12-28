@@ -1,5 +1,6 @@
-import { keyOf, namesOf } from './names.ts';
-import { type LineProblem, longestTeamName, type Names, type TeamsReading } from './schemas.ts';
+import { keyOf, lineProblems, linesOf } from '../pasted-list.ts';
+import { namesOf } from './names.ts';
+import { longestTeamName, type Names, type TeamLineProblem, type TeamsReading } from './schemas.ts';
 
 export interface OpenGroup {
   readonly id: string;
@@ -20,7 +21,6 @@ interface Line {
 
 const marker = /^(?:[-•*]|\d+[.)])\s+/;
 const groupStart = /^(?:(?:group|grupo)\s+([a-z])(?:\s*:|\s|$)|([a-z])\s*(?::|$))(.*)$/i;
-const longestQuote = 80;
 
 function lineOf(typed: string, hasGroups: boolean): Line {
   const text = typed.trim().replace(marker, '');
@@ -37,7 +37,7 @@ function lineOf(typed: string, hasGroups: boolean): Line {
 
 export function readTeams(text: string, season: SeasonSoFar): TeamsReading {
   const teams: TeamsReading['teams'] = [];
-  const problems: LineProblem[] = [];
+  const { problems, say } = lineProblems<TeamLineProblem>();
   const known = new Set(season.teams.flatMap(({ en, es }) => [keyOf(en), keyOf(es)]));
   const places = new Map(
     season.groups.map((group) => [group.id, group.teamCount - group.knownTeams])
@@ -46,7 +46,7 @@ export function readTeams(text: string, season: SeasonSoFar): TeamsReading {
   let groupId = hasGroups ? undefined : (season.groups[0]?.id ?? null);
   let lost = false;
 
-  function add(name: string): LineProblem['code'] | undefined {
+  function add(name: string): TeamLineProblem | undefined {
     if (groupId === undefined) {
       lost = true;
       return 'group_missing';
@@ -73,27 +73,20 @@ export function readTeams(text: string, season: SeasonSoFar): TeamsReading {
     return undefined;
   }
 
-  for (const [index, typed] of text.split('\n').entries()) {
+  for (const [index, typed] of linesOf(text).entries()) {
     const { group, names } = lineOf(typed, hasGroups);
-    const said = new Set<string>();
-    const say = (code: LineProblem['code'], quote: string) => {
-      const text = quote.slice(0, longestQuote);
-      if (!said.has(`${code} ${text}`)) {
-        said.add(`${code} ${text}`);
-        problems.push({ line: index + 1, text, code });
-      }
-    };
+    const line = index + 1;
     if (group !== undefined) {
       groupId = season.groups.find((candidate) => candidate.name === group)?.id;
       lost = groupId === undefined;
       if (lost) {
-        say('group_unknown', group);
+        say(line, 'group_unknown', group);
       }
     }
     for (const name of names) {
       const code = lost ? undefined : add(name);
       if (code !== undefined) {
-        say(code, name);
+        say(line, code, name);
       }
     }
   }

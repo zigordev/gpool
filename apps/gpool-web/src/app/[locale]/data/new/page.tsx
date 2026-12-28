@@ -1,7 +1,7 @@
 import { PageHeader } from '@zigordev/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireKeeper } from '../../../../lib/keeper.ts';
-import { type SeasonDetail, sizeOf, titleOf } from '../../../../lib/seasons.ts';
+import { type SeasonDetail, sizeOf } from '../../../../lib/seasons.ts';
 import { seasonOf } from '../../../../lib/seasons-api.ts';
 import { NewSeason, type Start } from '../new-season.client.tsx';
 import { trail } from '../trail.tsx';
@@ -33,18 +33,7 @@ export default async function NewSeasonPage({ searchParams }: NewSeasonPageProps
       : t('nextTitle', { competition: season.competition.names[locale] });
   return (
     <>
-      <PageHeader
-        breadcrumbs={
-          await trail({
-            links:
-              season === undefined
-                ? []
-                : [{ href: `/data/${season.id}`, label: titleOf(season, locale) }],
-            current: title,
-          })
-        }
-        title={title}
-      />
+      <PageHeader breadcrumbs={await trail({ season, current: title })} title={title} />
       <NewSeason start={season === undefined ? undefined : startOf(season)} />
     </>
   );

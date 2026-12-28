@@ -57,6 +57,13 @@
       "when": 1798471831952,
       "tag": "0007_add_match_data_seasons_and_teams",
       "breakpoints": false
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798480816190,
+      "tag": "0008_add_players",
+      "breakpoints": false
     }
   ]
 }

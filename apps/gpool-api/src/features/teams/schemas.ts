@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { playerSchema } from '../players/schemas.ts';
 
 export const namesSchema = z.object({ en: z.string(), es: z.string() });
 
@@ -18,19 +19,34 @@ export const teamSchema = z.object({
 
 export type Team = z.output<typeof teamSchema>;
 
+export const listedTeamSchema = teamSchema.extend({
+  playerCount: z.int().nonnegative().describe('How many players its squad holds so far'),
+});
+
+export type ListedTeam = z.output<typeof listedTeamSchema>;
+
+export const teamDetailSchema = teamSchema.extend({
+  seasonId: z.uuid(),
+  players: z.array(playerSchema).describe('Its squad, by shirt number'),
+});
+
+export type TeamDetail = z.output<typeof teamDetailSchema>;
+
 export const teamParams = z.strictObject({ teamId: z.uuid() });
 
 export const readTeamsBody = z.strictObject({
   text: z.string().min(1).max(10_000).describe('The list as someone typed or pasted it'),
 });
 
-export const lineProblems = [
+export const teamLineProblems = [
   'group_unknown',
   'group_missing',
   'group_full',
   'team_twice',
   'name_too_long',
 ] as const;
+
+export type TeamLineProblem = (typeof teamLineProblems)[number];
 
 export const teamsReadingSchema = z.object({
   teams: z.array(
@@ -44,13 +60,12 @@ export const teamsReadingSchema = z.object({
     z.object({
       line: z.int().positive(),
       text: z.string(),
-      code: z.enum(lineProblems),
+      code: z.enum(teamLineProblems),
     })
   ),
 });
 
 export type TeamsReading = z.output<typeof teamsReadingSchema>;
-export type LineProblem = TeamsReading['problems'][number];
 
 export const addTeamsBody = z.strictObject({
   teams: z

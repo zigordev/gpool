@@ -16,9 +16,21 @@ export type Round = Stage['rounds'][number];
 export type Team = SeasonDetail['teams'][number];
 export type Names = Team['names'];
 export type TeamsReading = AnswerOf<operations['readTeams']>;
-export type LineProblem = TeamsReading['problems'][number];
+export type TeamProblem = TeamsReading['problems'][number];
+export type TeamDetail = AnswerOf<operations['getTeam']>;
+export type Player = TeamDetail['players'][number];
+export type Position = Player['position'];
+export type PlayersReading = AnswerOf<operations['readPlayers']>;
+export type PlayerProblem = PlayersReading['problems'][number];
 
-export const longest = { competition: 80, season: 20, team: 60 } as const;
+export const longest = { competition: 80, season: 20, team: 60, player: 60 } as const;
+
+export const positions = [
+  'goalkeeper',
+  'defender',
+  'midfielder',
+  'forward',
+] as const satisfies readonly Position[];
 
 export const sizes = { '16': 16, '24': 24, '32': 32, '48': 48 } as const;
 
@@ -35,6 +47,10 @@ export function titleOf(season: Pick<Season, 'name' | 'competition'>, locale: Lo
 export function otherNameOf(names: Names, locale: Locale): string | undefined {
   const other = names[locale === 'en' ? 'es' : 'en'];
   return other === names[locale] ? undefined : other;
+}
+
+export function teamPath(seasonId: string, teamId: string): string {
+  return `/data/${seasonId}/teams/${teamId}`;
 }
 
 export function groupsOf({ stages }: Pick<SeasonDetail, 'stages'>): Group[] {

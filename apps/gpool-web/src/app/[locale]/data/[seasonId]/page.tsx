@@ -14,7 +14,7 @@ import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { requireKeeper } from '../../../../lib/keeper.ts';
 import { Link } from '../../../../lib/link.ts';
 import { roundNames } from '../../../../lib/round-names.ts';
-import { groupsOf, otherNameOf, type Team, titleOf } from '../../../../lib/seasons.ts';
+import { groupsOf, otherNameOf, type Team, teamPath, titleOf } from '../../../../lib/seasons.ts';
 import { seasonOf } from '../../../../lib/seasons-api.ts';
 import page from '../../layout.module.css';
 import styles from '../data.module.css';
@@ -46,9 +46,14 @@ export default async function SeasonPage({ params }: SeasonPageProps) {
         {teams.map((team) => (
           <ListRow
             key={team.id}
-            render={<Link href={`${address}/teams/${team.id}`} />}
+            render={<Link href={teamPath(season.id, team.id)} />}
             title={team.names[locale]}
             detail={otherNameOf(team.names, locale)}
+            end={
+              team.playerCount === 0
+                ? t('noPlayers')
+                : t('playerCount', { count: team.playerCount })
+            }
           />
         ))}
       </List>

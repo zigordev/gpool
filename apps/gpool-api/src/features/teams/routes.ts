@@ -2,12 +2,14 @@ import { type ApiPlugin, problemResponses } from '@zigordev/api';
 import type { Database } from '@zigordev/events';
 import * as z from 'zod';
 import { type IsKeeper, onlyKeeper } from '../../plugins/keeper.ts';
+import { playersRepository } from '../players/repository.ts';
 import { seasonParams } from '../seasons/schemas.ts';
 import { teamsRepository } from './repository.ts';
 import {
   addedTeams,
   addTeamsBody,
   readTeamsBody,
+  teamDetailSchema,
   teamParams,
   teamSchema,
   teamsReadingSchema,
@@ -23,7 +25,7 @@ export interface TeamsOptions {
 const forKeeper = 'Only the keeper of the match data reaches it.';
 
 export const teams: ApiPlugin<TeamsOptions> = async (app, options) => {
-  const service = teamsService(teamsRepository(options.db));
+  const service = teamsService(teamsRepository(options.db), playersRepository(options.db));
   const tags = ['teams'];
 
   app.addHook('preValidation', onlyKeeper(options.isKeeper));
@@ -63,6 +65,21 @@ export const teams: ApiPlugin<TeamsOptions> = async (app, options) => {
       request.log.info({ event: 'teams.added', seasonId, count: items.length });
       return reply.code(201).header('location', `/api/v1/seasons/${seasonId}`).send({ items });
     }
+  );
+
+  app.get(
+    '/teams/:teamId',
+    {
+      schema: {
+        summary: 'Get a team with its squad',
+        description: forKeeper,
+        tags,
+        operationId: 'getTeam',
+        params: teamParams,
+        response: { 200: teamDetailSchema, ...problemResponses(400, 401, 403, 404) },
+      },
+    },
+    async (request) => service.get(request.params.teamId)
   );
 
   app.patch(

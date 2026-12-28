@@ -6,10 +6,19 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../../test/locale.ts';
-import { euro, league, listed, spain } from '../../../../test/seasons.ts';
+import {
+  euro,
+  league,
+  listed,
+  pedri,
+  raya,
+  simon,
+  spain,
+  squadOfSpain,
+} from '../../../../test/seasons.ts';
 import { asHtml, textsIn } from '../../../../test/texts.ts';
 import { messagesOf } from '../../../i18n/messages.ts';
-import type { SeasonDetail } from '../../../lib/seasons.ts';
+import { type SeasonDetail, type TeamDetail, teamPath } from '../../../lib/seasons.ts';
 
 const keeper = vi.hoisted(() => ({ requireKeeper: vi.fn(async (_returnTo: string) => {}) }));
 const log = vi.hoisted(() => ({ warn: vi.fn() }));
@@ -28,7 +37,7 @@ vi.mock('../../../lib/config.ts', () => ({
 }));
 
 let server: Server;
-let answer: (response: ServerResponse) => void;
+let answer: (response: ServerResponse, path: string) => void;
 let seen: { readonly path: string | undefined; readonly cookie: string | undefined }[];
 const t = textsIn('en');
 
@@ -37,12 +46,16 @@ function json(response: ServerResponse, status: number, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 
+function withSquad(team: TeamDetail): typeof answer {
+  return (response, path) => json(response, 200, path.startsWith('/api/v1/teams/') ? team : euro);
+}
+
 beforeEach(async () => {
   seen = [];
-  answer = (response) => json(response, 200, euro);
-  server = createServer(({ url, headers }, response) => {
+  answer = withSquad(squadOfSpain);
+  server = createServer(({ url = '', headers }, response) => {
     seen.push({ path: url, cookie: headers.cookie });
-    answer(response);
+    answer(response, url);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 });
@@ -147,15 +160,17 @@ describe('one season', () => {
     expect(keeper.requireKeeper).toHaveBeenCalledWith(`/data/${euro.id}`);
     expect(html).toContain('<h1 class="ds-page-header__title">European Championship 2028</h1>');
     expect(text).toContain('Teams 2 of 16 Matches 32');
-    expect(text).toContain('Group A 2 of 4 Spain España Portugal Group B 0 of 4 No team yet');
+    expect(text).toContain(
+      'Group A 2 of 4 Spain España 3 players Portugal No players yet Group B 0 of 4 No team yet'
+    );
     expect(text).toContain('Matchday 3 8 matches Quarter-finals 4 matches');
     expect(text).toContain('Final 1 match');
     expect(linksIn(html)).toEqual([
       '/data',
       `/data/${euro.id}/edit`,
       `/data/${euro.id}/teams/new`,
-      `/data/${euro.id}/teams/${spain.id}`,
-      `/data/${euro.id}/teams/${euro.teams[1]?.id}`,
+      teamPath(euro.id, spain.id),
+      teamPath(euro.id, euro.teams[1]?.id ?? ''),
       `/data/new?from=${euro.id}`,
     ]);
   });
@@ -164,7 +179,9 @@ describe('one season', () => {
     const html = await one(league);
 
     expect(html).not.toContain(asHtml(t('season.group', { name: '' })).trim());
-    expect(textOf(html)).toContain('1 of 2 Athletic Club Without a group Real Unión');
+    expect(textOf(html)).toContain(
+      '1 of 2 Athletic Club One player Without a group Real Unión No players yet'
+    );
     expect(linksIn(html)).not.toContain(`/data/${league.id}/teams/new`);
   });
 
@@ -239,20 +256,113 @@ describe('the pages of one season', () => {
 
     expect(keeper.requireKeeper).toHaveBeenCalledWith(`/data/${euro.id}/teams/new`);
     expect(html).toContain(asHtml(t('teamList.hintGroups')));
-    expect(html).toContain(`${asHtml(t('teamList.check'))}</button>`);
+    expect(html).toContain(`${asHtml(t('pasteList.check'))}</button>`);
+  });
+});
+
+describe('one team', () => {
+  const address = teamPath(euro.id, spain.id);
+  const params = Promise.resolve({ seasonId: euro.id, teamId: spain.id });
+
+  async function one(teamId = spain.id): Promise<string> {
+    const { default: TeamPage } = await import('./[seasonId]/teams/[teamId]/page.tsx');
+    return render(await TeamPage({ params: Promise.resolve({ seasonId: euro.id, teamId }) }));
+  }
+
+  it('shows its squad by position, each player with a number or a gap for it', async () => {
+    const html = await one();
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(address);
+    expect(seen.map(({ path }) => path).sort()).toEqual([
+      `/api/v1/seasons/${euro.id}`,
+      `/api/v1/teams/${spain.id}`,
+    ]);
+    expect(html).toContain('<h1 class="ds-page-header__title">Spain</h1>');
+    expect(textOf(html)).toContain('España Edit Players 3 Group A Players Add players');
+    expect(textOf(html)).toContain('Goalkeepers 2 23 Unai Simón David Raya Midfielders 1 20 Pedri');
+    expect(linksIn(html)).toEqual([
+      '/data',
+      `/data/${euro.id}`,
+      `${address}/edit`,
+      `${address}/players/new`,
+      `${address}/players/${simon.id}`,
+      `${address}/players/${raya.id}`,
+      `${address}/players/${pedri.id}`,
+    ]);
   });
 
-  it('show one of its teams, and answer 404 for another', async () => {
-    const { default: TeamPage } = await import('./[seasonId]/teams/[teamId]/page.tsx');
-    const pageOf = (teamId: string) =>
-      TeamPage({ params: Promise.resolve({ seasonId: euro.id, teamId }) });
+  it('names the parts of a team in Spanish, for men and women alike', async () => {
+    testLocale.current = 'es';
 
-    const html = render(await pageOf(spain.id));
+    const html = await one();
 
-    expect(keeper.requireKeeper).toHaveBeenCalledWith(`/data/${euro.id}/teams/${spain.id}`);
+    expect(html).toContain('<h1 class="ds-page-header__title">España</h1>');
+    expect(textOf(html)).toContain('Portería 2 23 Unai Simón David Raya Centro del campo 1');
+    expect(linksIn(html)).toContain(`/es${address}/players/${simon.id}`);
+  });
+
+  it('says when nobody is in its squad yet, and names no group that it lacks', async () => {
+    answer = withSquad({ ...squadOfSpain, groupId: null, players: [] });
+
+    const html = await one();
+
+    expect(html).toContain(asHtml(t('squad.emptyTitle')));
+    expect(html).toContain(asHtml(t('squad.emptyText')));
+    expect(html).not.toContain(`>${t('squad.group')}<`);
+  });
+
+  it('answers 404 for a team of another season, and for one that is gone', async () => {
+    answer = withSquad({ ...squadOfSpain, seasonId: league.id });
+    await expect(one()).rejects.toHaveProperty('digest', 'NEXT_HTTP_ERROR_FALLBACK;404');
+
+    answer = (response, path) =>
+      path.startsWith('/api/v1/teams/')
+        ? json(response, 404, { title: 'No' })
+        : json(response, 200, euro);
+    await expect(one('x')).rejects.toHaveProperty('digest', 'NEXT_HTTP_ERROR_FALLBACK;404');
+  });
+
+  it('has a page for its names and its group', async () => {
+    const { default: EditTeamPage } = await import('./[seasonId]/teams/[teamId]/edit/page.tsx');
+
+    const html = render(await EditTeamPage({ params }));
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(`${address}/edit`);
     expect(html).toContain('<h1 class="ds-page-header__title">Spain</h1>');
     expect(html).toContain('value="España"');
     expect(html).toContain(asHtml(t('season.group', { name: 'A' })));
+    expect(html).toContain(`${asHtml(t('team.remove'))}</button>`);
+    expect(linksIn(html)).toEqual(['/data', `/data/${euro.id}`, address]);
+  });
+
+  it('has a page to paste its players', async () => {
+    const { default: AddPlayersPage } = await import(
+      './[seasonId]/teams/[teamId]/players/new/page.tsx'
+    );
+
+    const html = render(await AddPlayersPage({ params }));
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(`${address}/players/new`);
+    expect(html).toContain(asHtml(t('playerList.hint')));
+    expect(html).toContain(`${asHtml(t('pasteList.check'))}</button>`);
+    expect(linksIn(html)).toEqual(['/data', `/data/${euro.id}`, address]);
+  });
+
+  it('has a page for each player, and answers 404 for one of another team', async () => {
+    const { default: PlayerPage } = await import(
+      './[seasonId]/teams/[teamId]/players/[playerId]/page.tsx'
+    );
+    const pageOf = async (playerId: string) =>
+      PlayerPage({ params: Promise.resolve({ ...(await params), playerId }) });
+
+    const html = render(await pageOf(simon.id));
+
+    expect(keeper.requireKeeper).toHaveBeenCalledWith(`${address}/players/${simon.id}`);
+    expect(html).toContain('<h1 class="ds-page-header__title">Unai Simón</h1>');
+    expect(html).toContain('value="23"');
+    expect(html).toContain(asHtml(t('positions.goalkeeper')));
+    expect(html).toContain(`${asHtml(t('player.remove'))}</button>`);
+    expect(linksIn(html)).toEqual(['/data', `/data/${euro.id}`, address]);
     await expect(pageOf(euro.id)).rejects.toHaveProperty('digest', 'NEXT_HTTP_ERROR_FALLBACK;404');
   });
 });

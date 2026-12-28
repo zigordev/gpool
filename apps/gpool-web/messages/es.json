@@ -113,6 +113,8 @@
     "addTeams": "Añadir equipos",
     "group": "Grupo {name}",
     "noTeams": "Aún sin equipos",
+    "playerCount": "{count, plural, one {Un jugador} other {# jugadores}}",
+    "noPlayers": "Aún sin jugadores",
     "withoutGroup": "Sin grupo",
     "rounds": "Rondas"
   },
@@ -152,38 +154,86 @@
     "keep": "Dejarla",
     "deleteFailed": "No se ha borrado nada. Vuelve a intentarlo en un momento."
   },
+  "pasteList": {
+    "check": "Revisar la lista",
+    "failed": "La lista no se ha podido revisar. Vuelve a intentarlo en un momento.",
+    "problems": "{count, plural, one {Hay que cambiar una línea} other {Hay que cambiar # líneas}}",
+    "nameTooLong": "Línea {line}: esto es demasiado largo para un nombre: {text}",
+    "understood": "Lo que ha entendido Gpool",
+    "saveFailed": "No se ha guardado nada. Vuelve a intentarlo en un momento."
+  },
   "teamList": {
     "title": "Añadir equipos",
     "label": "Los equipos",
     "hintGroups": "Un equipo por línea, debajo de la letra de su grupo. O un grupo por línea: A: España, Croacia, Italia, Albania. En español o en inglés.",
     "hint": "Un equipo por línea. En español o en inglés.",
-    "check": "Revisar la lista",
-    "failed": "La lista no se ha podido revisar. Vuelve a intentarlo en un momento.",
     "nothing": "En esta lista no hay ningún equipo.",
-    "problems": "{count, plural, one {Hay que cambiar una línea} other {Hay que cambiar # líneas}}",
     "groupUnknown": "Línea {line}: esta temporada no tiene grupo {text}.",
     "groupMissing": "Línea {line}: escribe la letra de un grupo antes de {text}.",
     "groupFull": "Línea {line}: {text} ya no cabe en su grupo.",
     "teamTwice": "Línea {line}: {text} ya está.",
-    "nameTooLong": "Línea {line}: esto es demasiado largo para un nombre: {text}",
     "ready": "{count, plural, one {Un equipo listo} other {# equipos listos}} para guardar.",
-    "understood": "Lo que ha entendido Gpool",
     "unknown": "No es un país que Gpool conozca",
     "unknownHint": "Revisa cómo están escritos. Un nombre que Gpool no conoce queda igual en los dos idiomas, y puedes cambiarlo después.",
     "save": "{count, plural, one {Guardar un equipo} other {Guardar # equipos}}",
-    "saveFailed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
     "taken": "Mientras tanto se ha añadido uno de estos equipos. Vuelve a revisar la lista."
   },
   "team": {
+    "editTitle": "Editar",
     "nameEn": "Nombre en inglés",
     "nameEs": "Nombre en español",
     "group": "Grupo",
     "save": "Guardar",
     "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
     "remove": "Quitar este equipo",
-    "removeQuestion": "¿Quitar {team} de esta temporada?",
+    "removeQuestion": "¿Quitar {team} de esta temporada, con todos sus jugadores?",
     "removeForGood": "Quitarlo",
     "keep": "Dejarlo",
+    "removeFailed": "No se ha quitado nada. Vuelve a intentarlo en un momento."
+  },
+  "squad": {
+    "edit": "Editar",
+    "group": "Grupo",
+    "players": "Jugadores",
+    "add": "Añadir jugadores",
+    "emptyTitle": "Aún sin jugadores",
+    "emptyText": "Pega la convocatoria entera de una vez, o añade a cada jugador por separado."
+  },
+  "positions": {
+    "goalkeeper": "Portería",
+    "defender": "Defensa",
+    "midfielder": "Centro del campo",
+    "forward": "Delantera",
+    "goalkeepers": "Portería",
+    "defenders": "Defensa",
+    "midfielders": "Centro del campo",
+    "forwards": "Delantera"
+  },
+  "playerList": {
+    "title": "Añadir jugadores",
+    "label": "Los jugadores",
+    "hint": "Un jugador por línea: 1 POR Ana Ruiz. Las posiciones son POR, DEF, CEN y DEL, y el dorsal puede esperar. O una línea por posición: Porteras: Ana Ruiz, Eva Sanz. También sirve una tabla copiada de una página web.",
+    "nothing": "En esta lista no hay ningún jugador.",
+    "positionUnknown": "Línea {line}: {text} no es una posición.",
+    "positionMissing": "Línea {line}: escribe la posición de {text}.",
+    "playerTwice": "Línea {line}: {text} ya está.",
+    "numberTwice": "Línea {line}: alguien ya lleva el dorsal de {text}.",
+    "nameMissing": "Línea {line}: falta un nombre: {text}",
+    "ready": "{count, plural, one {Un jugador listo} other {# jugadores listos}} para guardar.",
+    "save": "{count, plural, one {Guardar un jugador} other {Guardar # jugadores}}",
+    "taken": "Mientras tanto se ha añadido uno de estos nombres o dorsales. Vuelve a revisar la lista."
+  },
+  "player": {
+    "name": "Nombre",
+    "position": "Posición",
+    "shirtNumber": "Dorsal",
+    "shirtNumberHint": "Del 1 al 99. Déjalo vacío hasta que se sepa.",
+    "save": "Guardar",
+    "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "remove": "Quitar del equipo",
+    "removeQuestion": "¿Quitar a {player} de {team}?",
+    "removeForGood": "Sí, quitar",
+    "keep": "No, dejar",
     "removeFailed": "No se ha quitado nada. Vuelve a intentarlo en un momento."
   },
   "fields": {
@@ -194,6 +244,9 @@
     "competitionExists": "Otra competición ya tiene este nombre. Para añadirle una temporada, abre una de las que tiene.",
     "seasonExists": "Esta competición ya tiene una temporada con este nombre.",
     "teamExists": "Otro equipo de esta temporada ya tiene este nombre.",
+    "playerExists": "En este equipo ya hay alguien con este nombre.",
+    "numberTaken": "En este equipo ya hay alguien con este dorsal.",
+    "shirtNumber": "Escribe un número del 1 al 99.",
     "invalid": "Revisa este valor."
   },
   "notFound": {

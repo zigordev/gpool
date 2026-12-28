@@ -18,8 +18,8 @@ import {
   chromium,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { TeamsReading } from '../src/lib/seasons.ts';
-import { euro, league, listed, spain } from '../test/seasons.ts';
+import { type PlayersReading, type TeamsReading, teamPath } from '../src/lib/seasons.ts';
+import { euro, league, listed, pedri, simon, spain, squadOfSpain } from '../test/seasons.ts';
 import { textsIn } from '../test/texts.ts';
 
 declare global {
@@ -53,12 +53,20 @@ const session = {
   },
 };
 
-const reading: TeamsReading = {
+const teamsReading: TeamsReading = {
   teams: [
     { groupId: spain.groupId, names: { en: 'Croatia', es: 'Croacia' }, country: true },
     { groupId: spain.groupId, names: { en: 'Spian', es: 'Spian' }, country: false },
   ],
   problems: [{ line: 2, text: 'Z', code: 'group_unknown' }],
+};
+
+const playersReading: PlayersReading = {
+  players: [
+    { name: 'Joan García', position: 'goalkeeper', shirtNumber: 13 },
+    { name: 'Pau Cubarsí', position: 'defender', shirtNumber: null },
+  ],
+  problems: [{ line: 3, text: 'Reserves', code: 'position_unknown' }],
 };
 
 type Visitor = 'nobody' | 'person' | 'keeper';
@@ -83,7 +91,10 @@ const visits: readonly Visit[] = [
   { path: `/data/${league.id}`, as: 'keeper', status: 200 },
   { path: `/data/${euro.id}/edit`, as: 'keeper', status: 200 },
   { path: `/data/${euro.id}/teams/new`, as: 'keeper', status: 200 },
-  { path: `/data/${euro.id}/teams/${spain.id}`, as: 'keeper', status: 200 },
+  { path: teamPath(euro.id, spain.id), as: 'keeper', status: 200 },
+  { path: `${teamPath(euro.id, spain.id)}/edit`, as: 'keeper', status: 200 },
+  { path: `${teamPath(euro.id, spain.id)}/players/new`, as: 'keeper', status: 200 },
+  { path: `${teamPath(euro.id, spain.id)}/players/${simon.id}`, as: 'keeper', status: 200 },
   { path: '/no-such-page', as: 'nobody', status: 404 },
 ];
 
@@ -145,7 +156,11 @@ function standInApi(): Server {
     } else if (path === `/api/v1/seasons/${league.id}` && keeper) {
       answer(response, league);
     } else if (path === `/api/v1/seasons/${euro.id}/read-teams` && keeper) {
-      answer(response, reading);
+      answer(response, teamsReading);
+    } else if (path === `/api/v1/teams/${spain.id}` && keeper) {
+      answer(response, squadOfSpain);
+    } else if (path === `/api/v1/teams/${spain.id}/read-players` && keeper) {
+      answer(response, playersReading);
     } else {
       response.writeHead(404);
       response.end();
@@ -488,10 +503,57 @@ describe("the keeper's pages", () => {
       await page.getByRole('link', { name: 'European Championship 2028' }).click();
       await page.getByRole('link', { name: t('season.addTeams') }).click();
       await page.getByRole('textbox', { name: t('teamList.label') }).fill('A: Croatia, Spian\nZ');
-      await page.getByRole('button', { name: t('teamList.check') }).click();
+      await page.getByRole('button', { name: t('pasteList.check') }).click();
 
       const problem = t('teamList.groupUnknown', { line: 2, text: 'Z' });
       await page.getByRole('alert').getByText(problem).waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBe(true);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('a squad', () => {
+  it('shows its numbers in one column on a phone, and what a pasted list holds, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'keeper', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/es/data/${euro.id}`, { waitUntil: 'networkidle' });
+
+      const t = textsIn('es');
+      await page.getByRole('link', { name: spain.names.es }).click();
+      await page.getByRole('link', { name: pedri.name }).waitFor();
+      const starts = await page
+        .locator('.ds-list-row__title')
+        .evaluateAll((names) => names.map((name) => Math.round(name.getBoundingClientRect().x)));
+      expect(starts).toHaveLength(3);
+      expect(new Set(starts).size).toBe(1);
+
+      await page.getByRole('link', { name: t('squad.add') }).click();
+      await page.getByRole('textbox', { name: t('playerList.label') }).fill('a table');
+      await page.getByRole('button', { name: t('pasteList.check') }).click();
+
+      const problem = t('playerList.positionUnknown', { line: 3, text: 'Reserves' });
+      await page.getByRole('alert').getByText(problem).waitFor();
+      await page.getByRole('heading', { level: 3, name: t('positions.defenders') }).waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(
         violations.map(

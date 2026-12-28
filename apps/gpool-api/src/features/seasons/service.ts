@@ -74,7 +74,11 @@ export function seasonsService(repository: SeasonsRepository) {
       throw missing(seasonId);
     }
     const parts = await repository.partsOf(seasonId);
-    return { ...toSeason(row), stages: toStages(parts), teams: parts.teams.map(toTeam) };
+    return {
+      ...toSeason(row),
+      stages: toStages(parts),
+      teams: parts.teams.map(({ team, playerCount }) => ({ ...toTeam(team), playerCount })),
+    };
   }
 
   return {
