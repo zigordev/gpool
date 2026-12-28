@@ -37,6 +37,6 @@ export function otherNameOf(names: Names, locale: Locale): string | undefined {
   return other === names[locale] ? undefined : other;
 }
 
-export function groupsOf(season: Pick<SeasonDetail, 'stages'>): Group[] {
-  return season.stages.flatMap((stage) => stage.groups);
+export function groupsOf({ stages }: Pick<SeasonDetail, 'stages'>): Group[] {
+  return stages[0]?.groups ?? [];
 }

@@ -38,7 +38,7 @@ export default async function SeasonPage({ params }: SeasonPageProps) {
   const locale = await getLocale();
   const title = titleOf(season, locale);
   const address = `/data/${season.id}`;
-  const homeless = season.teams.filter((team) => team.groupId === null);
+  const withoutGroup = season.teams.filter((team) => team.groupId === null);
 
   function rowsOf(teams: readonly Team[]) {
     return (
@@ -102,8 +102,8 @@ export default async function SeasonPage({ params }: SeasonPageProps) {
               </Card>
             );
           })}
-          {homeless.length === 0 ? null : (
-            <Card title={<h3>{t('withoutGroup')}</h3>}>{rowsOf(homeless)}</Card>
+          {withoutGroup.length === 0 ? null : (
+            <Card title={<h3>{t('withoutGroup')}</h3>}>{rowsOf(withoutGroup)}</Card>
           )}
         </div>
       </PageSection>

@@ -8,9 +8,12 @@ describe('a season', () => {
     expect(titleOf(euro, 'es')).toBe('Eurocopa 2028');
   });
 
-  it('has the groups of all its stages', () => {
-    expect(groupsOf(euro).map((group) => group.name)).toEqual(['A', 'B', 'C', 'D']);
+  it('has the groups that its teams start in, which are those of its first stage', () => {
+    const twoTables = { stages: [...euro.stages, ...league.stages] };
+
+    expect(groupsOf(twoTables).map((group) => group.name)).toEqual(['A', 'B', 'C', 'D']);
     expect(groupsOf(league).map((group) => group.name)).toEqual([null]);
+    expect(groupsOf({ stages: euro.stages.slice(1) })).toEqual([]);
   });
 
   it('has one of the sizes that the form offers, or another one', () => {
