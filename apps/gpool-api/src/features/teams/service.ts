@@ -1,8 +1,10 @@
 import { conflict, type FieldError, invalidFields, notFound } from '@zigordev/api';
 import { breaksUnique } from '../../db/errors.ts';
+import type { PlayersRepository } from '../players/repository.ts';
+import { toPlayer } from '../players/service.ts';
 import { readTeams } from './reading.ts';
 import type { TeamRow, TeamsRepository } from './repository.ts';
-import type { NewTeam, Team, TeamChange, TeamsReading } from './schemas.ts';
+import type { NewTeam, Team, TeamChange, TeamDetail, TeamsReading } from './schemas.ts';
 
 export function toTeam(row: TeamRow): Team {
   return { id: row.id, groupId: row.groupId, names: { en: row.nameEn, es: row.nameEs } };
@@ -23,7 +25,10 @@ async function unlessTaken<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-export function teamsService(repository: TeamsRepository) {
+export function teamsService(
+  repository: TeamsRepository,
+  players: Pick<PlayersRepository, 'squadOf'>
+) {
   async function needSeason(seasonId: string): Promise<void> {
     if (!(await repository.hasSeason(seasonId))) {
       throw notFound('season.not_found', 'No season has this id.', { seasonId });
@@ -54,6 +59,14 @@ export function teamsService(repository: TeamsRepository) {
   }
 
   return {
+    async get(teamId: string): Promise<TeamDetail> {
+      const team = await repository.find(teamId);
+      if (team === undefined) {
+        throw missing(teamId);
+      }
+      const squad = await players.squadOf(teamId);
+      return { ...toTeam(team), seasonId: team.seasonId, players: squad.map(toPlayer) };
+    },
     async read(seasonId: string, text: string): Promise<TeamsReading> {
       await needSeason(seasonId);
       const [groups, teams] = await Promise.all([

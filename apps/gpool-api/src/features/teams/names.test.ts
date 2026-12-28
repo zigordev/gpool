@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyOf, namesOf } from './names.ts';
+import { namesOf } from './names.ts';
 
 describe('the names of a team', () => {
   it.each([
@@ -55,10 +55,5 @@ describe('the names of a team', () => {
       names: { en: 'Athletic Club', es: 'Athletic Club' },
       country: false,
     });
-  });
-
-  it('tells two names apart by their letters only', () => {
-    expect(keyOf('  Países   Bajos ')).toBe(keyOf('paises bajos'));
-    expect(keyOf('Niger')).not.toBe(keyOf('Nigeria'));
   });
 });

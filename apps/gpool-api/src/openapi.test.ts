@@ -18,16 +18,21 @@ describe('the committed OpenAPI file', () => {
     );
 
     expect(operations.sort()).toEqual([
+      'addPlayers',
       'addTeams',
       'createSeason',
       'deleteSeason',
       'getMe',
       'getSeason',
+      'getTeam',
       'listSeasons',
+      'readPlayers',
       'readTeams',
       'registerDevice',
       'removeDevice',
+      'removePlayer',
       'removeTeam',
+      'updatePlayer',
       'updateSeason',
       'updateTeam',
     ]);

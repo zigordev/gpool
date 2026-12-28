@@ -5,6 +5,19 @@
   gap: var(--ds-space-3);
 }
 
+.squad {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ds-size-column-md)), 1fr));
+  align-items: start;
+  gap: var(--ds-space-3);
+}
+
+.half {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+}
+
 .problems {
   display: flex;
   flex-direction: column;

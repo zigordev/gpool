@@ -113,6 +113,8 @@
     "addTeams": "Add teams",
     "group": "Group {name}",
     "noTeams": "No team yet",
+    "playerCount": "{count, plural, one {One player} other {# players}}",
+    "noPlayers": "No players yet",
     "withoutGroup": "Without a group",
     "rounds": "Rounds"
   },
@@ -152,38 +154,86 @@
     "keep": "Keep it",
     "deleteFailed": "Nothing was deleted. Try again in a moment."
   },
+  "pasteList": {
+    "check": "Check the list",
+    "failed": "The list could not be checked. Try again in a moment.",
+    "problems": "{count, plural, one {One line needs a change} other {# lines need a change}}",
+    "nameTooLong": "Line {line}: this is too long for a name: {text}",
+    "understood": "What Gpool understood",
+    "saveFailed": "Nothing was saved. Try again in a moment."
+  },
   "teamList": {
     "title": "Add teams",
     "label": "The teams",
     "hintGroups": "One team per line, below the letter of its group. Or one group per line: A: Spain, Croatia, Italy, Albania. In English or in Spanish.",
     "hint": "One team per line. In English or in Spanish.",
-    "check": "Check the list",
-    "failed": "The list could not be checked. Try again in a moment.",
     "nothing": "There is no team in this list.",
-    "problems": "{count, plural, one {One line needs a change} other {# lines need a change}}",
     "groupUnknown": "Line {line}: this season has no group {text}.",
     "groupMissing": "Line {line}: write the letter of a group before {text}.",
     "groupFull": "Line {line}: {text} has no place left in its group.",
     "teamTwice": "Line {line}: {text} is there already.",
-    "nameTooLong": "Line {line}: this is too long for a name: {text}",
     "ready": "{count, plural, one {One team is} other {# teams are}} ready to save.",
-    "understood": "What Gpool understood",
     "unknown": "Not a country that Gpool knows",
     "unknownHint": "Check how these are written. A name that Gpool does not know stays the same in both languages, and you can change it later.",
     "save": "{count, plural, one {Save one team} other {Save # teams}}",
-    "saveFailed": "Nothing was saved. Try again in a moment.",
     "taken": "One of these teams was added in the meantime. Check the list again."
   },
   "team": {
+    "editTitle": "Edit",
     "nameEn": "Name in English",
     "nameEs": "Name in Spanish",
     "group": "Group",
     "save": "Save",
     "failed": "Nothing was saved. Try again in a moment.",
     "remove": "Remove this team",
-    "removeQuestion": "Remove {team} from this season?",
+    "removeQuestion": "Remove {team} from this season, with all its players?",
     "removeForGood": "Remove it",
     "keep": "Keep it",
+    "removeFailed": "Nothing was removed. Try again in a moment."
+  },
+  "squad": {
+    "edit": "Edit",
+    "group": "Group",
+    "players": "Players",
+    "add": "Add players",
+    "emptyTitle": "No players yet",
+    "emptyText": "Paste the whole squad in one go, or add its players one by one."
+  },
+  "positions": {
+    "goalkeeper": "Goalkeeper",
+    "defender": "Defender",
+    "midfielder": "Midfielder",
+    "forward": "Forward",
+    "goalkeepers": "Goalkeepers",
+    "defenders": "Defenders",
+    "midfielders": "Midfielders",
+    "forwards": "Forwards"
+  },
+  "playerList": {
+    "title": "Add players",
+    "label": "The players",
+    "hint": "One player per line: 1 GK Ana Ruiz. The positions are GK, DF, MF and FW, and the number can wait. Or one line per position: Goalkeepers: Ana Ruiz, Eva Sanz. A table copied from a web page works too.",
+    "nothing": "There is no player in this list.",
+    "positionUnknown": "Line {line}: {text} is no position.",
+    "positionMissing": "Line {line}: write the position of {text}.",
+    "playerTwice": "Line {line}: {text} is there already.",
+    "numberTwice": "Line {line}: another player has the number of {text}.",
+    "nameMissing": "Line {line}: a name is missing: {text}",
+    "ready": "{count, plural, one {One player is} other {# players are}} ready to save.",
+    "save": "{count, plural, one {Save one player} other {Save # players}}",
+    "taken": "One of these names or numbers was added in the meantime. Check the list again."
+  },
+  "player": {
+    "name": "Name",
+    "position": "Position",
+    "shirtNumber": "Shirt number",
+    "shirtNumberHint": "From 1 to 99. Leave it empty until it is known.",
+    "save": "Save",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "remove": "Remove from the team",
+    "removeQuestion": "Remove {player} from {team}?",
+    "removeForGood": "Yes, remove",
+    "keep": "No, keep",
     "removeFailed": "Nothing was removed. Try again in a moment."
   },
   "fields": {
@@ -194,6 +244,9 @@
     "competitionExists": "Another competition has this name already. To add a season to it, open one of its seasons.",
     "seasonExists": "This competition has a season with this name already.",
     "teamExists": "Another team of this season has this name already.",
+    "playerExists": "Another player of this team has this name already.",
+    "numberTaken": "Another player of this team has this number already.",
+    "shirtNumber": "Enter a number from 1 to 99.",
     "invalid": "Check this value."
   },
   "notFound": {

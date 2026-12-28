@@ -1,4 +1,4 @@
-import type { Season, SeasonDetail, Team } from '../src/lib/seasons.ts';
+import type { Player, Season, SeasonDetail, Team, TeamDetail } from '../src/lib/seasons.ts';
 
 function id(last: string): string {
   return `01938c2e-0000-7000-8000-0000000000${last}`;
@@ -13,12 +13,14 @@ export const spain: Team = {
   id: id('a1'),
   groupId: id('01'),
   names: { en: 'Spain', es: 'España' },
+  playerCount: 3,
 };
 
 export const portugal: Team = {
   id: id('a2'),
   groupId: id('01'),
   names: { en: 'Portugal', es: 'Portugal' },
+  playerCount: 0,
 };
 
 export const euro: SeasonDetail = {
@@ -82,11 +84,50 @@ export const league: SeasonDetail = {
     },
   ],
   teams: [
-    { id: id('a3'), groupId: id('05'), names: { en: 'Athletic Club', es: 'Athletic Club' } },
-    { id: id('a4'), groupId: null, names: { en: 'Real Unión', es: 'Real Unión' } },
+    {
+      id: id('a3'),
+      groupId: id('05'),
+      names: { en: 'Athletic Club', es: 'Athletic Club' },
+      playerCount: 1,
+    },
+    {
+      id: id('a4'),
+      groupId: null,
+      names: { en: 'Real Unión', es: 'Real Unión' },
+      playerCount: 0,
+    },
   ],
 };
 
 export function listed({ stages: _stages, teams: _teams, ...season }: SeasonDetail): Season {
   return season;
 }
+
+export const simon: Player = {
+  id: id('b1'),
+  name: 'Unai Simón',
+  position: 'goalkeeper',
+  shirtNumber: 23,
+};
+
+export const raya: Player = {
+  id: id('b2'),
+  name: 'David Raya',
+  position: 'goalkeeper',
+  shirtNumber: null,
+};
+
+export const pedri: Player = {
+  id: id('b3'),
+  name: 'Pedri',
+  position: 'midfielder',
+  shirtNumber: 20,
+};
+
+export const squadOfSpain: TeamDetail = {
+  id: spain.id,
+  groupId: spain.groupId,
+  names: spain.names,
+  seasonId: euro.id,
+  players: [pedri, simon, raya],
+};

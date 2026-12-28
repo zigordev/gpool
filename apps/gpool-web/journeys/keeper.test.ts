@@ -50,7 +50,7 @@ afterAll(async () => {
 });
 
 describe("the keeper's journey", () => {
-  it('adds a competition, pastes its teams, moves one and deletes it all', async () => {
+  it('adds a competition, pastes its teams and a squad, changes both and deletes it all', async () => {
     const context = await (browser as Browser).newContext({ locale: 'en' });
     await context.addInitScript(watchSpeed);
     const page = await context.newPage();
@@ -77,16 +77,32 @@ describe("the keeper's journey", () => {
         await page
           .getByRole('textbox', { name: t('teamList.label') })
           .fill('A: España, Croacia, Italia, Albania\nGroup B\nPortugal\nTurkey');
-        await page.getByRole('button', { name: t('teamList.check') }).click();
+        await page.getByRole('button', { name: t('pasteList.check') }).click();
         await page.getByRole('button', { name: t('teamList.save', { count: 6 }) }).click();
         await page.getByRole('heading', { level: 1, name: title }).waitFor();
         await page.getByText(t('season.known', { known: 6, all: 16 })).waitFor();
 
         await page.getByRole('link', { name: 'Albania' }).click();
+        await page.getByRole('heading', { level: 1, name: 'Albania' }).waitFor();
+        await page.getByRole('link', { name: t('squad.edit'), exact: true }).click();
         await page.getByRole('combobox', { name: t('team.group') }).click();
         await page.getByRole('option', { name: t('season.group', { name: 'C' }) }).click();
         await page.getByRole('button', { name: t('team.save') }).click();
+
+        await page.getByRole('link', { name: t('squad.add') }).click();
+        await page
+          .getByRole('textbox', { name: t('playerList.label') })
+          .fill('No.\tPos.\tPlayer\tClub\n1\tGK\tAna Ruiz\tCity\n9\tFW\tEva Sanz\tUnited');
+        await page.getByRole('button', { name: t('pasteList.check') }).click();
+        await page.getByRole('button', { name: t('playerList.save', { count: 2 }) }).click();
+        await page.getByRole('link', { name: '9 Eva Sanz' }).click();
+        await page.getByRole('textbox', { name: t('player.shirtNumber') }).fill('10');
+        await page.getByRole('button', { name: t('player.save') }).click();
+        await page.getByRole('link', { name: '10 Eva Sanz' }).waitFor();
+
+        await page.getByRole('link', { name: title }).click();
         await page.getByText(t('season.known', { known: 1, all: 4 })).waitFor();
+        await page.getByText(t('season.playerCount', { count: 2 })).waitFor();
 
         await page.goto(new URL('/data', site).href);
         const row = page.getByRole('link', { name: title });

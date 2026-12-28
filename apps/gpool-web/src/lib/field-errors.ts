@@ -25,6 +25,12 @@ export function useFieldError(): FieldErrorText {
         return t('seasonExists');
       case 'team-exists':
         return t('teamExists');
+      case 'player-exists':
+        return t('playerExists');
+      case 'number-taken':
+        return t('numberTaken');
+      case 'shirt-number':
+        return t('shirtNumber');
       default:
         return t('invalid');
     }

@@ -1,3 +1,4 @@
+import { keyOf } from '../pasted-list.ts';
 import type { Names } from './schemas.ts';
 
 const footballNames: readonly Names[] = [
@@ -43,16 +44,6 @@ function countryNames(): Names[] {
     .flatMap((first) => letters.map((second) => `${first}${second}`))
     .map((code) => ({ en: english.of(code), es: spanish.of(code) }))
     .filter((names): names is Names => names.en !== undefined && names.es !== undefined);
-}
-
-export function keyOf(name: string): string {
-  return name
-    .normalize('NFD')
-    .replaceAll(/\p{M}/gu, '')
-    .replaceAll('’', "'")
-    .replaceAll(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
 }
 
 const byKey = new Map<string, Names>();

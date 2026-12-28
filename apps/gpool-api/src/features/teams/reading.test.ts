@@ -28,6 +28,7 @@ describe('reading a list of teams', () => {
       'a numbered list from Windows',
       'a\r\n1. Spain\r\n2) Croatia\r\nb\r\n- Italy\r\n• Albania\r\n',
     ],
+    ['a list from a chat, with flags', 'A:\n🇪🇸 España\n🇭🇷 Croacia\nB:\n🇮🇹 Italia\n🇦🇱 Albania'],
   ])('takes %s', (_, text) => {
     expect(placed(text)).toEqual(inBoth);
     expect(problems(text)).toEqual([]);

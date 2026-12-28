@@ -4,18 +4,18 @@ import { Alert, Button, Select, TextField } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useRouter } from '../../../../../../i18n/navigation.ts';
-import { problemCode } from '../../../../../../lib/api-problems.ts';
-import { browserApi } from '../../../../../../lib/browser-api.ts';
-import { useFieldError } from '../../../../../../lib/field-errors.ts';
-import { teamFields, zodResolver } from '../../../../../../lib/forms.ts';
-import { type Group, longest, type Team } from '../../../../../../lib/seasons.ts';
-import styles from '../../../../forms.module.css';
-import { AskFirst } from '../../../ask-first.client.tsx';
+import { useRouter } from '../../../../../../../i18n/navigation.ts';
+import { problemCode } from '../../../../../../../lib/api-problems.ts';
+import { browserApi } from '../../../../../../../lib/browser-api.ts';
+import { useFieldError } from '../../../../../../../lib/field-errors.ts';
+import { teamFields, zodResolver } from '../../../../../../../lib/forms.ts';
+import { type Group, longest, type Team, teamPath } from '../../../../../../../lib/seasons.ts';
+import styles from '../../../../../forms.module.css';
+import { AskFirst } from '../../../../ask-first.client.tsx';
 
 export interface EditTeamProps {
   readonly seasonId: string;
-  readonly team: Team;
+  readonly team: Pick<Team, 'id' | 'groupId' | 'names'>;
   readonly groups: readonly Group[];
 }
 
@@ -48,7 +48,7 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
           ...(groupId === team.groupId ? {} : { groupId }),
         },
       });
-      router.push(`/data/${seasonId}`);
+      router.push(teamPath(seasonId, team.id));
       router.refresh();
     } catch (error) {
       if (problemCode(error) === 'team.exists') {

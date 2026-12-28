@@ -20,15 +20,7 @@ export default async function EditSeasonPage({ params }: EditSeasonPageProps) {
   const title = titleOf(season, await getLocale());
   return (
     <>
-      <PageHeader
-        breadcrumbs={
-          await trail({
-            links: [{ href: `/data/${season.id}`, label: title }],
-            current: t('editTitle'),
-          })
-        }
-        title={title}
-      />
+      <PageHeader breadcrumbs={await trail({ season, current: t('editTitle') })} title={title} />
       <EditSeason id={season.id} name={season.name} names={season.competition.names} />
       <DeleteSeason id={season.id} title={title} />
     </>

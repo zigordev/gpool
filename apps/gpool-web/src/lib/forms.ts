@@ -13,7 +13,10 @@ export type FieldProblem =
   | 'password-too-long'
   | 'competition-exists'
   | 'season-exists'
-  | 'team-exists';
+  | 'team-exists'
+  | 'player-exists'
+  | 'number-taken'
+  | 'shirt-number';
 
 const filled = z.string().trim().min(1, { error: 'required' });
 const email = filled.pipe(z.email({ error: 'email' }));
@@ -40,11 +43,18 @@ export const newSeasonFields = seasonNamesFields.extend({
   teams: z.enum(['16', '24', '32', '48']),
   thirdPlace: z.boolean(),
 });
-export const teamListFields = z.object({ text: filled });
+export const listFields = z.object({ text: filled });
 export const teamFields = z.object({
   nameEn: filled.max(longest.team),
   nameEs: filled.max(longest.team),
 });
+
+const shirtNumber = z
+  .string()
+  .trim()
+  .regex(/^(?:[1-9]\d?)?$/, { error: 'shirt-number' })
+  .transform((digits) => (digits === '' ? null : Number(digits)));
+export const playerFields = z.object({ name: filled.max(longest.player), shirtNumber });
 
 export type SignInValues = z.output<typeof signInFields>;
 export type SignUpValues = z.output<typeof signUpFields>;

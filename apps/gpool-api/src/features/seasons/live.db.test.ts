@@ -133,6 +133,42 @@ describe('the live updates of the match data', () => {
     }
   });
 
+  it('tell it when a squad grows, changes or shrinks', async () => {
+    const headers = await headersOf(keeperEmail);
+    const keeper = callWith(headers);
+    const season = (
+      await keeper('POST', '/api/v1/seasons', {
+        competitionNames: { en: 'World Cup', es: 'Mundial' },
+        name: '2030',
+        format: { teams: 16, thirdPlace: false },
+      })
+    ).json() as SeasonDetail;
+    const added = await keeper('POST', `/api/v1/seasons/${season.id}/teams`, {
+      teams: [{ groupId: season.stages[0]?.groups[0]?.id, names: { en: 'Spain', es: 'España' } }],
+    });
+    const [team] = (added.json() as { items: { id: string }[] }).items;
+    const stream = await openStream(headers);
+
+    const squad = await keeper('POST', `/api/v1/teams/${team?.id}/players`, {
+      players: [{ name: 'Pedri', position: 'midfielder', shirtNumber: 20 }],
+    });
+    const [player] = (squad.json() as { items: { id: string }[] }).items;
+    await heard(stream, 1);
+    await new Promise((resolve) => setTimeout(resolve, quiet));
+    await keeper('PATCH', `/api/v1/players/${player?.id}`, { shirtNumber: 8 });
+    await heard(stream, 2);
+    await new Promise((resolve) => setTimeout(resolve, quiet));
+    await keeper('DELETE', `/api/v1/players/${player?.id}`);
+
+    const news = await heard(stream, 3);
+    for (const text of news) {
+      expect(JSON.parse(text)).toEqual({
+        channel: 'seasons',
+        changes: [{ type: 'season.updated', id: season.id }],
+      });
+    }
+  });
+
   it('are not for anyone else', async () => {
     const stranger = await signIn('ada@example.com');
 

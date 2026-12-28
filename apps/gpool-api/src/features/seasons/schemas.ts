@@ -1,7 +1,7 @@
 import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { roundKinds, stageKinds } from '../../db/schema.ts';
-import { namesSchema, teamSchema } from '../teams/schemas.ts';
+import { listedTeamSchema, namesSchema } from '../teams/schemas.ts';
 import { tournamentSizes } from './formats.ts';
 
 const count = z.int().nonnegative();
@@ -45,7 +45,7 @@ export type Stage = z.output<typeof stageSchema>;
 
 export const seasonDetailSchema = seasonSchema.extend({
   stages: z.array(stageSchema),
-  teams: z.array(teamSchema),
+  teams: z.array(listedTeamSchema),
 });
 
 export type SeasonDetail = z.output<typeof seasonDetailSchema>;

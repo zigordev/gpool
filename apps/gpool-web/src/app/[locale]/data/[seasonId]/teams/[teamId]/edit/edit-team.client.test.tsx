@@ -1,22 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { cleanup, render } from '../../../../../../../test/render.tsx';
-import { euro, league, spain } from '../../../../../../../test/seasons.ts';
-import { textsIn } from '../../../../../../../test/texts.ts';
-import { groupsOf } from '../../../../../../lib/seasons.ts';
+import { cleanup, render } from '../../../../../../../../test/render.tsx';
+import { euro, league, spain } from '../../../../../../../../test/seasons.ts';
+import { textsIn } from '../../../../../../../../test/texts.ts';
+import { groupsOf, teamPath } from '../../../../../../../lib/seasons.ts';
 import { EditTeam, RemoveTeam } from './edit-team.client.tsx';
 
 const api = vi.hoisted(() => ({ update: vi.fn(), remove: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 
-vi.mock('../../../../../../lib/browser-api.ts', () => ({
+vi.mock('../../../../../../../lib/browser-api.ts', () => ({
   browserApi: {
     useMutation: (method: string) => ({
       mutateAsync: method === 'delete' ? api.remove : api.update,
     }),
   },
 }));
-vi.mock('../../../../../../i18n/navigation.ts', () => ({ useRouter: () => router }));
+vi.mock('../../../../../../../i18n/navigation.ts', () => ({ useRouter: () => router }));
 
 afterEach(() => {
   cleanup();
@@ -31,14 +31,14 @@ const save = page.getByRole('button', { name: t('team.save') });
 const form = <EditTeam seasonId={euro.id} team={spain} groups={groups} />;
 
 describe('editing a team', () => {
-  it('sends its names, leaves its group alone and goes back to the season', async () => {
+  it('sends its names, leaves its group alone and goes back to the team', async () => {
     api.update.mockResolvedValue(spain);
     await render(form);
 
     await userEvent.fill(field(t('team.nameEs')), 'España sub-21');
     await userEvent.click(save);
 
-    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith(`/data/${euro.id}`));
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith(teamPath(euro.id, spain.id)));
     expect(api.update).toHaveBeenCalledWith({
       ...path,
       body: { names: { en: 'Spain', es: 'España sub-21' } },
