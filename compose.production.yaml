@@ -1,0 +1,13 @@
+services:
+  gpool-api:
+    depends_on: !reset []
+    environment:
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production
+    labels:
+      traefik.http.routers.gpool-api.rule: Host(`gpool.zigordev.com`) && PathPrefix(`/api`)
+
+  gpool-web:
+    environment:
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production
+    labels:
+      traefik.http.routers.gpool-web.rule: Host(`gpool.zigordev.com`)

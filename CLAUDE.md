@@ -1,0 +1,29 @@
+# gpool
+
+Gpool is a product of the zigordev platform. A football pool for friends, families and offices. It is an API on its own PostgreSQL and a web app, made on 2026-12-28 from toolkit's product template at v1.116.1. Until its own pages replace them, it shows the template's examples under its own name, and it is not deployed yet. [Record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says why it starts this way, and [How Gpool reaches production](docs/cloud-first-deploy.md) what is missing until it is live. The table at the top of the [README](README.md) says where everything lives. The core rules in `.claude/rules/core.md` apply here as everywhere.
+
+## Commands
+
+- `pnpm install` installs the dependencies and the git hooks.
+- `pnpm check` runs what CI runs: lint, build, type check, and tests with coverage. Docker has to run, because the API's tests start a real PostgreSQL and a real Kafka. With OrbStack, put `DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"` before the command.
+- `pnpm check:quick` runs the same without coverage and without the tests that need a container. The push hook runs it.
+- `pnpm local:up` starts the shared services and the product in containers, at `http://gpool.localhost`. `pnpm local:down` stops the product only.
+- `pnpm dev api` or `pnpm dev web` runs that one app on this Mac with hot reload, beside the containers.
+- `pnpm check:contract` builds both images and holds them, and the compose files, to the platform contract.
+- `pnpm build && pnpm test:browser` runs the web app's browser tests, which cover every `*.client.tsx` against the floor, and then the page check, which opens every page in Chromium in both languages and both colour schemes, with axe.
+- `pnpm test:journeys` walks the web app's journey in Chromium against the containers that `pnpm local:up` starts.
+- `pnpm --dir apps/gpool-api run db:generate --name <change>` writes the SQL of a change to the API's schema. `run openapi` rewrites its `openapi.json`, and `pnpm --dir packages/gpool-api-client run generate` the client's types from it.
+- `pnpm exec zigordev logo` writes every size of the logo again after a change to `logo/mark.svg`.
+- `pnpm exec zigordev check` runs the rules a machine can check, and `pnpm exec zigordev sync` copies the shared files again.
+
+## Rules of this repo
+
+- Gpool has no phone app, as record 0001 says. The API keeps its routes for phones, so that one can come later without a change to it.
+- The repo keeps the template's shape. A change that the template should have too goes to toolkit first.
+- Once the Deploy job exists, a merge to `main` deploys. A change that should not be live yet ships behind a flag with a removal date.
+- A new secret is a new line `NAME=` in `.env.production.example` and a line on the page [How Gpool reaches production](docs/cloud-first-deploy.md). Its value is the owner's to store in Parameter Store before the merge that needs it.
+- The PostgreSQL of this product listens on `127.0.0.1:5434` on the laptop. No other product uses that port.
+- Browser monitoring sends from every page to `/rum`. A new interaction joins `apps/gpool-web/src/lib/interactions.ts` in the pull request that records it.
+- A write that changes what a page shows sends its notice through `notifyChange` of `@zigordev/live`, inside the same transaction, as the notes repository does.
+- A text of the web app changes in every file of `apps/gpool-web/messages/` together. A commit that changes only files in a `messages/` folder may come from Fink, the translators' editor, and keeps its translator as author.
+- A shared file is changed in toolkit, never here. `pnpm check` fails while a copy differs.
