@@ -383,6 +383,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pools/{poolId}/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPoolStandings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pools/{poolId}/members/{memberId}": {
         parameters: {
             query?: never;
@@ -4505,6 +4521,111 @@ export interface operations {
                             goalDifference: number;
                             outcome: number;
                         };
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getPoolStandings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        members: {
+                            id: string;
+                            name: string;
+                            you: boolean;
+                            position: number;
+                            points: number;
+                            matchScores: {
+                                exactScore: number;
+                                goalDifference: number;
+                                outcome: number;
+                            };
+                        }[];
+                        latestRound: {
+                            id: string;
+                            kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                            position: number;
+                            members: {
+                                id: string;
+                                name: string;
+                                you: boolean;
+                                position: number;
+                                points: number;
+                                matchScores: {
+                                    exactScore: number;
+                                    goalDifference: number;
+                                    outcome: number;
+                                };
+                            }[];
+                        } | null;
                     };
                 };
             };

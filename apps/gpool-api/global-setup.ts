@@ -5,7 +5,7 @@ import { createLogger } from '@zigordev/otel';
 import { kafkaGlobalSetup } from '@zigordev/test/kafka';
 import { postgresGlobalSetup } from '@zigordev/test/postgres';
 import type { TestProject } from 'vitest/node';
-import { migrations } from './src/migrate.ts';
+import { migrateQueues, migrations } from './src/migrate.ts';
 
 function storeImage(): string {
   const model = JSON.parse(
@@ -32,6 +32,7 @@ export const setupPostgres = postgresGlobalSetup({
       folder: migrations,
       logger: createLogger({ service: 'gpool-api-migrate', level: 'error' }),
     });
+    await migrateQueues(url);
   },
 });
 

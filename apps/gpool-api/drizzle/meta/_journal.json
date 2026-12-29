@@ -106,6 +106,13 @@
       "when": 1798553114400,
       "tag": "0014_add_rules_to_pools",
       "breakpoints": false
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798556145862,
+      "tag": "0015_add_score_picks_and_ledger_lines",
+      "breakpoints": false
     }
   ]
 }

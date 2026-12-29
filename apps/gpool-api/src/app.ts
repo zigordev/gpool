@@ -19,6 +19,7 @@ import { pools } from './features/pools/routes.ts';
 import { results } from './features/results/routes.ts';
 import { rules } from './features/rules/routes.ts';
 import { seasons } from './features/seasons/routes.ts';
+import { standings } from './features/standings/routes.ts';
 import { teams } from './features/teams/routes.ts';
 import { keepersOf } from './plugins/keeper.ts';
 import { serveLive } from './plugins/live.ts';
@@ -29,6 +30,7 @@ import {
 } from './plugins/notifications.ts';
 import { sendAuthEmails } from './plugins/sign-in.ts';
 import { product } from './product.ts';
+import { prepareWork, type WorkTuning } from './work.ts';
 
 export interface NotificationsTuning {
   readonly topics?: NotificationTopics;
@@ -39,6 +41,7 @@ export interface AppOptions {
   readonly config: Config;
   readonly logger: Logger;
   readonly notifications?: NotificationsTuning;
+  readonly work?: WorkTuning | false;
 }
 
 const callsOfAnAddress = { max: 3000, windowMs: 60_000 };
@@ -107,6 +110,8 @@ export async function buildApp(options: AppOptions) {
     await serveAuth(app, auth);
     serveLive(app, { url: config.DATABASE_URL, db, logger, isKeeper });
   }
+  const work = prepareWork({ config, logger, db, ...(options.work || {}) });
+  app.addHook('onClose', () => work.stop());
   const flags = await startFlags({ app: service, file: config.FLAGS_FILE });
   addHealthComponent(app, flags.health);
   app.addHook('onClose', () => flags.stop());
@@ -130,9 +135,15 @@ export async function buildApp(options: AppOptions) {
   await app.register(teams, { prefix: '/api/v1', db, isKeeper });
   await app.register(players, { prefix: '/api/v1', db, isKeeper });
   await app.register(matches, { prefix: '/api/v1', db, isKeeper });
-  await app.register(results, { prefix: '/api/v1', db, isKeeper });
+  await app.register(results, {
+    prefix: '/api/v1',
+    db,
+    isKeeper,
+    scoreLater: work.scoreLater,
+  });
   await app.register(pools, { prefix: '/api/v1', db });
   await app.register(rules, { prefix: '/api/v1', db });
+  await app.register(standings, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(members, { prefix: '/api/v1', db, queue });
   await app.register(invitations, {
     prefix: '/api/v1',
@@ -141,6 +152,12 @@ export async function buildApp(options: AppOptions) {
     personOf: async (request) => (await sessions?.(request))?.id,
   });
   await app.ready();
+  if (options.work !== false) {
+    await work.start().catch(async (error: unknown) => {
+      await app.close();
+      throw error;
+    });
+  }
   return app;
 }
 

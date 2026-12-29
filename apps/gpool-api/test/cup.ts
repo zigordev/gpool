@@ -46,6 +46,15 @@ export function hoursAgo(hours: number): string {
   return new Date(Date.now() - hours * 3_600_000).toISOString();
 }
 
+export async function addPlayedMatch(
+  cup: Cup,
+  roundId = cup.round('matchday'),
+  teams: readonly [CupTeam, CupTeam] = ['Spain', 'Croatia']
+): Promise<string> {
+  const [match] = await cup.save(cup.planned(roundId, teams, hoursAgo(3)));
+  return match?.id as string;
+}
+
 async function answer<T>(calling: ReturnType<Call>, status: number): Promise<T> {
   const response = await calling;
   if (response.statusCode !== status) {

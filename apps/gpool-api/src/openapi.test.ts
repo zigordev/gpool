@@ -30,6 +30,7 @@ describe('the committed OpenAPI file', () => {
       'getPool',
       'getPoolMember',
       'getPoolRules',
+      'getPoolStandings',
       'getRound',
       'getSeason',
       'getTeam',
