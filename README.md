@@ -367,7 +367,7 @@ Every pool has one, such as `/join?code=K7QP-4DXM`, as [record 0006](docs/adr/00
 - **When it got into the wrong hands.** An admin makes a new link, and the old one answers 404 from then on. Whoever is in the pool, or has asked, stays.
 - **The code alone.** `/pools/join` takes it typed by hand, in capitals or not, with spaces or a dash, or the whole link, and `/join` without a code leads there. A code has no vowels and nothing that looks like another character.
 - **Where the code travels.** In the query of an address or in the body of a request, never in a path: the traces and the browser monitoring keep paths and drop queries, so no code reaches them.
-- **Without an account.** The page leads to `/sign-up` and `/sign-in` with itself in `next`. The person comes back to it from there, from the two-factor page, and from the button in the email that confirms their address.
+- **Without an account.** The page leads to `/sign-up` and `/sign-in` with itself in `next`. The person comes back to it from there, from the two-factor page, and from the button in the email that confirms their address. `localPath` in `src/lib/paths.ts` reads each `next` the way a browser does and keeps only a page of this site, so no link leads to a stranger's site after signing in.
 
 `src/features/invitations/` in the API holds all of it. In the web app it is `join/`, `pools/join/` and `p/[pool]/members/` below `src/app/[locale]/`.
 

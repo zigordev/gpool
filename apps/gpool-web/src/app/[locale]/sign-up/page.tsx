@@ -1,14 +1,14 @@
 import { LinkButton, PageHeader } from '@zigordev/ui';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '../../../lib/link.ts';
-import { localPath, withNext } from '../../../lib/paths.ts';
+import { type AddressValue, localPath, withNext } from '../../../lib/paths.ts';
 import styles from '../layout.module.css';
 import { SignUpForm } from './sign-up-form.client.tsx';
 
 export const dynamic = 'force-dynamic';
 
 interface SignUpProps {
-  readonly searchParams: Promise<{ readonly next?: string }>;
+  readonly searchParams: Promise<{ readonly next?: AddressValue }>;
 }
 
 export default async function SignUp({ searchParams }: SignUpProps) {

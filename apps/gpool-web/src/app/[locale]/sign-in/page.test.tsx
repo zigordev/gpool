@@ -96,6 +96,17 @@ describe('the sign-in page', () => {
       digest: expect.stringContaining(';/pools;'),
     });
   });
+
+  it('sends them to the start page when the address names another site or two pages', async () => {
+    request.cookie = 'gpool.session_token=abc';
+    const { default: SignIn } = await import('./page.tsx');
+
+    for (const next of ['/\\evil.example', ['/pools', '/account']]) {
+      await expect(SignIn({ searchParams: Promise.resolve({ next }) })).rejects.toMatchObject({
+        digest: expect.stringContaining(';/;'),
+      });
+    }
+  });
 });
 
 describe('the account page', () => {
@@ -145,6 +156,7 @@ describe('the sign-up and two-factor pages', () => {
 
     expect(await linkFor('/join?code=K7QP-4DXM')).toBe('/sign-in?next=%2Fjoin%3Fcode%3DK7QP-4DXM');
     expect(await linkFor('//example.com')).toBe('/sign-in');
+    expect(await linkFor('/\\example.com')).toBe('/sign-in');
     expect(await linkFor('https://example.com')).toBe('/sign-in');
   });
 

@@ -3,14 +3,14 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../i18n/navigation.ts';
 import { getNextAuth } from '../../../lib/auth.ts';
 import { Link } from '../../../lib/link.ts';
-import { localPath, withNext } from '../../../lib/paths.ts';
+import { type AddressValue, localPath, withNext } from '../../../lib/paths.ts';
 import styles from '../layout.module.css';
 import { SignInForm } from './sign-in-form.client.tsx';
 
 export const dynamic = 'force-dynamic';
 
 interface SignInProps {
-  readonly searchParams: Promise<{ readonly next?: string }>;
+  readonly searchParams: Promise<{ readonly next?: AddressValue }>;
 }
 
 export default async function SignIn({ searchParams }: SignInProps) {

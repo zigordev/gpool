@@ -1,12 +1,12 @@
 import { PageHeader } from '@zigordev/ui';
 import { getTranslations } from 'next-intl/server';
-import { localPath } from '../../../lib/paths.ts';
+import { type AddressValue, localPath } from '../../../lib/paths.ts';
 import { TwoFactorForm } from './two-factor-form.client.tsx';
 
 export const dynamic = 'force-dynamic';
 
 interface TwoFactorProps {
-  readonly searchParams: Promise<{ readonly next?: string }>;
+  readonly searchParams: Promise<{ readonly next?: AddressValue }>;
 }
 
 export default async function TwoFactor({ searchParams }: TwoFactorProps) {
