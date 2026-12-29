@@ -28,6 +28,7 @@ export function EnterCode() {
         description={t('hint')}
         autoComplete="off"
         autoCapitalize="characters"
+        autoCorrect="off"
         spellCheck={false}
         error={fieldError(errors.code?.message)}
         {...register('code')}

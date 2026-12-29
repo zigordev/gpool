@@ -35,7 +35,7 @@ describe('inviting people', () => {
     expect(copy).toHaveBeenCalledWith(url);
   });
 
-  it('opens the share sheet with the link and the name of the pool', async () => {
+  it('opens the share sheet with the link alone, because a text beside it is all that "Copy" there takes', async () => {
     share.mockResolvedValue(undefined);
     sharing(share);
     await render(<InviteButton link={url} pool="Office pool" />);
@@ -43,7 +43,7 @@ describe('inviting people', () => {
     await userEvent.click(invite);
 
     await vi.waitFor(() =>
-      expect(share).toHaveBeenCalledWith({ text: 'Join Office pool on Gpool', url })
+      expect(share).toHaveBeenCalledWith({ title: 'Join Office pool on Gpool', url })
     );
     expect(copy).not.toHaveBeenCalled();
   });

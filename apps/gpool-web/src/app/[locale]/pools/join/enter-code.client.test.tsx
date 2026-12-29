@@ -31,6 +31,14 @@ describe('typing the code of an invitation', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('leaves what is typed as it is, because a phone would make a word of it', async () => {
+    await render(<EnterCode />);
+
+    await expect.element(code).toHaveAttribute('autocorrect', 'off');
+    await expect.element(code).toHaveAttribute('spellcheck', 'false');
+    await expect.element(code).toHaveAttribute('autocapitalize', 'characters');
+  });
+
   it.each(['k7qp4dxm', ' K7QP-4DXM ', 'https://gpool.example.com/es/join?code=K7QP-4DXM'])(
     'opens the invitation from "%s"',
     async (typed) => {

@@ -50,7 +50,7 @@ describe('the invite link', () => {
     await userEvent.click(page.getByRole('button', { name: t('members.share') }));
 
     await vi.waitFor(() =>
-      expect(share).toHaveBeenCalledWith({ text: 'Join Office pool on Gpool', url })
+      expect(share).toHaveBeenCalledWith({ title: 'Join Office pool on Gpool', url })
     );
   });
 });

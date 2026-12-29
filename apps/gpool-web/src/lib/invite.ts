@@ -30,7 +30,7 @@ export function useInvite(link: string, pool: string): Invite {
 
   async function share() {
     try {
-      await navigator.share({ text: invitation('pageTitle', { pool }), url: link });
+      await navigator.share({ title: invitation('pageTitle', { pool }), url: link });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         await copy();
