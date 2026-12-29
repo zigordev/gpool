@@ -38,30 +38,20 @@ export async function generateMetadata(props: InvitedProps): Promise<Metadata> {
   };
 }
 
-async function waysIn(code: string, { name, joining, full, standing }: Invitation) {
+async function waysToAccount(code: string, { name, joining, full }: Invitation) {
   const t = await getTranslations('invitation');
-  if (full) {
-    return <Alert tone="warning">{t('full')}</Alert>;
-  }
-  if (standing === 'asked' && joining === 'after_approval') {
-    return <Alert tone="info">{t('asked')}</Alert>;
-  }
-  const atOnce = joining === 'at_once';
-  if ((await signedInUser()) !== null) {
-    return (
-      <>
-        <JoinPool code={code} pool={name} atOnce={atOnce} />
-        {atOnce ? null : <p className={styles.hint}>{t('adminDecides')}</p>}
-      </>
-    );
-  }
   const address = joinPath(code);
+  const atOnce = joining === 'at_once';
   return (
     <>
-      <LinkButton size="lg" render={<Link href={withNext('/sign-up', address)} />}>
-        {atOnce ? t('join', { pool: name }) : t('ask', { pool: name })}
-      </LinkButton>
-      <p className={styles.hint}>{atOnce ? t('accountFirst') : t('accountThenAdmin')}</p>
+      {full ? null : (
+        <>
+          <LinkButton size="lg" render={<Link href={withNext('/sign-up', address)} />}>
+            {atOnce ? t('join', { pool: name }) : t('ask', { pool: name })}
+          </LinkButton>
+          <p className={styles.hint}>{atOnce ? t('accountFirst') : t('accountThenAdmin')}</p>
+        </>
+      )}
       <LinkButton
         variant="outline"
         tone="neutral"
@@ -69,6 +59,30 @@ async function waysIn(code: string, { name, joining, full, standing }: Invitatio
       >
         {t('haveAccount')}
       </LinkButton>
+    </>
+  );
+}
+
+async function waysIn(code: string, invitation: Invitation) {
+  const t = await getTranslations('invitation');
+  const { name, joining, full, standing } = invitation;
+  const visitor = (await signedInUser()) === null;
+  if (full || visitor) {
+    return (
+      <>
+        {full ? <Alert tone="warning">{t('full')}</Alert> : null}
+        {visitor ? await waysToAccount(code, invitation) : null}
+      </>
+    );
+  }
+  if (standing === 'asked' && joining === 'after_approval') {
+    return <Alert tone="info">{t('asked')}</Alert>;
+  }
+  const atOnce = joining === 'at_once';
+  return (
+    <>
+      <JoinPool code={code} pool={name} atOnce={atOnce} />
+      {atOnce ? null : <p className={styles.hint}>{t('adminDecides')}</p>}
     </>
   );
 }

@@ -1,8 +1,8 @@
 import { expectProblem } from '@zigordev/test/app';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCup, type Cup, clearMatchData, hoursAgo, whileSeasonGoes } from '../../../test/cup.ts';
-import { idOf, type List, makePool as makePoolOf, read } from '../../../test/pools.ts';
+import { idOf, type List, makePool as makePoolOf, putInPools, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, useStreams } from '../../../test/streams.ts';
 import { matches, poolMembers, pools, results } from '../../db/schema.ts';
@@ -183,16 +183,7 @@ describe('POST /api/v1/pools', () => {
   });
 
   it('answers 409 to a person who is in 50 pools', async () => {
-    const userId = await idOf(ada);
-    await server.app.db.execute(sql`
-      WITH made AS (
-        INSERT INTO pools (short_id, name, season_id)
-        SELECT 'full-' || number, 'Pool ' || number, ${cup.season.id}::uuid
-        FROM generate_series(1, 50) AS number
-        RETURNING id
-      )
-      INSERT INTO pool_members (pool_id, user_id, role) SELECT id, ${userId}::uuid, 'member' FROM made
-    `);
+    await putInPools(server.app, { userId: await idOf(ada), seasonId: cup.season.id, count: 50 });
 
     const response = await ada('POST', '/api/v1/pools', {
       name: 'One more',
@@ -203,6 +194,19 @@ describe('POST /api/v1/pools', () => {
     expect(problem.params).toEqual({ most: 50 });
     expect((await read<List<Pool>>(ada, '/api/v1/pools?limit=100')).items).toHaveLength(50);
     expect((await makePool(grace)).role).toBe('admin');
+  });
+
+  it('counts right when a person makes many at the same moment', async () => {
+    await putInPools(server.app, { userId: await idOf(ada), seasonId: cup.season.id, count: 48 });
+
+    const answers = await Promise.all(
+      ['A', 'B', 'C', 'D', 'E'].map((name) =>
+        ada('POST', '/api/v1/pools', { name, seasonId: cup.season.id })
+      )
+    );
+
+    expect(answers.map(({ statusCode }) => statusCode).sort()).toEqual([201, 201, 409, 409, 409]);
+    expect((await read<List<Pool>>(ada, '/api/v1/pools?limit=100')).items).toHaveLength(50);
   });
 });
 
@@ -231,9 +235,10 @@ describe('the short id and the invite code of a pool', () => {
     const pool = { name: 'Office', seasonId: cup.season.id };
     const codes = ['id', 'code', 'id', 'free code', 'free id', 'code', 'second id', 'second code'];
     const repository = poolsRepository(server.app.db, () => codes.shift() ?? 'code');
+    const making = { language: 'en', checkPools: () => undefined } as const;
 
-    const first = await repository.create(pool, userId, 'en');
-    const second = await repository.create(pool, userId, 'en');
+    const first = await repository.create(pool, userId, making);
+    const second = await repository.create(pool, userId, making);
 
     expect(await repository.find(first, userId)).toMatchObject({
       shortId: 'id',
@@ -243,7 +248,7 @@ describe('the short id and the invite code of a pool', () => {
       shortId: 'second id',
       inviteCode: 'second code',
     });
-    await expect(repository.create(pool, userId, 'en')).rejects.toThrow('No free short id');
+    await expect(repository.create(pool, userId, making)).rejects.toThrow('No free short id');
     await expect(repository.replaceInvitation(second, userId)).rejects.toThrow(
       'No free invite code'
     );

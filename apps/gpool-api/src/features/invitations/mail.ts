@@ -1,6 +1,8 @@
 import { fillEmail, type Language } from '@zigordev/email';
 import { addToOutbox, type Database } from '@zigordev/events';
 import { emailRequested } from '@zigordev/notifications-events';
+import { sql } from 'drizzle-orm';
+import { emailSettings, users } from '../../db/schema.ts';
 import { poolEmails } from '../../generated/emails.ts';
 import { recipientOf, requestIdOf } from '../../plugins/emails.ts';
 
@@ -11,6 +13,13 @@ export interface Reader {
   readonly name: string;
   readonly language: Language;
 }
+
+export const readerColumns = {
+  id: users.id,
+  name: users.name,
+  email: users.email,
+  language: sql<Language>`coalesce(${emailSettings.language}, 'en')`,
+} as const;
 
 export interface PoolMessage {
   readonly kind: PoolEmailKind;
@@ -37,8 +46,19 @@ const longestName = 60;
 
 export function safeName(name: string): string {
   const plain = name.replaceAll(/\s+/g, ' ').trim();
-  const short = plain.length > longestName ? `${plain.slice(0, longestName - 1)}…` : plain;
+  const characters = [...plain];
+  const short =
+    characters.length > longestName ? `${characters.slice(0, longestName - 1).join('')}…` : plain;
   return short.replaceAll(/\.(?=\p{L})/gu, '. ').replaceAll(/:(?=\/)/g, ': ');
+}
+
+export function logEmails(
+  log: { readonly info: (line: object) => void },
+  emails: readonly QueuedEmail[]
+): void {
+  for (const { requestId, template } of emails) {
+    log.info({ event: 'email.requested', requestId, template });
+  }
 }
 
 export function addressIn(site: string | undefined, language: Language, path: string): string {

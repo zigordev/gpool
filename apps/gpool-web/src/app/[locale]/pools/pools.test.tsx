@@ -325,6 +325,18 @@ describe('an invitation', () => {
     const full = await open();
     expect(full).toContain(asHtml(t('invitation.full')));
     expect(full).not.toContain('<button');
+    expect(linksIn(full)).toEqual([]);
+  });
+
+  it('leads somebody signed out to sign in where there is no room, because they may be in it', async () => {
+    auth.signedInUser.mockResolvedValue(null);
+    invite({ full: true });
+
+    const html = await open();
+
+    expect(html).toContain(asHtml(t('invitation.full')));
+    expect(html).toContain(asHtml(t('invitation.haveAccount')));
+    expect(linksIn(html)).toEqual(['/sign-in?next=%2Fjoin%3Fcode%3DK7QP-4DXM']);
   });
 
   it('sends a member on to the pool', async () => {

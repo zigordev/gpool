@@ -34,7 +34,7 @@ export default async function Pools() {
   );
   return (
     <>
-      <LivePage />
+      <LivePage key={pools.map(({ shortId }) => shortId).join()} />
       <PageHeader title={t('title')} end={pools.length === 0 ? null : ways} />
       {pools.length === 0 ? (
         <EmptyState

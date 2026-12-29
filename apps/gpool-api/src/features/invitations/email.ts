@@ -60,13 +60,13 @@ export const poolEmailTexts: Record<PoolEmailKind, Record<Language, Texts>> = {
     en: {
       subject: 'Your request to join a pool',
       heading: 'This time it is a no from {{pool}}',
-      text: 'An admin of the pool declined your request. If you think that is a mistake, ask the person who sent you the link.',
+      text: 'Your request to join was declined. If you think that is a mistake, ask the person who sent you the link.',
       footer: 'You get this email because you asked to join {{pool}} on Gpool.',
     },
     es: {
       subject: 'Tu petición para entrar en una porra',
       heading: 'Esta vez no entras en {{pool}}',
-      text: 'Quien administra la porra ha rechazado tu petición. Si crees que es un error, habla con la persona que te envió el enlace.',
+      text: 'Tu petición para entrar se ha rechazado. Si crees que es un error, habla con la persona que te envió el enlace.',
       footer: 'Recibes este correo porque pediste entrar en {{pool}} en Gpool.',
     },
   },

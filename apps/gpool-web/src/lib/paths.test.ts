@@ -6,6 +6,7 @@ describe('localPath', () => {
     expect(localPath('/pools?view=all')).toBe('/pools?view=all');
     expect(localPath('/join?code=K7QP-4DXM#rules')).toBe('/join?code=K7QP-4DXM#rules');
     expect(localPath('/pools?name=Peña')).toBe('/pools?name=Pe%C3%B1a');
+    expect(localPath('/pools?next=%2Fjoin%5C')).toBe('/pools?next=%2Fjoin%5C');
   });
 
   it('gives the start page, or the one it is told, when there is none', () => {
@@ -32,6 +33,13 @@ describe('localPath', () => {
   ])('never leads to another site: %j', (address) => {
     expect(localPath(address)).toBe('/');
   });
+
+  it.each(['/pools%2Fnew', '/pools%5cnew', '/pools?name=a\\b', '/pools#a\\b'])(
+    'gives no address that the sign-in service refuses: %j',
+    (address) => {
+      expect(localPath(address)).toBe('/');
+    }
+  );
 });
 
 describe('withNext', () => {

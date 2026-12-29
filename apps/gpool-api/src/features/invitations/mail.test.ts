@@ -13,6 +13,13 @@ describe('safeName', () => {
     expect(safeName('a'.repeat(61))).toBe(`${'a'.repeat(59)}…`);
   });
 
+  it('never cuts an emoji in two, because no database takes half of one', () => {
+    const name = `${'a'.repeat(58)}😀 and more`;
+
+    expect(safeName(name)).toBe(`${'a'.repeat(58)}😀…`);
+    expect(safeName('😀'.repeat(60))).toBe('😀'.repeat(60));
+  });
+
   it('leaves nothing that a mail app would turn into a link', () => {
     expect(safeName('evil.com')).toBe('evil. com');
     expect(safeName('Win at https://evil.com/now')).toBe('Win at https: //evil. com/now');

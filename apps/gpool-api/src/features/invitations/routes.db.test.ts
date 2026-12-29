@@ -1,12 +1,11 @@
 import { expectProblem } from '@zigordev/test/app';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCup, type Cup } from '../../../test/cup.ts';
-import { idOf, type List, makePool, read } from '../../../test/pools.ts';
+import { idOf, type List, makePool, putInPools, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, type Method, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, useStreams } from '../../../test/streams.ts';
 import { eventsOutbox, poolMembers, poolRequests, pools } from '../../db/schema.ts';
-import { leaveEveryPool } from '../pools/repository.ts';
 import type { Pool, PoolChange, PoolMember } from '../pools/schemas.ts';
 import type { Invitation, PoolRequest } from './schemas.ts';
 
@@ -309,19 +308,9 @@ describe('the room in a pool', () => {
 
   it('is no use to a person who is in 50 pools, or asks to be', async () => {
     const userId = await idOf(maite);
-    await server.app.db.execute(sql`
-      WITH made AS (
-        INSERT INTO pools (short_id, name, season_id)
-        SELECT 'full-' || number, 'Pool ' || number, ${cup.season.id}::uuid
-        FROM generate_series(1, 50) AS number
-        RETURNING id, name
-      ), joined AS (
-        INSERT INTO pool_members (pool_id, user_id, role)
-        SELECT id, ${userId}::uuid, 'member' FROM made WHERE name <> 'Pool 50'
-      )
-      INSERT INTO pool_requests (pool_id, user_id)
-      SELECT id, ${userId}::uuid FROM made WHERE name = 'Pool 50'
-    `);
+    const asked = await makePool(ane, cup.season.id, 'House');
+    await putInPools(server.app, { userId, seasonId: cup.season.id, count: 49 });
+    await server.app.db.insert(poolRequests).values({ poolId: asked.id, userId });
 
     const problem = expectProblem(await accept(maite), { status: 409, code: 'pool.too_many' });
 
@@ -331,6 +320,20 @@ describe('the room in a pool', () => {
       seasonId: cup.season.id,
     });
     expectProblem(another, { status: 409, code: 'pool.too_many' });
+  });
+
+  it('is counted right when a person opens many links at the same moment', async () => {
+    const userId = await idOf(maite);
+    await putInPools(server.app, { userId, seasonId: cup.season.id, count: 48 });
+    const codes: string[] = [];
+    for (const name of ['A', 'B', 'C', 'D', 'E']) {
+      codes.push((await makePool(ane, cup.season.id, name)).inviteCode);
+    }
+
+    const answers = await Promise.all(codes.map((code) => accept(maite, code)));
+
+    expect(answers.map(({ statusCode }) => statusCode).sort()).toEqual([200, 200, 409, 409, 409]);
+    expect(await server.app.db.$count(poolMembers, eq(poolMembers.userId, userId))).toBe(50);
   });
 });
 
@@ -579,48 +582,5 @@ describe('the live updates of a pool', () => {
       changes: [{ type: 'member.joined', id: house.id }],
     });
     expect(admin.news()).toEqual([]);
-  });
-});
-
-describe('the pools of an account that goes', () => {
-  it('pass on to whoever has been there longest when the last admin goes', async () => {
-    await accepted(maite);
-    await accepted(gorka);
-    const alone = await makePool(ane, cup.season.id, 'Alone');
-
-    const left = await leaveEveryPool(server.app.db, await idOf(ane));
-
-    expect(left).toEqual({ deleted: [alone.id], passedOn: [pool.id] });
-    const { items } = await read<List<PoolMember>>(maite, `/api/v1/pools/${pool.id}/members`);
-    expect(items.map(({ name, role }) => [name, role])).toEqual([
-      ['Maite R.', 'admin'],
-      ['Gorka P.', 'member'],
-    ]);
-    expect((await historyOf(maite))[0]).toEqual({
-      kind: 'admin_passed_on',
-      by: null,
-      about: 'Maite R.',
-    });
-  });
-
-  it('stay as they are with another admin, and lose a request of the person', async () => {
-    await accepted(maite);
-    await server.app.db
-      .update(poolMembers)
-      .set({ role: 'admin' })
-      .where(and(eq(poolMembers.poolId, pool.id), eq(poolMembers.userId, await idOf(maite))));
-    await letAdminsDecide();
-    await accepted(gorka);
-
-    expect(await leaveEveryPool(server.app.db, await idOf(gorka))).toEqual({
-      deleted: [],
-      passedOn: [],
-    });
-    expect(await server.app.db.$count(poolRequests)).toBe(0);
-    expect(await leaveEveryPool(server.app.db, await idOf(ane))).toEqual({
-      deleted: [],
-      passedOn: [],
-    });
-    expect((await historyOf(maite)).map(({ kind }) => kind)).not.toContain('admin_passed_on');
   });
 });

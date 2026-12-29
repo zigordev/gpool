@@ -1,6 +1,7 @@
 export type AddressValue = string | readonly string[] | undefined;
 
 const thisSite = 'https://this-site.invalid';
+const refusedBySignIn = /\\|^[^?#]*%(?:2f|5c)/i;
 
 function readAsBrowser(value: string): URL | null {
   try {
@@ -15,7 +16,8 @@ export function localPath(value: AddressValue | null, fallback = '/'): string {
   if (url?.origin !== thisSite || url.pathname.startsWith('//')) {
     return fallback;
   }
-  return `${url.pathname}${url.search}${url.hash}`;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  return refusedBySignIn.test(path) ? fallback : path;
 }
 
 export function withNext(path: string, next: string): string {

@@ -43,44 +43,22 @@ function clientAnswering(answers: Record<string, Answer | undefined>) {
 }
 
 describe('signing in with a password', () => {
-  it('goes on to the next page, and leaves the second factor to its own page', async () => {
-    const go = vi.fn();
+  it('names the next page, for the client to open and for a confirmation email that goes out', async () => {
+    const values = { email: 'ada@example.com', password: 'p' };
     const { client, auth } = clientAnswering({});
 
-    expect(
-      await signInWithPassword(auth, { email: 'ada@example.com', password: 'p' }, '/pools', go)
-    ).toBeNull();
-    expect(client.signIn.email).toHaveBeenCalledWith({ email: 'ada@example.com', password: 'p' });
-    expect(go).toHaveBeenCalledWith('/pools');
-
-    const twoFactor = clientAnswering({ email: ok({ twoFactorRedirect: true }) });
-    go.mockClear();
-    expect(
-      await signInWithPassword(twoFactor.auth, { email: '', password: '' }, '/pools', go)
-    ).toBeNull();
-    expect(go).not.toHaveBeenCalled();
+    expect(await signInWithPassword(auth, values, '/es/pools')).toBeNull();
+    expect(client.signIn.email).toHaveBeenCalledWith({ ...values, callbackURL: '/es/pools' });
   });
 
   it('says why it failed, as a code the page puts into words', async () => {
-    const go = vi.fn();
+    const values = { email: '', password: '' };
+    const wrong = clientAnswering({ email: failed('INVALID_EMAIL_OR_PASSWORD') });
 
-    expect(
-      await signInWithPassword(
-        clientAnswering({ email: failed('INVALID_EMAIL_OR_PASSWORD') }).auth,
-        { email: '', password: '' },
-        '/',
-        go
-      )
-    ).toBe('wrong-credentials');
-    expect(
-      await signInWithPassword(
-        clientAnswering({ email: failed() }).auth,
-        { email: '', password: '' },
-        '/',
-        go
-      )
-    ).toBe('failed');
-    expect(go).not.toHaveBeenCalled();
+    expect(await signInWithPassword(wrong.auth, values, '/')).toBe('wrong-credentials');
+    expect(await signInWithPassword(clientAnswering({ email: failed() }).auth, values, '/')).toBe(
+      'failed'
+    );
   });
 });
 

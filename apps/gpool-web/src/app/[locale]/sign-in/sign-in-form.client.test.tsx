@@ -38,17 +38,20 @@ describe('the sign-in form', () => {
     expect(auth.signIn.email).not.toHaveBeenCalled();
   });
 
-  it('signs in with the password and goes on to the next page', async () => {
+  it('signs in with the password, and names the next page in the language of this one', async () => {
     auth.signIn.email.mockResolvedValue({ data: {}, error: null });
     await render(<SignInForm next="/pools" />);
 
     await signIn('ada@example.com', 'secret');
 
-    await vi.waitFor(() => expect(navigate.go).toHaveBeenCalledWith('/pools'));
-    expect(auth.signIn.email).toHaveBeenCalledWith({
-      email: 'ada@example.com',
-      password: 'secret',
-    });
+    await vi.waitFor(() =>
+      expect(auth.signIn.email).toHaveBeenCalledWith({
+        email: 'ada@example.com',
+        password: 'secret',
+        callbackURL: '/es/pools',
+      })
+    );
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says that the email or the password is wrong', async () => {
@@ -61,7 +64,6 @@ describe('the sign-in form', () => {
     await signIn('ada@example.com', 'wrong');
 
     await expect.element(page.getByRole('alert')).toHaveTextContent(t('problems.wrongCredentials'));
-    expect(navigate.go).not.toHaveBeenCalled();
   });
 
   it('starts Google, and says so when it is not available', async () => {

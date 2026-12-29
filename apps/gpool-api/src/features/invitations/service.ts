@@ -1,7 +1,7 @@
 import { conflict, notFound, type Page } from '@zigordev/api';
 import type { Language } from '@zigordev/email';
-import { mostPools, type PoolMember } from '../pools/schemas.ts';
-import { type ListQuery, pageFrom, seasonOf, tooManyPools } from '../pools/service.ts';
+import type { PoolMember } from '../pools/schemas.ts';
+import { checkPools, type ListQuery, pageFrom, seasonOf } from '../pools/service.ts';
 import type { QueuedEmail } from './mail.ts';
 import type {
   Acceptance,
@@ -39,9 +39,7 @@ function checkRoom({ people, poolsOfPerson }: Room): void {
       most: mostPeople,
     });
   }
-  if (poolsOfPerson >= mostPools) {
-    throw tooManyPools();
-  }
+  checkPools(poolsOfPerson);
 }
 
 function toRequest(row: PoolRequestRow): PoolRequest {

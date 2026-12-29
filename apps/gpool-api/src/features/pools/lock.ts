@@ -1,6 +1,10 @@
 import type { Database } from '@zigordev/events';
-import type { SQL } from 'drizzle-orm';
-import { pools } from '../../db/schema.ts';
+import { eq, type SQL } from 'drizzle-orm';
+import { pools, users } from '../../db/schema.ts';
+
+export async function lockPerson(tx: Database, userId: string): Promise<void> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+}
 
 export async function lockPool(tx: Database, which: SQL) {
   const [pool] = await tx

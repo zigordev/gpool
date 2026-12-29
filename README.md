@@ -356,7 +356,7 @@ A pool is a group of people who predict the matches of one season together. Anyo
 | `pool_changes`   | One line of its history: what happened, when, who did it, and to whom. It keeps no name, so an account that goes leaves none                                                                                           |
 | `email_settings` | The language in which one person gets the emails of their pools: that of the page on which they last made, joined or asked to join one                                                                                 |
 
-A new pool can follow a season that still has a match to play: `GET /api/v1/open-seasons` lists them. While a pool follows a season, the keeper cannot delete it. A pool takes 200 people at most, `mostPeople` in `apps/gpool-api/src/features/invitations/schemas.ts`, and one person can be in 50 pools, `mostPools` in `src/features/pools/schemas.ts` beside it, so that nobody fills the server. Whoever asks to join counts in both, so an admin can always let them in. Everything that adds somebody to a pool, or takes them out, locks the pool's row first, with `lockPool()`, so two people never take the last place.
+A new pool can follow a season that still has a match to play: `GET /api/v1/open-seasons` lists them. While a pool follows a season, the keeper cannot delete it. A pool takes 200 people at most, `mostPeople` in `apps/gpool-api/src/features/invitations/schemas.ts`, and one person can be in 50 pools, `mostPools` in `src/features/pools/schemas.ts` beside it, so that nobody fills the server. Whoever asks to join counts in both, so an admin can always let them in. Whatever changes who is in a pool, or asks to be, locks rows before it counts: first the person's, with `lockPerson()`, when it is that person who makes, joins or leaves a pool, and then the pool's, with `lockPool()`, or several pools in the order of their ids. Both are in `src/features/pools/lock.ts`. So nobody gets past a limit by doing many things at the same moment, two people never take the last place, and no two changes wait for each other.
 
 ### The invite link
 
@@ -367,7 +367,7 @@ Every pool has one, such as `/join?code=K7QP-4DXM`, as [record 0006](docs/adr/00
 - **When it got into the wrong hands.** An admin makes a new link, and the old one answers 404 from then on. Whoever is in the pool, or has asked, stays.
 - **The code alone.** `/pools/join` takes it typed by hand, in capitals or not, with spaces or a dash, or the whole link, and `/join` without a code leads there. A code has no vowels and nothing that looks like another character.
 - **Where the code travels.** In the query of an address or in the body of a request, never in a path: the traces and the browser monitoring keep paths and drop queries, so no code reaches them.
-- **Without an account.** The page leads to `/sign-up` and `/sign-in` with itself in `next`. The person comes back to it from there, from the two-factor page, and from the button in the email that confirms their address. `localPath` in `src/lib/paths.ts` reads each `next` the way a browser does and keeps only a page of this site, so no link leads to a stranger's site after signing in.
+- **Without an account.** The page leads to `/sign-up` and `/sign-in` with itself in `next`. A full pool still leads to `/sign-in`, because whoever is signed out may be in it. The person comes back to the page from there, from the two-factor page, and from the button in the email that confirms their address, also when that email goes out again because they signed in too early. `localPath` in `src/lib/paths.ts` reads each `next` the way a browser does and keeps only a page of this site, so no link leads to a stranger's site after signing in. It also drops an address that the sign-in service would refuse, such as one with a backslash in it.
 
 `src/features/invitations/` in the API holds all of it. In the web app it is `join/`, `pools/join/` and `p/[pool]/members/` below `src/app/[locale]/`.
 
@@ -379,7 +379,7 @@ Every page of a pool starts with `/p/` and its short id, such as `/p/k7qp4dxm/ma
 
 ### When an account goes
 
-`leaveEveryPool()` in `src/features/pools/repository.ts` runs before the account is deleted. The person leaves every pool, and what they asked to join forgets them. A pool with nobody else in it goes too, with its history. When a pool loses its only admin, whoever has been in it longest becomes one, and the history says so. In the history of the other pools their name becomes "Someone who has left Gpool".
+`leaveEveryPool()` in `src/features/pools/leaving.ts` runs before the account is deleted. The person leaves every pool, and what they asked to join forgets them. A pool with nobody else in it goes too, with its history, and whoever still asks to join it gets the email `declined`. When a pool loses its only admin, whoever has been in it longest becomes one, and the history says so. In the history of the other pools their name becomes "Someone who has left Gpool".
 
 ### The log of the pools
 
@@ -408,7 +408,7 @@ An open page shows what changes elsewhere without a reload: in another tab, on a
 | `seasons`     | The keeper               | `season.created`, `season.updated` or `season.deleted`, with the season's id. A change to a team, a player, a match or a result is a `season.updated`                                                          |
 
 - Each write that changes one of these runs in a transaction that also sends the notice, with `tellPerson()`, `tellPool()` or `tellAdmins()` in `src/features/pools/live.ts`, or `announceSeason()` in `src/features/seasons/live.ts`.
-- `<LivePage />`, in `apps/gpool-web/src/app/[locale]/live-page.client.tsx`, keeps the stream open and asks the server for the page again on any change. "Your pools", the pages of a pool and the keeper's lists draw it, and the keeper's pages of a season, a team, a round and a match. On the page of a match, what the keeper has entered stays until the match has another result. The other pages with a form do not listen, so nothing moves while a person types.
+- `<LivePage />`, in `apps/gpool-web/src/app/[locale]/live-page.client.tsx`, keeps the stream open and asks the server for the page again on any change. The API settles what a stream hears when it opens, so "Your pools" opens a new one whenever its list changes. "Your pools", the pages of a pool and the keeper's lists draw it, and the keeper's pages of a season, a team, a round and a match. On the page of a match, what the keeper has entered stays until the match has another result. The other pages with a form do not listen, so nothing moves while a person types.
 - The page check proves it on the built app: the stand-in API adds a pool, and changes a season and a match, and each open page shows it.
 
 ## The phones for push
@@ -480,11 +480,11 @@ Kafka is optional. The three `KAFKA_` settings come all together or not at all, 
 
 ### The emails of the pools
 
-| Template       | Who gets it            | When                                                |
-| -------------- | ---------------------- | --------------------------------------------------- |
-| `join-request` | Each admin of the pool | Somebody asks to join                               |
-| `let-in`       | The person who asked   | An admin let them in                                |
-| `declined`     | The person who asked   | An admin declined. The email does not say which one |
+| Template       | Who gets it            | When                                                                                                  |
+| -------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `join-request` | Each admin of the pool | Somebody asks to join                                                                                 |
+| `let-in`       | The person who asked   | An admin let them in                                                                                  |
+| `declined`     | The person who asked   | An admin declined, or the last member of the pool deleted their account. The email does not say which |
 
 - **Their texts** are React Email components in `apps/gpool-api/src/features/invitations/email.ts`, in English and in Spanish. `pnpm --dir apps/gpool-api run emails` writes them as HTML and plain text into `src/generated/emails.ts`, with a gap for each name and link. So the running API never loads React Email, and its image does not hold it. A test fails while the file and the components differ.
 - **Their language** is the one in `email_settings`, because an email to an admin leaves while another person has the page open.

@@ -84,10 +84,12 @@ function notOpen(): Error {
   ]);
 }
 
-export function tooManyPools(): Error {
-  return conflict('pool.too_many', `One person can be in ${mostPools} pools at most.`, {
-    most: mostPools,
-  });
+export function checkPools(poolsOfPerson: number): void {
+  if (poolsOfPerson >= mostPools) {
+    throw conflict('pool.too_many', `One person can be in ${mostPools} pools at most.`, {
+      most: mostPools,
+    });
+  }
 }
 
 export async function pageFrom<Row, Item extends { readonly id: string }>(
@@ -130,11 +132,8 @@ export function poolsService(repository: PoolsRepository) {
       if (!(await repository.isOpen(pool.seasonId))) {
         throw notOpen();
       }
-      if ((await repository.count(userId)) >= mostPools) {
-        throw tooManyPools();
-      }
       try {
-        return await get(await repository.create(pool, userId, language), userId);
+        return await get(await repository.create(pool, userId, { language, checkPools }), userId);
       } catch (error) {
         throw breaksReference(error, 'pools_season_id_seasons_id_fk') ? notOpen() : error;
       }

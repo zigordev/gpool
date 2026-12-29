@@ -914,7 +914,7 @@ describe('the matches', () => {
 });
 
 describe('live updates', () => {
-  it('show a pool that the person made in another window, through the proxy', async () => {
+  it('show a pool that the person made in another window, and follow it from then on, through the proxy', async () => {
     pools = [office];
     const context = await watchedContext({ locale: 'en' });
     await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
@@ -922,12 +922,17 @@ describe('live updates', () => {
     try {
       await page.goto(`${base}/pools`, { waitUntil: 'domcontentloaded' });
       await streamOpened();
+      const [first] = streams;
       expect(await page.getByText(family.name).count()).toBe(0);
 
       pools = [family, office];
       announce(`person:${session.user.id}`, 'pool.created', family.id);
 
       await page.getByText(family.name).waitFor({ timeout: 10_000 });
+      await expect
+        .poll(() => streams.has(first as ServerResponse), { timeout: 10_000, interval: 50 })
+        .toBe(false);
+      await streamOpened();
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       pools = [office, family];

@@ -2,7 +2,7 @@ import { afterCursor, keysetOrder } from '@zigordev/api';
 import type { AuthUser } from '@zigordev/auth';
 import type { Language } from '@zigordev/email';
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, type SQL } from 'drizzle-orm';
 import {
   competitions,
   emailSettings,
@@ -15,9 +15,10 @@ import {
 } from '../../db/schema.ts';
 import { rememberLanguage } from '../account/email-settings.ts';
 import { tellAdmins, tellPerson, tellPool } from '../pools/live.ts';
-import { lockPool } from '../pools/lock.ts';
+import { lockPerson, lockPool } from '../pools/lock.ts';
 import { type Listing, poolsOf, seasonColumns } from '../pools/repository.ts';
-import type { QueuedEmail, QueuePoolEmail } from './mail.ts';
+import { sayNo } from './declining.ts';
+import { type QueuedEmail, type QueuePoolEmail, readerColumns } from './mail.ts';
 import type { Invitation } from './schemas.ts';
 
 export type Person = Pick<AuthUser, 'id' | 'name'>;
@@ -42,13 +43,6 @@ export interface Joining {
 }
 
 const shownAdmins = 3;
-
-const reader = {
-  id: users.id,
-  name: users.name,
-  email: users.email,
-  language: sql<Language>`coalesce(${emailSettings.language}, 'en')`,
-} as const;
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -78,7 +72,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
       return undefined;
     }
     const [asker] = await tx
-      .select(reader)
+      .select(readerColumns)
       .from(users)
       .leftJoin(emailSettings, eq(emailSettings.userId, users.id))
       .where(eq(users.id, request.userId));
@@ -91,7 +85,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
     asker: Person
   ): Promise<QueuedEmail[]> {
     const admins = await tx
-      .select(reader)
+      .select(readerColumns)
       .from(poolMembers)
       .innerJoin(users, eq(users.id, poolMembers.userId))
       .leftJoin(emailSettings, eq(emailSettings.userId, users.id))
@@ -158,6 +152,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
       { language, checkRoom }: Joining
     ): Promise<Acceptance | undefined> {
       return db.transaction(async (tx) => {
+        await lockPerson(tx, person.id);
         const pool = await lockPool(tx, eq(pools.inviteCode, code));
         if (pool === undefined) {
           return undefined;
@@ -240,13 +235,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
           return undefined;
         }
         await tellAdmins(tx, 'request.gone', poolId);
-        await tellPerson(tx, asker.id, 'pool.declined', poolId);
-        return queue(tx, {
-          kind: 'declined',
-          to: asker,
-          key: `declined/${requestId}`,
-          names: { pool: pool.name },
-        });
+        return sayNo(tx, queue, pool, { ...asker, requestId });
       });
     },
   };

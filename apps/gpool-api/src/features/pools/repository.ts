@@ -1,7 +1,7 @@
 import { afterCursor, type CursorValue, keysetOrder, type SortDirection } from '@zigordev/api';
 import type { Language } from '@zigordev/email';
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, gt, inArray, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   competitions,
@@ -17,8 +17,8 @@ import {
 import { rememberLanguage } from '../account/email-settings.ts';
 import { roundsOfSeason } from '../matches/repository.ts';
 import { plannedMatches } from '../seasons/repository.ts';
-import { tellAdmins, tellPerson, tellPool } from './live.ts';
-import { lockPool } from './lock.ts';
+import { tellPerson, tellPool } from './live.ts';
+import { lockPerson, lockPool } from './lock.ts';
 import type { CreatePool, Pool } from './schemas.ts';
 import { type NewShortId, newShortId } from './short-id.ts';
 
@@ -26,6 +26,11 @@ export interface Listing {
   readonly direction: SortDirection;
   readonly after: readonly CursorValue[] | undefined;
   readonly limit: number;
+}
+
+export interface Making {
+  readonly language: Language;
+  readonly checkPools: (poolsOfPerson: number) => void;
 }
 
 const tries = 5;
@@ -132,17 +137,20 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         .orderBy(...keysetOrder(columns, direction))
         .limit(limit + 1);
     },
-    async count(userId: string): Promise<number> {
-      return poolsOf(db, userId);
-    },
     async find(poolId: string, userId: string) {
       const [pool] = await poolRows(db).where(
         and(eq(pools.id, poolId), eq(poolMembers.userId, userId))
       );
       return pool;
     },
-    async create(pool: CreatePool, userId: string, language: Language): Promise<string> {
+    async create(
+      pool: CreatePool,
+      userId: string,
+      { language, checkPools }: Making
+    ): Promise<string> {
       return db.transaction(async (tx) => {
+        await lockPerson(tx, userId);
+        checkPools(await poolsOf(tx, userId));
         const poolId = await insertPool(tx, pool);
         await tx.insert(poolMembers).values({ poolId, userId, role: 'admin' });
         await tx.insert(poolChanges).values({ poolId, kind: 'pool_made', actorId: userId });
@@ -208,66 +216,6 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         .limit(limit + 1);
     },
   };
-}
-
-export interface LeftPools {
-  readonly deleted: readonly string[];
-  readonly passedOn: readonly string[];
-}
-
-async function passOnTheAdmin(tx: Database, poolId: string): Promise<boolean> {
-  const members = await tx
-    .select({ id: poolMembers.id, userId: poolMembers.userId, role: poolMembers.role })
-    .from(poolMembers)
-    .where(eq(poolMembers.poolId, poolId))
-    .orderBy(asc(poolMembers.createdAt), asc(poolMembers.id));
-  const [first] = members;
-  if (first === undefined || members.some(({ role }) => role === 'admin')) {
-    return false;
-  }
-  await tx
-    .update(poolMembers)
-    .set({ role: 'admin', updatedAt: sql`now()` })
-    .where(eq(poolMembers.id, first.id));
-  await tx.insert(poolChanges).values({ poolId, kind: 'admin_passed_on', subjectId: first.userId });
-  return true;
-}
-
-export async function leaveEveryPool(db: Database, userId: string): Promise<LeftPools> {
-  return db.transaction(async (tx) => {
-    const asked = await tx
-      .delete(poolRequests)
-      .where(eq(poolRequests.userId, userId))
-      .returning({ poolId: poolRequests.poolId });
-    for (const { poolId } of asked) {
-      await tellAdmins(tx, 'request.gone', poolId);
-    }
-    const theirs = tx
-      .select({ id: poolMembers.poolId })
-      .from(poolMembers)
-      .where(eq(poolMembers.userId, userId));
-    const joined = await tx
-      .select({ id: pools.id })
-      .from(pools)
-      .where(inArray(pools.id, theirs))
-      .orderBy(asc(pools.id))
-      .for('no key update');
-    await tx.delete(poolMembers).where(eq(poolMembers.userId, userId));
-    const deleted: string[] = [];
-    const passedOn: string[] = [];
-    for (const { id } of joined) {
-      if ((await tx.$count(poolMembers, eq(poolMembers.poolId, id))) === 0) {
-        await tx.delete(pools).where(eq(pools.id, id));
-        deleted.push(id);
-        continue;
-      }
-      if (await passOnTheAdmin(tx, id)) {
-        passedOn.push(id);
-      }
-      await tellPool(tx, 'member.left', id);
-    }
-    return { deleted, passedOn };
-  });
 }
 
 export type PoolsRepository = ReturnType<typeof poolsRepository>;

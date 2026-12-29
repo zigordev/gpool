@@ -1,12 +1,12 @@
 import { type ApiPlugin, limitEachCaller, problemResponses } from '@zigordev/api';
 import { userOf } from '@zigordev/auth/fastify';
 import type { Database } from '@zigordev/events';
-import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import * as z from 'zod';
 import { languageIn } from '../../plugins/emails.ts';
 import { onlyAdmins } from '../pools/membership.ts';
 import { languageHeaders, mostPools, poolMemberSchema, poolParams } from '../pools/schemas.ts';
-import type { QueuedEmail, QueuePoolEmail } from './mail.ts';
+import { logEmails, type QueuePoolEmail } from './mail.ts';
 import { invitationsRepository } from './repository.ts';
 import {
   acceptInvitationBody,
@@ -37,12 +37,6 @@ const forAdmins =
 
 const lookups = { max: 300, windowMs: 60_000 };
 const acceptances = { max: 30, windowMs: 600_000 };
-
-function logEmails(log: FastifyBaseLogger, emails: readonly QueuedEmail[]): void {
-  for (const { requestId, template } of emails) {
-    log.info({ event: 'email.requested', requestId, template });
-  }
-}
 
 const requests: ApiPlugin<RequestsOptions> = async (app, { db, service }) => {
   const tags = ['pools'];

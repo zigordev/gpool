@@ -9,11 +9,11 @@ import { devices as devicesTable } from './db/schema.ts';
 import { account } from './features/account/routes.ts';
 import { forgetDevice } from './features/devices/repository.ts';
 import { devices } from './features/devices/routes.ts';
-import { poolEmailQueue } from './features/invitations/mail.ts';
+import { logEmails, poolEmailQueue } from './features/invitations/mail.ts';
 import { invitations } from './features/invitations/routes.ts';
 import { matches } from './features/matches/routes.ts';
 import { players } from './features/players/routes.ts';
-import { leaveEveryPool } from './features/pools/repository.ts';
+import { leaveEveryPool } from './features/pools/leaving.ts';
 import { pools } from './features/pools/routes.ts';
 import { results } from './features/results/routes.ts';
 import { seasons } from './features/seasons/routes.ts';
@@ -74,6 +74,11 @@ export async function buildApp(options: AppOptions) {
   const db = addDatabase(app, { url: config.DATABASE_URL, schema: { devices: devicesTable } });
   const topics = options.notifications?.topics ?? notificationTopicsOf(service);
   const isKeeper = keepersOf(config.KEEPER_EMAILS);
+  const queue = poolEmailQueue({
+    app: service,
+    topic: topics.requests,
+    site: signIn?.config.AUTH_URL,
+  });
   if (signIn !== undefined) {
     const auth = createAuth({
       appName: product.name,
@@ -91,13 +96,14 @@ export async function buildApp(options: AppOptions) {
         logger,
       }),
       deleteUserData: async (userId) => {
-        const { deleted, passedOn } = await leaveEveryPool(db, userId);
+        const { deleted, passedOn, emails } = await leaveEveryPool(db, userId, queue);
         for (const poolId of deleted) {
           logger.info({ event: 'pool.deleted', poolId });
         }
         for (const poolId of passedOn) {
           logger.info({ event: 'pool.admin_passed_on', poolId });
         }
+        logEmails(logger, emails);
       },
     });
     sessions = authenticateWith(auth);
@@ -132,11 +138,7 @@ export async function buildApp(options: AppOptions) {
   await app.register(invitations, {
     prefix: '/api/v1',
     db,
-    queue: poolEmailQueue({
-      app: service,
-      topic: topics.requests,
-      site: signIn?.config.AUTH_URL,
-    }),
+    queue,
     personOf: async (request) => (await sessions?.(request))?.id,
   });
   await app.ready();
