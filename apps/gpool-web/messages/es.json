@@ -11,8 +11,11 @@
   },
   "nav": {
     "label": "Principal",
-    "home": "Inicio",
-    "account": "Cuenta",
+    "toggle": "Barra lateral",
+    "matches": "Partidos",
+    "picks": "Pronósticos",
+    "standings": "Clasificación",
+    "pool": "Porra",
     "breadcrumbs": "Ruta de navegación"
   },
   "accountMenu": {
@@ -28,8 +31,46 @@
     "title": "Gpool",
     "what": "Una porra de fútbol para amigos, familias y oficinas.",
     "signIn": "Entrar",
-    "signUp": "Crear una cuenta",
-    "account": "Tu cuenta"
+    "signUp": "Crear una cuenta"
+  },
+  "pools": {
+    "title": "Tus porras",
+    "switch": "Cambiar de porra",
+    "close": "Cerrar",
+    "make": "Crear una porra",
+    "admin": "Admin",
+    "members": "{count, plural, one {Un miembro} other {# miembros}}",
+    "emptyTitle": "Aún no tienes porras",
+    "emptyText": "Crea una para tus amigos, tu familia o tu oficina. Sigue una competición, como la próxima Eurocopa."
+  },
+  "poolForm": {
+    "name": "Nombre de la porra",
+    "nameHint": "Como La oficina, o La comida del domingo",
+    "competition": "La competición que sigue",
+    "make": "Crear la porra",
+    "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "closed": "A esa competición ya no le quedan partidos. Elige otra.",
+    "tooMany": "Estás en tantas porras como puede tener una persona.",
+    "emptyTitle": "Aún no hay competiciones que seguir",
+    "emptyText": "Una porra necesita una competición con partidos por jugar, y ahora Gpool no tiene ninguna. Vuelve pronto."
+  },
+  "pool": {
+    "others": "y {count} más",
+    "history": "Historial",
+    "allChanges": "Todos los cambios"
+  },
+  "history": {
+    "title": "Historial",
+    "what": "Esta lista la escribe la app. Nadie puede cambiarla, tampoco los admins.",
+    "older": "Cambios anteriores",
+    "poolMade": "{name} creó la porra.",
+    "poolMadeBySomeone": "Creó la porra alguien que ya no está en Gpool."
+  },
+  "places": {
+    "emptyTitle": "Aún no hay nada aquí",
+    "matches": "Aquí saldrá cada ronda, con tus pronósticos y tus puntos.",
+    "picks": "Aquí irán tus pronósticos, con la hora a la que se cierra cada uno.",
+    "standings": "Aquí saldrá toda la gente de la porra, de más a menos puntos."
   },
   "problems": {
     "wrongCredentials": "El correo o la contraseña no son correctos.",
@@ -249,7 +290,8 @@
     "deleteQuestion": "¿Borrar {season} con todo lo que tiene?",
     "deleteForGood": "Borrarla para siempre",
     "keep": "Dejarla",
-    "deleteFailed": "No se ha borrado nada. Vuelve a intentarlo en un momento."
+    "deleteFailed": "No se ha borrado nada. Vuelve a intentarlo en un momento.",
+    "hasPools": "Ya hay porras que siguen esta temporada, así que se queda."
   },
   "pasteList": {
     "check": "Revisar la lista",

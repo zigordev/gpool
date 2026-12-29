@@ -1,0 +1,79 @@
+'use client';
+
+import { Alert, Button, RadioCard, RadioGroup, TextField } from '@zigordev/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useRouter } from '../../../../i18n/navigation.ts';
+import { problemCode } from '../../../../lib/api-problems.ts';
+import { browserApi } from '../../../../lib/browser-api.ts';
+import { useFieldError } from '../../../../lib/field-errors.ts';
+import { poolFields, zodResolver } from '../../../../lib/forms.ts';
+import { longestPoolName, type OpenSeason, poolPath } from '../../../../lib/pools.ts';
+import { titleOf } from '../../../../lib/seasons.ts';
+import styles from '../../forms.module.css';
+
+export interface MakePoolProps {
+  readonly seasons: readonly Pick<OpenSeason, 'id' | 'name' | 'competition'>[];
+}
+
+export function MakePool({ seasons }: MakePoolProps) {
+  const t = useTranslations('poolForm');
+  const locale = useLocale();
+  const fieldError = useFieldError();
+  const router = useRouter();
+  const create = browserApi.useMutation('post', '/api/v1/pools');
+  const [failure, setFailure] = useState<string | null>(null);
+  const [starting] = useState({ name: '', seasonId: seasons[0]?.id ?? '' });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(poolFields), defaultValues: starting });
+
+  const make = handleSubmit(async (body) => {
+    setFailure(null);
+    try {
+      const pool = await create.mutateAsync({ body });
+      router.push(poolPath(pool.shortId));
+      router.refresh();
+    } catch (error) {
+      const code = problemCode(error);
+      if (code === 'request.invalid') {
+        setFailure(t('closed'));
+        router.refresh();
+      } else {
+        setFailure(code === 'pool.too_many' ? t('tooMany') : t('failed'));
+      }
+    }
+  });
+
+  return (
+    <form className={styles.form} onSubmit={make} noValidate>
+      <TextField
+        label={t('name')}
+        description={t('nameHint')}
+        maxLength={longestPoolName}
+        autoComplete="off"
+        error={fieldError(errors.name?.message)}
+        {...register('name')}
+      />
+      <RadioGroup label={t('competition')}>
+        {seasons.map((season) => (
+          <RadioCard
+            key={season.id}
+            value={season.id}
+            defaultChecked={season.id === starting.seasonId}
+            {...register('seasonId')}
+          >
+            {titleOf(season, locale)}
+          </RadioCard>
+        ))}
+      </RadioGroup>
+      <Button type="submit" loading={isSubmitting}>
+        {t('make')}
+      </Button>
+      {failure === null ? null : <Alert tone="danger">{failure}</Alert>}
+    </form>
+  );
+}

@@ -28,7 +28,7 @@ export function SignUpForm() {
   });
 
   const submit = handleSubmit(async (values) => {
-    const problem = await signUp(getAuthClient(), values, localized('/account'));
+    const problem = await signUp(getAuthClient(), values, localized('/'));
     setSent(problem === null);
     setMessage(problem === null ? null : problemText(problem, t('failed')));
   });

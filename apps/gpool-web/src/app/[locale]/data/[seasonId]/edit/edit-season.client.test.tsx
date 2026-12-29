@@ -93,4 +93,15 @@ describe('deleting a season', () => {
     expect(api.remove).toHaveBeenCalledWith(path);
     expect(router.refresh).toHaveBeenCalled();
   });
+
+  it('says that pools follow it, and keeps it', async () => {
+    api.remove.mockRejectedValue({ status: 409, code: 'season.has_pools' });
+    await render(<DeleteSeason id={euro.id} title="EURO 2028" />);
+
+    await userEvent.click(page.getByRole('button', { name: t('seasonForm.delete') }));
+    await userEvent.click(page.getByRole('button', { name: t('seasonForm.deleteForGood') }));
+
+    await expect.element(page.getByText(t('seasonForm.hasPools'))).toBeVisible();
+    expect(router.push).not.toHaveBeenCalled();
+  });
 });

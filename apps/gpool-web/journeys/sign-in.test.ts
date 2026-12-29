@@ -38,7 +38,7 @@ afterAll(async () => {
 });
 
 describe('the journey', () => {
-  it('signs in, sees the account and signs out, and each page keeps within the speed budget', async () => {
+  it('signs in, opens the account and signs out, and each page keeps within the speed budget', async () => {
     const context = await (browser as Browser).newContext({ locale: 'en' });
     await context.addInitScript(watchSpeed);
     const page = await context.newPage();
@@ -50,10 +50,14 @@ describe('the journey', () => {
         speeds['/sign-in'] = await speedOf(page);
         await sendSignIn(page);
 
-        await page.getByRole('heading', { level: 1, name: t('account.title') }).waitFor();
-        await page.getByText(t('account.who', { name: ada.name, email: ada.email })).waitFor();
+        await page.getByRole('heading', { level: 1, name: t('pools.title') }).waitFor();
         const menu = page.getByRole('button', { name: t('accountMenu.label', { name: ada.name }) });
         const signOut = page.getByRole('menuitem', { name: t('account.signOut') });
+        await menu.click();
+        await page.getByRole('menuitem', { name: t('accountMenu.settings') }).click();
+        await page.getByRole('heading', { level: 1, name: t('account.title') }).waitFor();
+        await page.getByText(t('account.who', { name: ada.name, email: ada.email })).waitFor();
+        await signOut.waitFor({ state: 'hidden' });
         await menu.click();
         await signOut.waitFor();
         expect(await page.getByRole('menuitem', { name: t('accountMenu.data') }).count()).toBe(0);

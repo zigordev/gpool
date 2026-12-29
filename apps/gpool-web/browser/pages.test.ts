@@ -18,6 +18,7 @@ import {
   chromium,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { poolPath } from '../src/lib/pools.ts';
 import {
   type MatchesReading,
   matchPath,
@@ -26,6 +27,7 @@ import {
   type TeamsReading,
   teamPath,
 } from '../src/lib/seasons.ts';
+import { family, firstMembers, office, officeMade, openSeasons } from '../test/pools.ts';
 import {
   euro,
   final,
@@ -110,7 +112,14 @@ const forKeepers = new Map<string, unknown>([
   [`/api/v1/matches/${final.id}`, finalDetail],
 ]);
 
-type Visitor = 'nobody' | 'person' | 'keeper';
+const forMembers = new Map<string, unknown>([
+  [`/api/v1/pools/${office.id}/members`, { items: firstMembers }],
+  [`/api/v1/pools/${office.id}/changes`, { items: [officeMade], nextCursor: 'older' }],
+  [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
+  [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
+]);
+
+type Visitor = 'nobody' | 'newcomer' | 'person' | 'keeper';
 
 interface Visit {
   readonly path: string;
@@ -120,11 +129,20 @@ interface Visit {
 
 const visits: readonly Visit[] = [
   { path: '/', as: 'nobody', status: 200 },
-  { path: '/', as: 'person', status: 200 },
   { path: '/sign-in', as: 'nobody', status: 200 },
   { path: '/sign-up', as: 'nobody', status: 200 },
   { path: '/two-factor', as: 'nobody', status: 200 },
   { path: '/account', as: 'person', status: 200 },
+  { path: '/pools', as: 'newcomer', status: 200 },
+  { path: '/pools', as: 'person', status: 200 },
+  { path: '/pools/new', as: 'newcomer', status: 200 },
+  { path: '/pools/new', as: 'person', status: 200 },
+  { path: poolPath(office.shortId), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/matches'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/picks'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/history'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId), as: 'newcomer', status: 404 },
   { path: '/data', as: 'keeper', status: 200 },
   { path: '/data', as: 'person', status: 404 },
   { path: '/data/new', as: 'keeper', status: 200 },
@@ -155,6 +173,7 @@ const schemes = ['light', 'dark'] as const;
 
 const streams = new Set<ServerResponse>();
 let seasons = [euro, league];
+let pools = [office, family];
 
 let api: Server;
 let app: ChildProcess;
@@ -166,8 +185,8 @@ async function streamOpened(): Promise<void> {
   await expect.poll(() => streams.size, { timeout: 10_000, interval: 50 }).toBe(1);
 }
 
-function announce(): void {
-  const change = { channel: 'seasons', changes: [{ type: 'season.updated', id: euro.id }] };
+function announce(channel: string, type: string, id: string): void {
+  const change = { channel, changes: [{ type, id }] };
   for (const stream of streams) {
     stream.write(`event: change\ndata: ${JSON.stringify(change)}\n\n`);
   }
@@ -189,6 +208,7 @@ function standInApi(): Server {
     const path = new URL(request.url ?? '/', 'http://stand-in').pathname;
     const cookies = request.headers.cookie ?? '';
     const signedIn = cookies.includes(`${sessionCookie}=`);
+    const newcomer = cookies.includes(`${sessionCookie}=newcomer`);
     const keeper = cookies.includes(`${sessionCookie}=keeper`);
     if (path === '/api/auth/get-session') {
       answer(response, signedIn ? session : null);
@@ -199,18 +219,24 @@ function standInApi(): Server {
       answer(response, { status: 'ok' });
     } else if (path === '/api/v1/me' && signedIn) {
       answer(response, { ...session.user, keeper });
-    } else if (path === '/api/v1/live' && keeper) {
+    } else if (path === '/api/v1/live' && signedIn) {
       response.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
       });
       response.write(': ready\n\n');
-      if (cookies.includes(`${sessionCookie}=keeper-who-stays`)) {
+      if (cookies.includes('-who-stays')) {
         streams.add(response);
         response.on('close', () => streams.delete(response));
       } else {
         response.end();
       }
+    } else if (path === '/api/v1/pools' && signedIn) {
+      answer(response, { items: newcomer ? [] : pools });
+    } else if (path === '/api/v1/open-seasons' && signedIn) {
+      answer(response, { items: newcomer ? [] : openSeasons });
+    } else if (forMembers.has(path) && signedIn && !newcomer) {
+      answer(response, forMembers.get(path));
     } else if (path === '/api/v1/seasons' && keeper) {
       answer(response, { items: seasons.map(listed), nextCursor: 'older' });
     } else if (forKeepers.has(path) && keeper) {
@@ -454,14 +480,15 @@ describe('the main navigation', () => {
     await context.addCookies([{ name: sessionCookie, value: 'stand-in', url: base }]);
     const page = await context.newPage();
     try {
-      await page.goto(`${base}/account`, { waitUntil: 'networkidle' });
+      const matches = `${base}${poolPath(office.shortId, '/matches')}`;
+      await page.goto(matches, { waitUntil: 'networkidle' });
 
       const t = textsIn('en');
       const nav = page.getByRole('navigation', { name: t('nav.label') });
       const box = await nav.boundingBox();
       expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(844);
       expect(
-        await nav.getByRole('link', { name: t('nav.account') }).getAttribute('aria-current')
+        await nav.getByRole('link', { name: t('nav.matches') }).getAttribute('aria-current')
       ).toBe('page');
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => document.activeElement?.textContent)).toBe(
@@ -470,15 +497,85 @@ describe('the main navigation', () => {
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map((violation) => violation.id)).toEqual([]);
 
-      await nav.getByRole('link', { name: t('nav.home') }).click();
-      await page.waitForURL(`${base}/`);
+      await nav.getByRole('link', { name: t('nav.pool') }).click();
+      await page.waitForURL(`${base}${poolPath(office.shortId)}`);
       await page.waitForFunction(
         (name) =>
           document.querySelector('[aria-current="page"] .ds-app-nav__label')?.textContent === name,
-        t('nav.home')
+        t('nav.pool')
       );
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the pool switcher', () => {
+  it('moves a phone to another pool, which the start page opens from then on, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'light',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/es`, { waitUntil: 'networkidle' });
+      expect(page.url()).toBe(`${base}/es${poolPath(office.shortId)}`);
+
+      const t = textsIn('es');
+      await page.getByRole('button', { name: `${t('pools.switch')}: ${office.name}` }).click();
+      const sheet = page.getByRole('dialog', { name: t('pools.title') });
+      await sheet.waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+
+      await sheet.getByRole('link', { name: family.name }).click();
+      await page.getByRole('button', { name: `${t('pools.switch')}: ${family.name}` }).waitFor();
+      expect(page.url()).toBe(`${base}/es${poolPath(family.shortId)}`);
+      await expect
+        .poll(async () => (await context.cookies()).find((c) => c.name === 'gpool.last-pool'))
+        .toMatchObject({ value: family.shortId, sameSite: 'Lax' });
+
+      await page.goto(`${base}/es`, { waitUntil: 'networkidle' });
+      expect(page.url()).toBe(`${base}/es${poolPath(family.shortId)}`);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('leaves the top bar on one line, whatever the name of the pool and the width of the phone', async () => {
+    pools = [{ ...office, name: 'La porra de la oficina de la tercera planta' }];
+    const context = await watchedContext({ locale: 'es' });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    try {
+      for (const width of [320, 390, 600, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`${base}/es${poolPath(office.shortId)}`, { waitUntil: 'networkidle' });
+
+        const middles = await page.locator('.ds-top-bar :is(a, button)').evaluateAll((controls) =>
+          controls
+            .map((control) => control.getBoundingClientRect())
+            .filter((box) => box.width > 0)
+            .map((box) => Math.round(box.y + box.height / 2))
+        );
+        expect(middles).toHaveLength(4);
+        expect(new Set(middles).size).toBe(1);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+        ).toBe(true);
+      }
+    } finally {
+      pools = [office, family];
       await context.close();
     }
   });
@@ -671,6 +768,28 @@ describe('the matches', () => {
 });
 
 describe('live updates', () => {
+  it('show a pool that the person made in another window, through the proxy', async () => {
+    pools = [office];
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/pools`, { waitUntil: 'domcontentloaded' });
+      await streamOpened();
+      expect(await page.getByText(family.name).count()).toBe(0);
+
+      pools = [family, office];
+      announce(`person:${session.user.id}`, 'pool.created', family.id);
+
+      await page.getByText(family.name).waitFor({ timeout: 10_000 });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      pools = [office, family];
+      closeStreams();
+      await context.close();
+    }
+  });
+
   it('refresh the competition data when the API says that a season changed, through the proxy, and keep its title', async () => {
     const context = await watchedContext({ locale: 'en' });
     await context.addCookies([{ name: sessionCookie, value: 'keeper-who-stays', url: base }]);
@@ -688,7 +807,7 @@ describe('live updates', () => {
       });
 
       seasons = [{ ...euro, name: '2032' }];
-      announce();
+      announce('seasons', 'season.updated', euro.id);
 
       await page.getByText('European Championship 2032').waitFor({ timeout: 10_000 });
       await page.waitForTimeout(500);
@@ -716,7 +835,7 @@ describe('live updates', () => {
       expect(await goals.inputValue()).toBe('0');
 
       forKeepers.set(address, { ...openerDetail, kickOff: '2026-06-12T20:15:00.000Z' });
-      announce();
+      announce('seasons', 'season.updated', euro.id);
       await page.getByText('20:15').waitFor({ timeout: 10_000 });
       expect(await goals.inputValue()).toBe('0');
 
@@ -725,7 +844,7 @@ describe('live updates', () => {
         ...openerDetail,
         result: { ...result, afterNinetyMinutes: { home: 3, away: 1 } },
       });
-      announce();
+      announce('seasons', 'season.updated', euro.id);
       await page.getByRole('button', { name: t('result.remove') }).waitFor({ timeout: 10_000 });
       expect(await goals.inputValue()).toBe('3');
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);

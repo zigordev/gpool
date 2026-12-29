@@ -233,5 +233,67 @@ export const results = pgTable(
   ]
 );
 
+export const pools = pgTable(
+  'pools',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    shortId: text().notNull(),
+    name: text().notNull(),
+    seasonId: uuid()
+      .notNull()
+      .references(() => seasons.id),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('pools_short_id_key').on(table.shortId),
+    index('pools_season_id_idx').on(table.seasonId),
+  ]
+);
+
+export const poolRoles = ['admin', 'member'] as const;
+
+export const poolMembers = pgTable(
+  'pool_members',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    poolId: uuid()
+      .notNull()
+      .references(() => pools.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text({ enum: poolRoles }).notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('pool_members_role_known', sql`${table.role} in ('admin', 'member')`),
+    unique('pool_members_pool_id_user_id_key').on(table.poolId, table.userId),
+    index('pool_members_user_id_idx').on(table.userId),
+  ]
+);
+
+export const poolChangeKinds = ['pool_made'] as const;
+
+export const poolChanges = pgTable(
+  'pool_changes',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    poolId: uuid()
+      .notNull()
+      .references(() => pools.id, { onDelete: 'cascade' }),
+    kind: text({ enum: poolChangeKinds }).notNull(),
+    actorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('pool_changes_kind_known', sql`${table.kind} in ('pool_made')`),
+    index('pool_changes_pool_id_created_at_idx').on(table.poolId, table.createdAt, table.id),
+    index('pool_changes_actor_id_idx').on(table.actorId),
+  ]
+);
+
 export * from '@zigordev/auth/drizzle';
 export { eventsOutbox, handledEvents } from '@zigordev/events';

@@ -25,8 +25,8 @@ import {
 } from '../../../../lib/seasons.ts';
 import { seasonOf } from '../../../../lib/seasons-api.ts';
 import page from '../../layout.module.css';
+import { LivePage } from '../../live-page.client.tsx';
 import styles from '../data.module.css';
-import { LiveSeasons } from '../live-seasons.client.tsx';
 import { MatchList } from '../match-list.tsx';
 import { trail } from '../trail.tsx';
 
@@ -139,7 +139,7 @@ export default async function SeasonPage({ params }: SeasonPageProps) {
 
   return (
     <>
-      <LiveSeasons />
+      <LivePage />
       <PageHeader
         breadcrumbs={await trail({ current: title })}
         title={title}

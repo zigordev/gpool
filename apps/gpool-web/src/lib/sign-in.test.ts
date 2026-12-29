@@ -106,17 +106,17 @@ describe('the other ways to sign in', () => {
     );
   });
 
-  it('signs up and sends the confirmation link to the account page', async () => {
+  it('signs up and sends the confirmation link to the page it is given', async () => {
     const { client, auth } = clientAnswering({});
 
     expect(
-      await signUp(auth, { name: 'Ada', email: 'ada@example.com', password: 'p' }, '/es/account')
+      await signUp(auth, { name: 'Ada', email: 'ada@example.com', password: 'p' }, '/es')
     ).toBeNull();
     expect(client.signUp.email).toHaveBeenCalledWith({
       name: 'Ada',
       email: 'ada@example.com',
       password: 'p',
-      callbackURL: '/es/account',
+      callbackURL: '/es',
     });
     expect(
       await signUp(
@@ -126,7 +126,7 @@ describe('the other ways to sign in', () => {
           email: '',
           password: '',
         },
-        '/account'
+        '/'
       )
     ).toBe('failed');
   });
@@ -144,7 +144,7 @@ describe('the second factor', () => {
       code: 'abcde-fghij',
       trustDevice: false,
     });
-    expect(go).toHaveBeenCalledWith('/account');
+    expect(go).toHaveBeenCalledWith('/');
     expect(
       await verifyCode(
         clientAnswering({ totp: failed('INVALID_CODE') }).auth,

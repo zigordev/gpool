@@ -6,7 +6,7 @@ import { Link } from '../../../../../../lib/link.ts';
 import { roundNames } from '../../../../../../lib/round-names.ts';
 import { groupsOf, matchPath } from '../../../../../../lib/seasons.ts';
 import { matchOf, playersOf } from '../../../../../../lib/seasons-api.ts';
-import { LiveSeasons } from '../../../live-seasons.client.tsx';
+import { LivePage } from '../../../../live-page.client.tsx';
 import { matchTitle } from '../../../match-title.ts';
 import { trail } from '../../../trail.tsx';
 import { EnterResult, RemoveResult } from './enter-result.client.tsx';
@@ -65,7 +65,7 @@ export default async function MatchPage({ params }: MatchPageProps) {
 
   return (
     <>
-      <LiveSeasons />
+      <LivePage />
       <PageHeader
         breadcrumbs={await trail({ season, round, current: title })}
         title={title}

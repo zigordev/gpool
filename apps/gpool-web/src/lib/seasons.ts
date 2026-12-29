@@ -1,7 +1,7 @@
 import type { operations } from 'gpool-api-client';
 import type { Locale } from '../i18n/locales.ts';
 
-type AnswerOf<
+export type AnswerOf<
   Operation extends { readonly responses: { readonly 200: { readonly content: unknown } } },
 > = Operation['responses'][200]['content'] extends { readonly 'application/json': infer Body }
   ? Body

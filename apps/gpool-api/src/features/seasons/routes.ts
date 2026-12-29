@@ -100,13 +100,13 @@ export const seasons: ApiPlugin<SeasonsOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Delete a season',
-        description: `Deletes the season with everything in it, and its competition when no other season is left. ${forKeeper}`,
+        description: `Deletes the season with everything in it, and its competition when no other season is left. A season that a pool follows stays. ${forKeeper}`,
         tags,
         operationId: 'deleteSeason',
         params: seasonParams,
         response: {
           204: z.null().describe('The season is deleted.'),
-          ...problemResponses(400, 401, 403, 404),
+          ...problemResponses(400, 401, 403, 404, 409),
         },
       },
     },

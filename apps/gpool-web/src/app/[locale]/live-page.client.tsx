@@ -1,9 +1,9 @@
 'use client';
 
 import { useLiveUpdates } from '@zigordev/live/react';
-import { useRouter } from '../../../i18n/navigation.ts';
+import { useRouter } from '../../i18n/navigation.ts';
 
-export function LiveSeasons() {
+export function LivePage() {
   const router = useRouter();
   const refresh = () => router.refresh();
   useLiveUpdates({ onChange: refresh, onResync: refresh });

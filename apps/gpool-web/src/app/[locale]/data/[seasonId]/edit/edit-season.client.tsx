@@ -116,6 +116,7 @@ export function DeleteSeason({ id, title }: DeleteSeasonProps) {
         failed: t('deleteFailed'),
       }}
       onConfirm={deleteIt}
+      refusalOf={(error) => (problemCode(error) === 'season.has_pools' ? t('hasPools') : undefined)}
     />
   );
 }

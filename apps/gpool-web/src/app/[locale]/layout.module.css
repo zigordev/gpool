@@ -1,5 +1,19 @@
+.bar {
+  flex-wrap: nowrap;
+}
+
+.bar > :last-child {
+  flex: none;
+}
+
 .logo {
   flex: none;
+}
+
+@media (width < 37.5rem) {
+  .notOnPhones {
+    display: none;
+  }
 }
 
 .page {

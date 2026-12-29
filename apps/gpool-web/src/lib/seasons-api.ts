@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { found } from './answers.ts';
 import { getLogger } from './logger.ts';
 import type {
   MatchDetail,
@@ -9,21 +10,6 @@ import type {
   TeamDetail,
 } from './seasons.ts';
 import { serverApi } from './server-api.ts';
-
-interface Answer<Data> {
-  readonly data?: Data | undefined;
-  readonly response: Response;
-}
-
-function found<Data>({ data, response }: Answer<Data>, what: string): Data {
-  if (response.status === 404 || response.status === 400) {
-    notFound();
-  }
-  if (data === undefined) {
-    throw new Error(`the API answered ${response.status} for ${what}`);
-  }
-  return data;
-}
 
 export async function seasonsPage(cursor: string | undefined): Promise<SeasonsPage | undefined> {
   try {

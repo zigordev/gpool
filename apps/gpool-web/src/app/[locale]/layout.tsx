@@ -1,7 +1,7 @@
 import '@fontsource-variable/mona-sans/wdth.css';
 import '@fontsource-variable/jetbrains-mono';
 import '@zigordev/ui/ui.css';
-import { AppShell, LinkButton, type Place, TopBar } from '@zigordev/ui';
+import { AppShell, LinkButton, sideNavCookie, sideNavOpen, TopBar } from '@zigordev/ui';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -15,10 +15,13 @@ import { environmentOf, getConfig } from '../../lib/config.ts';
 import { signedInKeeper } from '../../lib/keeper.ts';
 import { Link } from '../../lib/link.ts';
 import { modeCookie, modeFrom } from '../../lib/mode.ts';
+import { signedInPools } from '../../lib/pools-api.ts';
+import { titleOf } from '../../lib/seasons.ts';
 import { Account } from './account-menu.client.tsx';
 import { Languages } from './language-selector.client.tsx';
 import styles from './layout.module.css';
 import { Navigation } from './navigation.client.tsx';
+import { PoolSwitcher } from './pool-switcher.client.tsx';
 import { Providers } from './providers.tsx';
 import { Rum } from './rum.client.tsx';
 
@@ -42,17 +45,15 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   const timeZone = await getTimeZone();
   const app = await getTranslations('app');
   const language = await getTranslations('language');
-  const nav = await getTranslations('nav');
+  const home = await getTranslations('home');
   const accountMenu = await getTranslations('accountMenu');
   const account = await getTranslations('account');
-  const mode = modeFrom((await cookies()).get(modeCookie)?.value);
+  const jar = await cookies();
+  const mode = modeFrom(jar.get(modeCookie)?.value);
   const user = await signedInUser();
-  const keeper = user !== null && (await signedInKeeper());
+  const [keeper, pools] = await Promise.all([user !== null && signedInKeeper(), signedInPools()]);
+  const inPools = pools.length > 0;
   const languages = { en: language('en'), es: language('es') };
-  const places = [
-    { href: '/', label: nav('home'), icon: 'house' },
-    { href: '/account', label: nav('account'), icon: 'circle-user' },
-  ] satisfies Place[];
   const config = getConfig();
   return (
     <html lang={locale} data-product="gpool" data-mode={mode}>
@@ -70,21 +71,40 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             skipLinkLabel={app('skipToContent')}
             topBar={
               <TopBar
+                className={styles.bar}
                 start={
-                  <LinkButton
-                    render={<Link href="/" />}
-                    variant="ghost"
-                    tone="neutral"
-                    aria-label={app('home')}
-                  >
-                    <img className={styles.logo} src="/icon.svg" alt="" width={24} height={24} />
-                    {app('name')}
-                  </LinkButton>
+                  <>
+                    <LinkButton
+                      render={<Link href="/" />}
+                      variant="ghost"
+                      tone="neutral"
+                      aria-label={app('home')}
+                    >
+                      <img className={styles.logo} src="/icon.svg" alt="" width={24} height={24} />
+                      <span className={inPools ? styles.notOnPhones : undefined}>
+                        {app('name')}
+                      </span>
+                    </LinkButton>
+                    {inPools ? (
+                      <PoolSwitcher
+                        pools={pools.map(({ shortId, name, season, role }) => ({
+                          shortId,
+                          name,
+                          competition: titleOf(season, locale),
+                          admin: role === 'admin',
+                        }))}
+                      />
+                    ) : null}
+                  </>
                 }
                 end={
                   <>
                     <Languages locale={locale} label={language('label')} names={languages} />
-                    {user === null ? null : (
+                    {user === null ? (
+                      <LinkButton render={<Link href="/sign-in" />} variant="ghost" size="sm">
+                        {home('signIn')}
+                      </LinkButton>
+                    ) : (
                       <Account
                         name={user.name}
                         email={user.email}
@@ -108,7 +128,14 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
                 }
               />
             }
-            nav={<Navigation label={nav('label')} places={places} />}
+            nav={
+              inPools ? (
+                <Navigation
+                  pools={pools.map(({ shortId }) => shortId)}
+                  open={sideNavOpen(jar.get(sideNavCookie)?.value)}
+                />
+              ) : null
+            }
           >
             <div className={styles.page}>
               <Providers>{children}</Providers>

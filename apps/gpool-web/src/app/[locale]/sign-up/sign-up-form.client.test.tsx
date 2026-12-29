@@ -53,7 +53,7 @@ describe('the sign-up form', () => {
       name: 'Ada',
       email: 'ada@example.com',
       password: 'correct horse battery',
-      callbackURL: '/account',
+      callbackURL: '/',
     });
   });
 

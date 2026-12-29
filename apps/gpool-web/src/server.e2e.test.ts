@@ -11,6 +11,7 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { office } from '../test/pools.ts';
 import { asHtml, textsIn } from '../test/texts.ts';
 
 interface Attribute {
@@ -31,6 +32,7 @@ const folder = fileURLToPath(new URL('..', import.meta.url));
 const next = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const sessionPath = '/api/auth/get-session';
 const accountPath = '/api/v1/me';
+const poolsPath = '/api/v1/pools?limit=100';
 const userId = '01938c2e-0000-7000-8000-000000000001';
 const madeAt = '2026-12-28T10:00:00.000Z';
 const session = {
@@ -51,6 +53,10 @@ const session = {
     updatedAt: madeAt,
   },
 };
+const bodyOf = new Map<string | undefined, unknown>([
+  [accountPath, { keeper: true }],
+  [poolsPath, { items: [office] }],
+]);
 let api: Server;
 let receiver: Server;
 let child: ChildProcess | undefined;
@@ -76,8 +82,7 @@ beforeEach(async () => {
     });
     response.writeHead(200, { 'content-type': 'application/json' });
     const asksWho = request.url?.startsWith(sessionPath) === true;
-    const account = request.url === accountPath ? { keeper: true } : { status: 'ok' };
-    response.end(JSON.stringify(asksWho ? session : account));
+    response.end(JSON.stringify(asksWho ? session : (bodyOf.get(request.url) ?? { status: 'ok' })));
   });
   receiver = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -244,23 +249,25 @@ describe('the web app as a process', () => {
     });
   }, 60_000);
 
-  it('asks the API once who is signed in and once who the keeper is, and carries the trace of the page into both calls', async () => {
+  it('asks the API once who is signed in, who the keeper is and which pools there are, and carries the trace of the page into each call', async () => {
     const server = await start({ OTEL_SERVICE_NAME: 'gpool-web' });
     await ready(server);
 
     const headers = { cookie: 'gpool.session_token=stand-in' };
-    const html = await (await fetch(`${server.base}/`, { headers })).text();
+    const html = await (await fetch(`${server.base}/pools`, { headers })).text();
     const made = () => spans().filter((span) => span.kind === clientKind);
-    await until(() => made().length > 1, 15);
+    await until(() => made().length > 2, 15);
 
-    const page = spans().find((span) => span.kind === serverKind && span.name === 'GET /[locale]');
+    const name = 'GET /[locale]/pools';
+    const page = spans().find((span) => span.kind === serverKind && span.name === name);
     const asked = calls.filter((entry) => entry.path !== '/health');
-    expect(html).toContain(`>${asHtml(textsIn('en')('home.account'))}</a>`);
+    expect(html).toContain('href="/p/k7qp4dxm"');
     expect(page).toBeDefined();
-    expect(made().map((span) => span.traceId)).toEqual([page?.traceId, page?.traceId]);
-    expect(asked.map((entry) => entry.path)).toEqual([
+    expect(made().map((span) => span.traceId)).toEqual(made().map(() => page?.traceId));
+    expect(asked.map((entry) => entry.path).sort()).toEqual([
       expect.stringContaining(sessionPath),
       accountPath,
+      poolsPath,
     ]);
     for (const { traceparent } of asked) {
       expect(traceparent).toContain(page?.traceId);

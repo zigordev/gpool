@@ -5,7 +5,7 @@ import { Link } from '../../../../../../lib/link.ts';
 import { roundNames } from '../../../../../../lib/round-names.ts';
 import { matchPath, roundPath } from '../../../../../../lib/seasons.ts';
 import { roundOf } from '../../../../../../lib/seasons-api.ts';
-import { LiveSeasons } from '../../../live-seasons.client.tsx';
+import { LivePage } from '../../../../live-page.client.tsx';
 import { MatchList } from '../../../match-list.tsx';
 import { trail } from '../../../trail.tsx';
 
@@ -27,7 +27,7 @@ export default async function RoundPage({ params }: RoundPageProps) {
 
   return (
     <>
-      <LiveSeasons />
+      <LivePage />
       <PageHeader
         breadcrumbs={await trail({ season, current: title })}
         title={title}

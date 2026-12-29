@@ -1,8 +1,8 @@
 import type { UseLiveUpdatesOptions } from '@zigordev/live/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '../../../../test/render.tsx';
-import { euro } from '../../../../test/seasons.ts';
-import { LiveSeasons } from './live-seasons.client.tsx';
+import { cleanup, render } from '../../../test/render.tsx';
+import { euro } from '../../../test/seasons.ts';
+import { LivePage } from './live-page.client.tsx';
 
 const live = vi.hoisted(() => ({ options: undefined as UseLiveUpdatesOptions | undefined }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -13,16 +13,16 @@ vi.mock('@zigordev/live/react', () => ({
     return 'open';
   },
 }));
-vi.mock('../../../i18n/navigation.ts', () => ({ useRouter: () => router }));
+vi.mock('../../i18n/navigation.ts', () => ({ useRouter: () => router }));
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
-describe('the live seasons', () => {
-  it('ask for the page again on each change, and after a gap, and show nothing', async () => {
-    const container = await render(<LiveSeasons />);
+describe('a live page', () => {
+  it('is asked for again on each change, and after a gap, and shows nothing of its own', async () => {
+    const container = await render(<LivePage />);
     expect(container.innerHTML).toBe('');
     expect(router.refresh).not.toHaveBeenCalled();
 

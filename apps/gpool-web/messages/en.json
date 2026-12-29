@@ -11,8 +11,11 @@
   },
   "nav": {
     "label": "Main",
-    "home": "Home",
-    "account": "Account",
+    "toggle": "Sidebar",
+    "matches": "Matches",
+    "picks": "Picks",
+    "standings": "Standings",
+    "pool": "Pool",
     "breadcrumbs": "Breadcrumb"
   },
   "accountMenu": {
@@ -28,8 +31,46 @@
     "title": "Gpool",
     "what": "A football pool for friends, families and offices.",
     "signIn": "Sign in",
-    "signUp": "Sign up",
-    "account": "Your account"
+    "signUp": "Sign up"
+  },
+  "pools": {
+    "title": "Your pools",
+    "switch": "Switch pool",
+    "close": "Close",
+    "make": "Make a pool",
+    "admin": "Admin",
+    "members": "{count, plural, one {One member} other {# members}}",
+    "emptyTitle": "No pool yet",
+    "emptyText": "Make one for your friends, your family or your office. It follows a competition, such as the next European Championship."
+  },
+  "poolForm": {
+    "name": "Name of the pool",
+    "nameHint": "Such as The office, or Sunday lunch",
+    "competition": "The competition it follows",
+    "make": "Make the pool",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "closed": "That competition has no match left to play. Choose another one.",
+    "tooMany": "You are in as many pools as one person can be in.",
+    "emptyTitle": "No competition to follow yet",
+    "emptyText": "A pool needs a competition with matches still to play, and Gpool has none right now. Come back soon."
+  },
+  "pool": {
+    "others": "and {count} more",
+    "history": "History",
+    "allChanges": "All changes"
+  },
+  "history": {
+    "title": "History",
+    "what": "The app writes this list. Nobody can edit it, admins included.",
+    "older": "Older changes",
+    "poolMade": "{name} made the pool.",
+    "poolMadeBySomeone": "Someone who has left Gpool made the pool."
+  },
+  "places": {
+    "emptyTitle": "Nothing here yet",
+    "matches": "Each round will show here, with your picks and your points.",
+    "picks": "Your picks will go here, with the time when each one locks.",
+    "standings": "Everyone in the pool will show here, from the most points to the fewest."
   },
   "problems": {
     "wrongCredentials": "The email or the password is wrong.",
@@ -249,7 +290,8 @@
     "deleteQuestion": "Delete {season} and everything in it?",
     "deleteForGood": "Delete it for good",
     "keep": "Keep it",
-    "deleteFailed": "Nothing was deleted. Try again in a moment."
+    "deleteFailed": "Nothing was deleted. Try again in a moment.",
+    "hasPools": "Pools follow this season already, so it stays."
   },
   "pasteList": {
     "check": "Check the list",

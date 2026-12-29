@@ -7,7 +7,7 @@ import {
   pageOf,
   parseSort,
 } from '@zigordev/api';
-import { breaksUnique } from '../../db/errors.ts';
+import { breaksReference, breaksUnique } from '../../db/errors.ts';
 import { toMatch } from '../matches/service.ts';
 import { toTeam } from '../teams/service.ts';
 import { tournamentPlan } from './formats.ts';
@@ -60,6 +60,10 @@ function toStages(parts: SeasonParts): Stage[] {
 
 function missing(seasonId: string): Error {
   return notFound('season.not_found', 'No season has this id.', { seasonId });
+}
+
+function hasPools(seasonId: string): Error {
+  return conflict('season.has_pools', 'A pool follows this season, so it stays.', { seasonId });
 }
 
 async function unlessTaken<T>(write: () => Promise<T>): Promise<T> {
@@ -126,8 +130,12 @@ export function seasonsService(repository: SeasonsRepository) {
       return get(seasonId);
     },
     async remove(seasonId: string): Promise<void> {
-      if (!(await repository.remove(seasonId))) {
-        throw missing(seasonId);
+      try {
+        if (!(await repository.remove(seasonId))) {
+          throw missing(seasonId);
+        }
+      } catch (error) {
+        throw breaksReference(error, 'pools_season_id_seasons_id_fk') ? hasPools(seasonId) : error;
       }
     },
   };

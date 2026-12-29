@@ -71,6 +71,13 @@
       "when": 1798484045548,
       "tag": "0009_add_matches_and_results",
       "breakpoints": false
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798492723669,
+      "tag": "0010_add_pools_with_members_and_history",
+      "breakpoints": false
     }
   ]
 }
