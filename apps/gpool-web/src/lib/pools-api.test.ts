@@ -7,6 +7,7 @@ import {
   family,
   firstMembers,
   office,
+  officeStandings,
   ruleSets as readyMade,
   toOffice,
 } from '../../test/pools.ts';
@@ -22,6 +23,7 @@ import {
   ruleSets,
   rulesOf,
   signedInPools,
+  standingsOf,
 } from './pools-api.ts';
 
 const auth = vi.hoisted(() => ({
@@ -163,6 +165,17 @@ describe('the rules', () => {
 
     answer = { status: 503, body: {} };
     await expect(rulesOf(office.id)).rejects.toThrow('the API answered 503 for the rules');
+  });
+});
+
+describe('the standings', () => {
+  it('are what the API counts, and never made up while it cannot say', async () => {
+    answer = { status: 200, body: officeStandings };
+    expect(await standingsOf(office.id)).toEqual(officeStandings);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/standings`]);
+
+    answer = { status: 503, body: {} };
+    await expect(standingsOf(office.id)).rejects.toThrow('the API answered 503 for the standings');
   });
 });
 

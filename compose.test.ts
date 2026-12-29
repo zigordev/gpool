@@ -403,9 +403,9 @@ describe('gpool-api and the broker', () => {
 describe('the keeper of the match data', () => {
   const development = parseEnv(readFileSync(`${folder}apps/gpool-api/.env.development`, 'utf8'));
 
-  it('is a made-up address on the laptop, with one for the journey, and in production the one that the owner stored', () => {
+  it('is a made-up address on the laptop, with two for the journeys, and in production the one that the owner stored', () => {
     expect(laptop.services['gpool-api']?.environment?.KEEPER_EMAILS).toBe(
-      'keeper@example.com,keeper@journeys.example'
+      'keeper@example.com,keeper@journeys.example,scorer@journeys.example'
     );
     expect(development.KEEPER_EMAILS).toBe('keeper@example.com');
     expect(production.services['gpool-api']?.environment?.KEEPER_EMAILS).toBe('');

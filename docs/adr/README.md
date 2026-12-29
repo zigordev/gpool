@@ -8,13 +8,14 @@ The decisions that shape the whole platform are not here. They are recorded once
 
 To add one, use the `write-decision-record` skill, or copy [its template](../../.claude/skills/write-decision-record/template.md) to `NNNN-short-title.md` with the next free number, and add a row here in the same pull request.
 
-| #                                                                      | Decision                                                           | Date       | Status                              |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------- | ----------------------------------- |
-| [0001](0001-gpool-starts-from-the-product-template.md)                 | Gpool starts from the product template                             | 2026-12-28 | accepted, partly superseded by 0002 |
-| [0002](0002-the-templates-examples-go-before-gpools-own-pages-come.md) | The template's examples go before Gpool's own pages come           | 2026-12-28 | accepted                            |
-| [0003](0003-the-shape-of-a-competition-is-data.md)                     | The shape of a competition is data                                 | 2026-12-28 | accepted                            |
-| [0004](0004-a-setting-names-the-keeper-of-the-match-data.md)           | A setting names the keeper of the match data                       | 2026-12-28 | accepted                            |
-| [0005](0005-only-its-members-reach-a-pool.md)                          | Only its members reach a pool, at an address that does not name it | 2026-12-29 | accepted                            |
-| [0006](0006-a-pool-has-one-invite-link-that-shows-the-pool.md)         | A pool has one invite link that shows the pool                     | 2026-12-29 | accepted, partly superseded by 0008 |
-| [0007](0007-a-pool-always-has-an-admin-and-passes-on-by-itself.md)     | A pool always has an admin, and passes on by itself                | 2026-12-29 | accepted                            |
-| [0008](0008-each-pool-keeps-its-own-rules-as-one-document.md)          | Each pool keeps its own rules, as one document                     | 2026-12-29 | accepted                            |
+| #                                                                           | Decision                                                           | Date       | Status                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------- | ----------------------------------- |
+| [0001](0001-gpool-starts-from-the-product-template.md)                      | Gpool starts from the product template                             | 2026-12-28 | accepted, partly superseded by 0002 |
+| [0002](0002-the-templates-examples-go-before-gpools-own-pages-come.md)      | The template's examples go before Gpool's own pages come           | 2026-12-28 | accepted                            |
+| [0003](0003-the-shape-of-a-competition-is-data.md)                          | The shape of a competition is data                                 | 2026-12-28 | accepted                            |
+| [0004](0004-a-setting-names-the-keeper-of-the-match-data.md)                | A setting names the keeper of the match data                       | 2026-12-28 | accepted                            |
+| [0005](0005-only-its-members-reach-a-pool.md)                               | Only its members reach a pool, at an address that does not name it | 2026-12-29 | accepted                            |
+| [0006](0006-a-pool-has-one-invite-link-that-shows-the-pool.md)              | A pool has one invite link that shows the pool                     | 2026-12-29 | accepted, partly superseded by 0008 |
+| [0007](0007-a-pool-always-has-an-admin-and-passes-on-by-itself.md)          | A pool always has an admin, and passes on by itself                | 2026-12-29 | accepted                            |
+| [0008](0008-each-pool-keeps-its-own-rules-as-one-document.md)               | Each pool keeps its own rules, as one document                     | 2026-12-29 | accepted                            |
+| [0009](0009-a-job-counts-the-points-of-a-match-again-after-every-result.md) | A job counts the points of a match again after every result        | 2026-12-29 | accepted                            |

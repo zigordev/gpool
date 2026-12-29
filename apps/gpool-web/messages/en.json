@@ -73,15 +73,20 @@
     "exactScore": "Exact score",
     "exactScoreExample": "You pick 2–1 and it ends 2–1.",
     "exactScoreInShort": "{points} for the exact score",
+    "exactScores": "Exact scores",
     "goalDifference": "Right goal difference",
     "goalDifferenceExample": "You pick 2–1 and it ends 3–2. Draws do not count here.",
     "goalDifferenceInShort": "{points} for just the right goal difference",
+    "goalDifferences": "Goal differences",
     "outcome": "Right winner or draw",
     "outcomeExample": "You pick 2–1 and it ends 3–0.",
     "outcomeInShort": "{points} for just the right winner or draw",
+    "outcomes": "Right winners",
     "points": "{points, plural, one {One point} other {# points}}",
     "inShort": "Points: {list}.",
-    "bestLine": "A pick earns only the best of these lines. The score after extra time counts, and a match decided on penalties counts as a draw."
+    "bestLine": "A pick earns only the best of these lines. The score after extra time counts, and a match decided on penalties counts as a draw.",
+    "ties": "Ties",
+    "tiesText": "More exact scores first, then more right winners. After that, members share the place."
   },
   "join": {
     "code": "Code or link",
@@ -193,11 +198,22 @@
     "someone": "Someone who has left Gpool",
     "personGone": "someone who has since left Gpool"
   },
+  "standings": {
+    "view": "View",
+    "overall": "Overall",
+    "thisRound": "This round",
+    "byPoints": "Members by points",
+    "place": "Place",
+    "member": "Member",
+    "points": "Points",
+    "ties": "Ties: more exact scores first, then more right winners.",
+    "emptyTitle": "No points yet",
+    "emptyText": "The standings start with the first result."
+  },
   "places": {
     "emptyTitle": "Nothing here yet",
     "matches": "Each round will show here, with your picks and your points.",
-    "picks": "Your picks will go here, with the time when each one locks.",
-    "standings": "Everyone in the pool will show here, from the most points to the fewest."
+    "picks": "Your picks will go here, with the time when each one locks."
   },
   "problems": {
     "wrongCredentials": "The email or the password is wrong.",

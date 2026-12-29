@@ -16,6 +16,12 @@
   }
 }
 
+@media (width >= 37.5rem) {
+  .onlyOnPhones {
+    display: none;
+  }
+}
+
 .page {
   display: flex;
   flex-direction: column;
@@ -29,6 +35,10 @@
 
 .page:has(> .columns) {
   max-inline-size: var(--ds-size-container-lg);
+}
+
+.page:has(.wide) {
+  max-inline-size: var(--ds-size-container-md);
 }
 
 .page p {
