@@ -41,6 +41,12 @@ async function walkPlaces(page: Page): Promise<void> {
     await places.getByRole('link', { name: t(place) }).click();
     await page.getByRole('heading', { level: 1, name: t(place), exact: true }).waitFor();
   }
+  await page.getByRole('link', { name: t('rules.all') }).click();
+  await page.getByRole('heading', { level: 1, name: t('rules.title') }).waitFor();
+  for (const points of [4, 3, 2]) {
+    await page.getByText(t('rules.points', { points }), { exact: true }).waitFor();
+  }
+  await places.getByRole('link', { name: t('nav.pool') }).click();
   await page.getByRole('link', { name: t('pool.allChanges') }).click();
   await page.getByRole('heading', { level: 1, name: t('history.title') }).waitFor();
   await page.getByText(made).waitFor();
@@ -82,7 +88,7 @@ describe("a pool's journey", () => {
         await page.getByText(t('pools.emptyTitle')).waitFor();
         await showing(secondWindow, async () => openYourPools(secondWindow));
 
-        await makePool(page, pool, league);
+        await makePool(page, pool, league, t('rules.fourThreeTwo'));
         const address = page.url();
         const listed = secondWindow.getByRole('link', { name: pool });
         await showing(secondWindow, async () => listed.waitFor());

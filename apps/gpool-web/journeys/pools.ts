@@ -34,11 +34,17 @@ export async function addLeague(db: pg.Client, league: string): Promise<void> {
   );
 }
 
-export async function makePool(page: Page, pool: string, league: string): Promise<void> {
+export async function makePool(
+  page: Page,
+  pool: string,
+  league: string,
+  ruleSet = t('rules.classic')
+): Promise<void> {
   const season = `${league} 2028-29`;
   await page.getByRole('link', { name: t('pools.make') }).click();
   await page.getByRole('textbox', { name: t('poolForm.name') }).fill(pool);
   await page.getByRole('radio', { name: season }).check();
+  await page.getByRole('radio', { name: ruleSet }).check();
   await page.getByRole('button', { name: t('poolForm.make') }).click();
   await page.getByRole('heading', { level: 1, name: t('nav.pool'), exact: true }).waitFor();
   await page.getByText(`${pool} · ${season}`).waitFor();

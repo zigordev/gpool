@@ -12,8 +12,9 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { inviteLinkOf } from '../../../../lib/invite-link.ts';
 import { Link } from '../../../../lib/link.ts';
 import { poolPath } from '../../../../lib/pools.ts';
-import { changesOf, membersOf, requirePool } from '../../../../lib/pools-api.ts';
+import { changesOf, membersOf, requirePool, rulesOf } from '../../../../lib/pools-api.ts';
 import page from '../../layout.module.css';
+import { RulesInShort } from '../../rules-in-short.tsx';
 import { ChangeList } from './change-list.tsx';
 import { InviteButton } from './invite-button.client.tsx';
 import { poolHeader } from './pool-header.tsx';
@@ -29,12 +30,14 @@ interface PoolPageProps {
 
 export default async function PoolPage({ params }: PoolPageProps) {
   const pool = await requirePool((await params).pool);
-  const [members, { items: changes }] = await Promise.all([
+  const [rules, members, { items: changes }] = await Promise.all([
+    rulesOf(pool.id),
     membersOf(pool.id, shownMembers),
     changesOf(pool.id, { limit: shownChanges }),
   ]);
   const pools = await getTranslations('pools');
   const nav = await getTranslations('nav');
+  const inRules = await getTranslations('rules');
   const t = await getTranslations('pool');
   const format = await getFormatter();
   const others = pool.memberCount - members.length;
@@ -60,6 +63,23 @@ export default async function PoolPage({ params }: PoolPageProps) {
           <p className={page.hint}>{t('manageNote')}</p>
         </PageSection>
       ) : null}
+      <Card
+        title={<h2>{inRules('title')}</h2>}
+        end={
+          <LinkButton
+            render={<Link href={poolPath(pool.shortId, '/rules')} />}
+            variant="outline"
+            tone="neutral"
+            size="sm"
+          >
+            {inRules('all')}
+          </LinkButton>
+        }
+      >
+        <p>
+          <RulesInShort rules={rules} />
+        </p>
+      </Card>
       <Card
         title={
           <h2>

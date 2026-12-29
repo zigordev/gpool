@@ -182,7 +182,12 @@ export const pools: ApiPlugin<PoolsOptions> = async (app, { db }) => {
     async (request, reply) => {
       const language = languageIn(request.headers['accept-language']);
       const pool = await service.create(request.body, userOf(request).id, language);
-      request.log.info({ event: 'pool.created', poolId: pool.id, seasonId: pool.season.id });
+      request.log.info({
+        event: 'pool.created',
+        poolId: pool.id,
+        seasonId: pool.season.id,
+        ruleSet: request.body.ruleSet,
+      });
       return reply.code(201).header('location', `/api/v1/pools/${pool.id}`).send(pool);
     }
   );

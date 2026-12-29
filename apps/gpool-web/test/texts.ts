@@ -1,10 +1,20 @@
-import { createTranslator } from 'next-intl';
+import { createFormatter, createTranslator } from 'next-intl';
 import type { Locale } from '../src/i18n/locales.ts';
 import { timeZone } from '../src/i18n/locales.ts';
 import { messagesOf } from '../src/i18n/messages.ts';
 
 export function textsIn(locale: Locale) {
   return createTranslator({ locale, messages: messagesOf(locale), timeZone });
+}
+
+type ShortLine = 'exactScoreInShort' | 'goalDifferenceInShort' | 'outcomeInShort';
+
+export function rulesInShort(locale: Locale, points: Partial<Record<ShortLine, number>>): string {
+  const t = textsIn(locale);
+  const lines = Object.entries(points).map(([line, given]) =>
+    t(`rules.${line as ShortLine}`, { points: given })
+  );
+  return t('rules.inShort', { list: createFormatter({ locale }).list(lines) });
 }
 
 export function asHtml(text: string): string {

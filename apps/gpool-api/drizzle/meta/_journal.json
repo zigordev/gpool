@@ -99,6 +99,13 @@
       "when": 1798550915381,
       "tag": "0013_keep_people_who_are_in_a_pool",
       "breakpoints": false
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798553114400,
+      "tag": "0014_add_rules_to_pools",
+      "breakpoints": false
     }
   ]
 }

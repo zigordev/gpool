@@ -146,6 +146,7 @@ describe('GET /api/v1/invitations', () => {
           season: { id: cup.season.id, name: '2028', competition: cup.season.competition },
           memberCount: 1,
           joining: 'at_once',
+          rules: { matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } },
           admins: ['Ane L.'],
           full: false,
           standing: 'new',
@@ -155,6 +156,15 @@ describe('GET /api/v1/invitations', () => {
     });
     expect(response.body).not.toContain(pool.id);
     expect(response.body).not.toContain('example.com');
+  });
+
+  it('shows what the picks earn in the pool behind the code, and not in another', async () => {
+    const house = await makePool(ane, cup.season.id, 'House', 'four_three_two');
+
+    expect(await invitation(nobody, house.inviteCode)).toMatchObject({
+      name: 'House',
+      rules: { matchScores: { exactScore: 4, goalDifference: 3, outcome: 2 } },
+    });
   });
 
   it('takes the code as people type it', async () => {

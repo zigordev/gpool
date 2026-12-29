@@ -1,7 +1,15 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askers, family, firstMembers, office, toOffice } from '../../test/pools.ts';
+import {
+  askers,
+  classic,
+  family,
+  firstMembers,
+  office,
+  ruleSets as readyMade,
+  toOffice,
+} from '../../test/pools.ts';
 import type { Pool, PoolMember } from './pools.ts';
 import {
   everyMemberOf,
@@ -11,6 +19,8 @@ import {
   nextAdminOf,
   requestsOf,
   requirePool,
+  ruleSets,
+  rulesOf,
   signedInPools,
 } from './pools-api.ts';
 
@@ -135,6 +145,24 @@ describe('the people of a pool', () => {
 
     expect(await requestsOf(office.id)).toEqual(askers);
     expect(asked).toEqual([`/api/v1/pools/${office.id}/requests?limit=100`]);
+  });
+});
+
+describe('the rules', () => {
+  it('are the ready-made sets for a new pool', async () => {
+    answer = { status: 200, body: { items: readyMade } };
+
+    expect(await ruleSets()).toEqual(readyMade);
+    expect(asked).toEqual(['/api/v1/rule-sets']);
+  });
+
+  it('are what a pool keeps, and never made up while the API cannot say', async () => {
+    answer = { status: 200, body: classic };
+    expect(await rulesOf(office.id)).toEqual(classic);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/rules`]);
+
+    answer = { status: 503, body: {} };
+    await expect(rulesOf(office.id)).rejects.toThrow('the API answered 503 for the rules');
   });
 });
 

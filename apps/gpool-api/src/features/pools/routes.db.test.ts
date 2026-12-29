@@ -72,16 +72,18 @@ function pointersOf(problem: { readonly params: Readonly<Record<string, unknown>
 describe('who reaches the pools', () => {
   it.each([
     ['GET', '/api/v1/open-seasons'],
+    ['GET', '/api/v1/rule-sets'],
     ['GET', '/api/v1/pools'],
     ['POST', '/api/v1/pools'],
     ['GET', `/api/v1/pools/${missing}`],
     ['GET', `/api/v1/pools/${missing}/members`],
     ['GET', `/api/v1/pools/${missing}/changes`],
+    ['GET', `/api/v1/pools/${missing}/rules`],
   ] as const)('%s %s answers 401 to nobody', async (method, url) => {
     expectProblem(await nobody(method, url), { status: 401, code: 'auth.unauthenticated' });
   });
 
-  it.each(['', '/members', '/changes'])(
+  it.each(['', '/members', '/changes', '/rules'])(
     'answers 404 on /pools/{poolId}%s to anyone but its members, as for a pool that is not there',
     async (page) => {
       const pool = await makePool(ada);
@@ -153,19 +155,24 @@ describe('POST /api/v1/pools', () => {
       ],
     });
     expect(logs.find('pool.created')).toContainEqual(
-      expect.objectContaining({ poolId: pool.id, seasonId: cup.season.id })
+      expect.objectContaining({ poolId: pool.id, seasonId: cup.season.id, ruleSet: 'classic' })
     );
   });
 
   it('answers 400 and names every invalid field', async () => {
-    const wrong = await ada('POST', '/api/v1/pools', { name: ' ', seasonId: 'euro', prize: 100 });
+    const wrong = await ada('POST', '/api/v1/pools', {
+      name: ' ',
+      seasonId: 'euro',
+      ruleSet: 'own',
+      prize: 100,
+    });
     const long = await ada('POST', '/api/v1/pools', {
       name: 'x'.repeat(51),
       seasonId: cup.season.id,
     });
 
     const problem = expectProblem(wrong, { status: 400, code: 'request.invalid' });
-    expect(pointersOf(problem).sort()).toEqual(['/name', '/prize', '/seasonId']);
+    expect(pointersOf(problem).sort()).toEqual(['/name', '/prize', '/ruleSet', '/seasonId']);
     expect(pointersOf(expectProblem(long, { status: 400, code: 'request.invalid' }))).toEqual([
       '/name',
     ]);
@@ -241,7 +248,7 @@ describe('the live updates of a person', () => {
 describe('the short id and the invite code of a pool', () => {
   it('are others when the first are taken, and nothing changes when none is free', async () => {
     const userId = await idOf(ada);
-    const pool = { name: 'Office', seasonId: cup.season.id };
+    const pool = { name: 'Office', seasonId: cup.season.id, ruleSet: 'classic' } as const;
     const codes = ['id', 'code', 'id', 'free code', 'free id', 'code', 'second id', 'second code'];
     const repository = poolsRepository(server.app.db, () => codes.shift() ?? 'code');
     const making = { language: 'en', checkPools: () => undefined } as const;

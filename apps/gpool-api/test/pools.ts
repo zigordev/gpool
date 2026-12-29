@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import type { App } from '../src/app.ts';
 import type { Pool, PoolChange, PoolMember } from '../src/features/pools/schemas.ts';
+import type { RuleSetId } from '../src/features/rules/schemas.ts';
 import type { Call } from './signed-in.ts';
 
 export interface List<Item> {
@@ -28,9 +29,10 @@ export async function idOf(person: Call): Promise<string> {
 export async function makePool(
   person: Call,
   seasonId: string,
-  name = 'Office pool'
+  name = 'Office pool',
+  ruleSet?: RuleSetId
 ): Promise<Pool> {
-  const response = await person('POST', '/api/v1/pools', { name, seasonId });
+  const response = await person('POST', '/api/v1/pools', { name, seasonId, ruleSet });
   expect(response.statusCode).toBe(201);
   return response.json() as Pool;
 }

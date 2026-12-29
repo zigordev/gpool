@@ -9381,6 +9381,12 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "description": "One of the open seasons"
+                  },
+                  "ruleSet": {
+                    "default": "classic",
+                    "description": "The ready-made rule set whose copy the pool starts with",
+                    "type": "string",
+                    "enum": ["classic", "simple", "four_three_two"]
                   }
                 },
                 "required": ["name", "seasonId"],
@@ -11232,6 +11238,353 @@
         }
       }
     },
+    "/api/v1/rule-sets": {
+      "get": {
+        "operationId": "listRuleSets",
+        "summary": "List the ready-made rule sets",
+        "tags": ["pools"],
+        "description": "A new pool starts with a copy of one of them.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": ["classic", "simple", "four_three_two"],
+                            "description": "Names the set when a pool is made from it"
+                          },
+                          "rules": {
+                            "type": "object",
+                            "properties": {
+                              "matchScores": {
+                                "type": "object",
+                                "properties": {
+                                  "exactScore": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the exact score"
+                                  },
+                                  "goalDifference": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the right goal difference in a match that a team won"
+                                  },
+                                  "outcome": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the right winner, or for a draw"
+                                  }
+                                },
+                                "required": ["exactScore", "goalDifference", "outcome"],
+                                "additionalProperties": false,
+                                "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                              }
+                            },
+                            "required": ["matchScores"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["id", "rules"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. params.errors lists every invalid field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance", "code", "params"],
+                  "additionalProperties": false,
+                  "description": "The request is invalid. params.errors lists every invalid field."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance", "code", "params"],
+                  "additionalProperties": false,
+                  "description": "The request has no valid credentials."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pools/{poolId}/rules": {
+      "get": {
+        "operationId": "getPoolRules",
+        "summary": "Get the rules of a pool",
+        "tags": ["pools"],
+        "description": "What each pick earns in this pool. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "poolId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matchScores": {
+                      "type": "object",
+                      "properties": {
+                        "exactScore": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the exact score"
+                        },
+                        "goalDifference": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the right goal difference in a match that a team won"
+                        },
+                        "outcome": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the right winner, or for a draw"
+                        }
+                      },
+                      "required": ["exactScore", "goalDifference", "outcome"],
+                      "additionalProperties": false,
+                      "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                    }
+                  },
+                  "required": ["matchScores"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid. params.errors lists every invalid field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance", "code", "params"],
+                  "additionalProperties": false,
+                  "description": "The request is invalid. params.errors lists every invalid field."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance", "code", "params"],
+                  "additionalProperties": false,
+                  "description": "The request has no valid credentials."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing exists at this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance", "code", "params"],
+                  "additionalProperties": false,
+                  "description": "Nothing exists at this address."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pools/{poolId}/members/{memberId}": {
       "get": {
         "operationId": "getPoolMember",
@@ -11926,7 +12279,7 @@
         "operationId": "listInvitations",
         "summary": "Read what an invite link shows",
         "tags": ["invitations"],
-        "description": "The pool behind the code: its name, its competition, how many people are in it and who runs it. The list is empty when no pool has the code. It needs no session, so that somebody without an account can read it. With one, it also says whether the person is in the pool. The code is never part of a path, because traces keep paths.",
+        "description": "The pool behind the code: its name, its competition, how many people are in it, who runs it and what its picks earn. The list is empty when no pool has the code. It needs no session, so that somebody without an account can read it. With one, it also says whether the person is in the pool. The code is never part of a path, because traces keep paths.",
         "parameters": [
           {
             "schema": {
@@ -12008,6 +12361,39 @@
                             "enum": ["at_once", "after_approval"],
                             "description": "Whether the invite link lets people in at once, or an admin does"
                           },
+                          "rules": {
+                            "type": "object",
+                            "properties": {
+                              "matchScores": {
+                                "type": "object",
+                                "properties": {
+                                  "exactScore": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the exact score"
+                                  },
+                                  "goalDifference": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the right goal difference in a match that a team won"
+                                  },
+                                  "outcome": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the right winner, or for a draw"
+                                  }
+                                },
+                                "required": ["exactScore", "goalDifference", "outcome"],
+                                "additionalProperties": false,
+                                "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                              }
+                            },
+                            "required": ["matchScores"],
+                            "additionalProperties": false
+                          },
                           "admins": {
                             "type": "array",
                             "items": {
@@ -12034,6 +12420,7 @@
                           "season",
                           "memberCount",
                           "joining",
+                          "rules",
                           "admins",
                           "full",
                           "standing",
@@ -12238,6 +12625,39 @@
                       "enum": ["at_once", "after_approval"],
                       "description": "Whether the invite link lets people in at once, or an admin does"
                     },
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "matchScores": {
+                          "type": "object",
+                          "properties": {
+                            "exactScore": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For the exact score"
+                            },
+                            "goalDifference": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For the right goal difference in a match that a team won"
+                            },
+                            "outcome": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For the right winner, or for a draw"
+                            }
+                          },
+                          "required": ["exactScore", "goalDifference", "outcome"],
+                          "additionalProperties": false,
+                          "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                        }
+                      },
+                      "required": ["matchScores"],
+                      "additionalProperties": false
+                    },
                     "admins": {
                       "type": "array",
                       "items": {
@@ -12264,6 +12684,7 @@
                     "season",
                     "memberCount",
                     "joining",
+                    "rules",
                     "admins",
                     "full",
                     "standing",

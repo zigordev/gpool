@@ -17,6 +17,7 @@ import {
 } from '../../db/schema.ts';
 import { rememberLanguage } from '../account/email-settings.ts';
 import { roundsOfSeason } from '../matches/repository.ts';
+import { readyMade } from '../rules/ready-made.ts';
 import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
 import { lockPerson } from './lock.ts';
@@ -99,11 +100,15 @@ export async function poolsOf(db: Database, userId: string): Promise<number> {
 }
 
 export function poolsRepository(db: Database, shortId: NewShortId = newShortId) {
-  async function insertPool(tx: Database, pool: CreatePool): Promise<string> {
+  async function insertPool(
+    tx: Database,
+    { name, seasonId, ruleSet }: CreatePool
+  ): Promise<string> {
+    const rules = readyMade[ruleSet];
     for (let left = tries; left > 0; left -= 1) {
       const [made] = await tx
         .insert(pools)
-        .values({ ...pool, shortId: shortId(), inviteCode: shortId() })
+        .values({ name, seasonId, rules, shortId: shortId(), inviteCode: shortId() })
         .onConflictDoNothing()
         .returning({ id: pools.id });
       if (made !== undefined) {

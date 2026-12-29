@@ -8,9 +8,16 @@ export type PoolChange = PoolChangesPage['items'][number];
 export type OpenSeason = AnswerOf<operations['listOpenSeasons']>['items'][number];
 export type PoolRequest = AnswerOf<operations['listPoolRequests']>['items'][number];
 export type Invitation = AnswerOf<operations['listInvitations']>['items'][number];
+export type RuleSet = AnswerOf<operations['listRuleSets']>['items'][number];
+export type Rules = RuleSet['rules'];
 
 export const longestPoolName = 50;
 export const shortestCode = 8;
+export const ruleSetIds = [
+  'classic',
+  'simple',
+  'four_three_two',
+] as const satisfies readonly RuleSet['id'][];
 
 export const lastPoolCookie = 'gpool.last-pool';
 
