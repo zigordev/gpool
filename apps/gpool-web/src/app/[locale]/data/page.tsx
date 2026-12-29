@@ -15,7 +15,7 @@ import { Link } from '../../../lib/link.ts';
 import { titleOf } from '../../../lib/seasons.ts';
 import { seasonsPage } from '../../../lib/seasons-api.ts';
 import styles from '../layout.module.css';
-import { LiveSeasons } from './live-seasons.client.tsx';
+import { LivePage } from '../live-page.client.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +32,7 @@ export default async function CompetitionData({ searchParams }: CompetitionDataP
   const page = await seasonsPage([cursor].flat()[0]);
   return (
     <>
-      <LiveSeasons />
+      <LivePage />
       <PageHeader
         title={t('title')}
         description={t('what')}

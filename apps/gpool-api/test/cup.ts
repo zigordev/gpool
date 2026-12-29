@@ -1,7 +1,8 @@
 import type { Database } from '@zigordev/events';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import type { App } from '../src/app.ts';
+import { seasons } from '../src/db/schema.ts';
 import type { Match } from '../src/features/matches/schemas.ts';
 import type { RoundKind } from '../src/features/seasons/formats.ts';
 import { lockSeason } from '../src/features/seasons/lock.ts';
@@ -39,6 +40,12 @@ export interface Cup {
 interface Pair {
   readonly call: () => ReturnType<Call>;
   readonly change: (tx: Database) => Promise<unknown>;
+}
+
+interface Meeting {
+  readonly before: (tx: Database) => Promise<unknown>;
+  readonly call: () => ReturnType<Call>;
+  readonly after?: (tx: Database) => Promise<unknown>;
 }
 
 export function hoursAgo(hours: number): string {
@@ -110,24 +117,40 @@ async function waitingForLock(db: App['db']): Promise<unknown> {
   return rows[0]?.waiting;
 }
 
-export async function whileSeasonChanges(
-  { db }: Pick<App, 'db'>,
-  seasonId: string,
-  { call, change }: Pair
+async function whileOpen(
+  db: App['db'],
+  { before, call, after }: Meeting
 ): Promise<Awaited<ReturnType<Call>>> {
   const calls: ReturnType<Call>[] = [];
   await db.transaction(async (tx) => {
-    await lockSeason(tx, seasonId);
+    await before(tx);
     calls.push(call());
     await expect.poll(async () => waitingForLock(db)).toBe(1);
-    await change(tx);
+    await after?.(tx);
   });
   const [answered] = await Promise.all(calls);
   return answered as Awaited<ReturnType<Call>>;
 }
 
+export async function whileSeasonChanges(
+  { db }: Pick<App, 'db'>,
+  seasonId: string,
+  { call, change }: Pair
+): Promise<Awaited<ReturnType<Call>>> {
+  return whileOpen(db, { before: (tx) => lockSeason(tx, seasonId), call, after: change });
+}
+
+export async function whileSeasonGoes(
+  { db }: Pick<App, 'db'>,
+  seasonId: string,
+  call: () => ReturnType<Call>
+): Promise<Awaited<ReturnType<Call>>> {
+  const before = async (tx: Database) => tx.delete(seasons).where(eq(seasons.id, seasonId));
+  return whileOpen(db, { before, call });
+}
+
 export async function clearMatchData({ db }: Pick<App, 'db'>): Promise<void> {
-  for (const table of ['matches', 'seasons', 'competitions']) {
+  for (const table of ['pools', 'matches', 'seasons', 'competitions']) {
     await db.execute(sql`DELETE FROM ${sql.identifier(table)}`);
   }
 }

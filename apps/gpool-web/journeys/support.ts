@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
 import pg from 'pg';
 import type { Page } from 'playwright';
 import { expect } from 'vitest';
@@ -72,14 +73,24 @@ export async function forget(db: pg.Client, person: Person): Promise<void> {
   await db.query('DELETE FROM users WHERE email = $1', [person.email]);
 }
 
+async function waitOut(seconds: string | null): Promise<void> {
+  await pause(Number(seconds ?? 10) * 1000);
+}
+
 export async function signUp(db: pg.Client, person: Person): Promise<void> {
   await forget(db, person);
   const path = '/api/auth/sign-up/email';
-  const answer = await fetch(new URL(path, site), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: site.origin },
-    body: JSON.stringify(person),
-  });
+  const send = async () =>
+    fetch(new URL(path, site), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: site.origin },
+      body: JSON.stringify(person),
+    });
+  let answer = await send();
+  while (answer.status === 429) {
+    await waitOut(answer.headers.get('x-retry-after'));
+    answer = await send();
+  }
   if (!answer.ok) {
     throw new Error(`${path} answered ${answer.status}`);
   }
@@ -92,7 +103,16 @@ export async function fillSignIn(page: Page, person: Person): Promise<void> {
 }
 
 export async function sendSignIn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: t('signIn.submit'), exact: true }).click();
+  const send = async () => {
+    const answered = page.waitForResponse((one) => one.url().endsWith('/api/auth/sign-in/email'));
+    await page.getByRole('button', { name: t('signIn.submit'), exact: true }).click();
+    return answered;
+  };
+  let answer = await send();
+  while (answer.status() === 429) {
+    await waitOut(await answer.headerValue('x-retry-after'));
+    answer = await send();
+  }
 }
 
 export function watchSpeed(): void {

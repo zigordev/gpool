@@ -1,0 +1,57 @@
+import {
+  Avatar,
+  Card,
+  EmptyState,
+  Icon,
+  LinkButton,
+  List,
+  ListRow,
+  PageHeader,
+  Pill,
+} from '@zigordev/ui';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { requireUser } from '../../../lib/auth.ts';
+import { Link } from '../../../lib/link.ts';
+import { poolPath } from '../../../lib/pools.ts';
+import { myPools } from '../../../lib/pools-api.ts';
+import { titleOf } from '../../../lib/seasons.ts';
+import { LivePage } from '../live-page.client.tsx';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Pools() {
+  await requireUser('/pools');
+  const pools = await myPools();
+  const t = await getTranslations('pools');
+  const locale = await getLocale();
+  const make = <LinkButton render={<Link href="/pools/new" />}>{t('make')}</LinkButton>;
+  return (
+    <>
+      <LivePage />
+      <PageHeader title={t('title')} end={pools.length === 0 ? null : make} />
+      {pools.length === 0 ? (
+        <EmptyState
+          icon={<Icon name="users" />}
+          title={t('emptyTitle')}
+          description={t('emptyText')}
+          actions={make}
+        />
+      ) : (
+        <Card>
+          <List>
+            {pools.map((pool) => (
+              <ListRow
+                key={pool.id}
+                render={<Link href={poolPath(pool.shortId)} />}
+                lead={<Avatar name={pool.name} shape="square" />}
+                title={pool.name}
+                detail={`${titleOf(pool.season, locale)} · ${t('members', { count: pool.memberCount })}`}
+                end={pool.role === 'admin' ? <Pill tone="neutral">{t('admin')}</Pill> : null}
+              />
+            ))}
+          </List>
+        </Card>
+      )}
+    </>
+  );
+}

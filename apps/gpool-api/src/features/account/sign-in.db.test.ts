@@ -33,7 +33,11 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.ts';
 import { readConfig } from '../../config.ts';
+import { poolMembers, pools } from '../../db/schema.ts';
 import type { NotificationTopics } from '../../plugins/notifications.ts';
+import type { Pool } from '../pools/schemas.ts';
+import { tournamentPlan } from '../seasons/formats.ts';
+import { seasonsRepository } from '../seasons/repository.ts';
 
 const appUrl = 'http://gpool.localhost';
 const password = 'correct horse battery staple';
@@ -466,6 +470,37 @@ describe('account deletion', () => {
       sql`SELECT count(*)::int AS people FROM users WHERE email = 'barbara@example.com'`
     );
     expect(left.rows).toEqual([{ people: 0 }]);
+  });
+
+  it('takes along each pool with nobody else in it, and leaves no name in the others', async () => {
+    const owner = await signUp('hedy.pools@example.com');
+    const friend = await signUp('grace.pools@example.com');
+    const seasonId = await seasonsRepository(server.app.db).create(
+      { competitionNames: { en: 'Test Cup', es: 'Copa de prueba' }, name: '2028' },
+      tournamentPlan({ teams: 16, thirdPlace: false })
+    );
+    const made: Pool[] = [];
+    for (const name of ['Alone', 'Shared']) {
+      made.push((await owner.post('/api/v1/pools', { name, seasonId })).json() as Pool);
+    }
+    const [alone, shared] = made;
+    const poolId = shared?.id as string;
+    await server.app.db
+      .insert(poolMembers)
+      .values({ poolId, userId: await idOf(friend), role: 'member' });
+    await owner.post('/api/auth/delete-user', {});
+
+    await owner.get(linkOf(await requestFor('delete-account', 'hedy.pools@example.com')));
+
+    expect((await owner.get('/api/v1/me')).statusCode).toBe(401);
+    expect((await friend.get('/api/v1/pools')).json()).toMatchObject({
+      items: [{ id: poolId, memberCount: 1 }],
+    });
+    expect((await friend.get(`/api/v1/pools/${poolId}/changes`)).json()).toMatchObject({
+      items: [{ kind: 'pool_made', by: null }],
+    });
+    expect(await server.app.db.$count(pools)).toBe(1);
+    expect(logs.find('pool.deleted')).toEqual([expect.objectContaining({ poolId: alone?.id })]);
   });
 });
 

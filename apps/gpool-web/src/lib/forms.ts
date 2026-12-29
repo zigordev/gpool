@@ -1,5 +1,6 @@
 import type { FieldErrors, FieldValues, Resolver } from 'react-hook-form';
 import * as z from 'zod';
+import { longestPoolName } from './pools.ts';
 import { longest } from './seasons.ts';
 
 z.config({ jitless: true });
@@ -56,6 +57,7 @@ const shirtNumber = z
   .transform((digits) => (digits === '' ? null : Number(digits)));
 export const playerFields = z.object({ name: filled.max(longest.player), shirtNumber });
 export const kickOffFields = z.object({ kickOff: filled });
+export const poolFields = z.object({ name: filled.max(longestPoolName), seasonId: z.string() });
 
 export type SignInValues = z.output<typeof signInFields>;
 export type SignUpValues = z.output<typeof signUpFields>;

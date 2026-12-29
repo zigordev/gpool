@@ -4,7 +4,7 @@ import { requireKeeper } from '../../../../../../lib/keeper.ts';
 import { Link } from '../../../../../../lib/link.ts';
 import { groupsOf, otherNameOf, teamPath } from '../../../../../../lib/seasons.ts';
 import { teamOf } from '../../../../../../lib/seasons-api.ts';
-import { LiveSeasons } from '../../../live-seasons.client.tsx';
+import { LivePage } from '../../../../live-page.client.tsx';
 import { Squad } from '../../../squad.tsx';
 import { trail } from '../../../trail.tsx';
 
@@ -27,7 +27,7 @@ export default async function TeamPage({ params }: TeamPageProps) {
 
   return (
     <>
-      <LiveSeasons />
+      <LivePage />
       <PageHeader
         breadcrumbs={await trail({ season, current: name })}
         title={name}

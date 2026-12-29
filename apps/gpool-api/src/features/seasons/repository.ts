@@ -29,6 +29,8 @@ export interface NewSeason {
   readonly name: string;
 }
 
+export const plannedMatches = sql<number>`(select coalesce(sum(${rounds.matchCount}), 0)::int from ${rounds} inner join ${stages} on ${stages.id} = ${rounds.stageId} where ${stages.seasonId} = ${seasons.id})`;
+
 function idOf(rows: readonly { readonly id: string }[]): string {
   const [row] = rows;
   if (row === undefined) {
@@ -47,7 +49,7 @@ function seasonRows(db: Database) {
       competitionNameEs: competitions.nameEs,
       teamCount: seasons.teamCount,
       knownTeams: db.$count(teams, eq(teams.seasonId, seasons.id)),
-      matchCount: sql<number>`(select coalesce(sum(${rounds.matchCount}), 0)::int from ${rounds} inner join ${stages} on ${stages.id} = ${rounds.stageId} where ${stages.seasonId} = ${seasons.id})`,
+      matchCount: plannedMatches,
       missingResults: db.$count(
         matches,
         and(inArray(matches.roundId, roundsOfSeason(db, seasons.id)), lacksResult(db))

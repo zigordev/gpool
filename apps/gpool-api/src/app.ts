@@ -11,6 +11,8 @@ import { forgetDevice } from './features/devices/repository.ts';
 import { devices } from './features/devices/routes.ts';
 import { matches } from './features/matches/routes.ts';
 import { players } from './features/players/routes.ts';
+import { deletePoolsOnlyOf } from './features/pools/repository.ts';
+import { pools } from './features/pools/routes.ts';
 import { results } from './features/results/routes.ts';
 import { seasons } from './features/seasons/routes.ts';
 import { teams } from './features/teams/routes.ts';
@@ -58,6 +60,7 @@ export async function buildApp(options: AppOptions) {
           description: 'The rounds of a season and their matches, for the keeper',
         },
         { name: 'results', description: 'The result of each match, for the keeper' },
+        { name: 'pools', description: 'The pools of the person who is signed in' },
       ],
     },
     authenticate: (request) => sessions?.(request),
@@ -81,6 +84,11 @@ export async function buildApp(options: AppOptions) {
         product: product.displayName,
         logger,
       }),
+      deleteUserData: async (userId) => {
+        for (const poolId of await deletePoolsOnlyOf(db, userId)) {
+          logger.info({ event: 'pool.deleted', poolId });
+        }
+      },
     });
     sessions = authenticateWith(auth);
     await serveAuth(app, auth);
@@ -110,6 +118,7 @@ export async function buildApp(options: AppOptions) {
   await app.register(players, { prefix: '/api/v1', db, isKeeper });
   await app.register(matches, { prefix: '/api/v1', db, isKeeper });
   await app.register(results, { prefix: '/api/v1', db, isKeeper });
+  await app.register(pools, { prefix: '/api/v1', db });
   await app.ready();
   return app;
 }

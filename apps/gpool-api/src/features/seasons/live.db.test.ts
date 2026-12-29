@@ -1,64 +1,16 @@
 import { expectProblem } from '@zigordev/test/app';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { addCup, clearMatchData, hoursAgo } from '../../../test/cup.ts';
 import { keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
+import { heard, untilQuiet, useStreams } from '../../../test/streams.ts';
 import type { SeasonDetail } from './schemas.ts';
 
-interface Stream {
-  readonly status: number;
-  readonly news: () => string[];
-}
-
 const { server, nobody, callWith, headersOf, signIn } = useSignedInApp();
-const leaving: AbortController[] = [];
-const quiet = 1_100;
+const openStream = useStreams(server);
 
 afterEach(async () => {
-  for (const controller of leaving.splice(0)) {
-    controller.abort();
-  }
   await clearMatchData(server.app);
 });
-
-async function readInto(messages: string[], body: NonNullable<Response['body']>): Promise<void> {
-  let buffer = '';
-  for await (const text of body.pipeThrough(new TextDecoderStream())) {
-    const frames = (buffer + text).split('\n\n');
-    buffer = frames.pop() ?? '';
-    messages.push(...frames.filter((frame) => frame.startsWith('event: change')));
-  }
-}
-
-async function openStream(headers: Readonly<Record<string, string>>): Promise<Stream> {
-  if (!server.app.server.listening) {
-    await server.app.listen({ port: 0, host: '127.0.0.1' });
-  }
-  const { port } = server.app.server.address() as { readonly port: number };
-  const controller = new AbortController();
-  leaving.push(controller);
-  const response = await fetch(`http://127.0.0.1:${port}/api/v1/live`, {
-    headers,
-    signal: controller.signal,
-  });
-  const messages: string[] = [];
-  if (response.body !== null) {
-    readInto(messages, response.body).catch(() => undefined);
-  }
-  return {
-    status: response.status,
-    news: () => messages.map((message) => message.slice(message.indexOf('data: ') + 6)),
-  };
-}
-
-function heard(stream: Stream, count: number): Promise<string[]> {
-  return vi.waitFor(
-    () => {
-      expect(stream.news()).toHaveLength(count);
-      return stream.news();
-    },
-    { timeout: 5_000, interval: 20 }
-  );
-}
 
 describe('the live updates of the match data', () => {
   it('tell the keeper which season changed, and how, with nothing of what it holds', async () => {
@@ -86,7 +38,7 @@ describe('the live updates of the match data', () => {
     const season = response.json() as SeasonDetail;
     await heard(stream, 1);
     for (const [index, step] of steps.entries()) {
-      await new Promise((resolve) => setTimeout(resolve, quiet));
+      await untilQuiet();
       await step(season);
       await heard(stream, index + 2);
     }
@@ -100,8 +52,6 @@ describe('the live updates of the match data', () => {
   });
 
   it('tell it when one team changes or goes too', async () => {
-    const headers = await headersOf('other-keeper@example.com');
-    expect((await openStream(headers)).status).toBe(403);
     const keeper = await signIn(keeperEmail);
     const season = (
       await keeper('POST', '/api/v1/seasons', {
@@ -120,7 +70,7 @@ describe('the live updates of the match data', () => {
       names: { en: 'Spain B', es: 'España B' },
     });
     await heard(stream, 1);
-    await new Promise((resolve) => setTimeout(resolve, quiet));
+    await untilQuiet();
     await keeper('DELETE', `/api/v1/teams/${team?.id}`);
 
     const news = await heard(stream, 2);
@@ -153,10 +103,10 @@ describe('the live updates of the match data', () => {
     });
     const [player] = (squad.json() as { items: { id: string }[] }).items;
     await heard(stream, 1);
-    await new Promise((resolve) => setTimeout(resolve, quiet));
+    await untilQuiet();
     await keeper('PATCH', `/api/v1/players/${player?.id}`, { shirtNumber: 8 });
     await heard(stream, 2);
-    await new Promise((resolve) => setTimeout(resolve, quiet));
+    await untilQuiet();
     await keeper('DELETE', `/api/v1/players/${player?.id}`);
 
     const news = await heard(stream, 3);
@@ -190,7 +140,7 @@ describe('the live updates of the match data', () => {
       () => keeper('DELETE', `/api/v1/matches/${match?.id}`),
     ];
     for (const [index, step] of steps.entries()) {
-      await new Promise((resolve) => setTimeout(resolve, quiet));
+      await untilQuiet();
       expect((await step()).statusCode).toBeLessThan(300);
       await heard(stream, index + 2);
     }
@@ -204,12 +154,18 @@ describe('the live updates of the match data', () => {
   });
 
   it('are not for anyone else', async () => {
-    const stranger = await signIn('ada@example.com');
+    const headers = await headersOf(keeperEmail);
+    const stream = await openStream(headers);
+    const stranger = await openStream(await headersOf('ada@example.com'));
 
     expectProblem(await nobody('GET', '/api/v1/live'), {
       status: 401,
       code: 'auth.unauthenticated',
     });
-    expectProblem(await stranger('GET', '/api/v1/live'), { status: 403, code: 'auth.forbidden' });
+    await addCup(callWith(headers));
+    await heard(stream, 1);
+
+    expect(stranger.status).toBe(200);
+    expect(stranger.news()).toEqual([]);
   });
 });

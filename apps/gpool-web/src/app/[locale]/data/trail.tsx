@@ -1,6 +1,5 @@
-import { Breadcrumbs, type PageLink } from '@zigordev/ui';
+import type { PageLink } from '@zigordev/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Link } from '../../../lib/link.ts';
 import { roundNames } from '../../../lib/round-names.ts';
 import {
   matchPath,
@@ -11,6 +10,7 @@ import {
   teamPath,
   titleOf,
 } from '../../../lib/seasons.ts';
+import { crumbs } from '../crumbs.tsx';
 
 type SeasonOnTrail = Pick<Season, 'id' | 'name' | 'competition'>;
 
@@ -23,7 +23,6 @@ export interface TrailOptions {
 }
 
 export async function trail({ season, team, round, match, current }: TrailOptions) {
-  const nav = await getTranslations('nav');
   const data = await getTranslations('data');
   const locale = await getLocale();
   const links: PageLink[] = [{ href: '/data', label: data('title') }];
@@ -40,12 +39,5 @@ export async function trail({ season, team, round, match, current }: TrailOption
       links.push({ href: matchPath(season.id, match.id), label: match.title });
     }
   }
-  return (
-    <Breadcrumbs
-      label={nav('breadcrumbs')}
-      links={links}
-      current={current}
-      renderLink={(link) => <Link href={link.href} />}
-    />
-  );
+  return crumbs(links, current);
 }

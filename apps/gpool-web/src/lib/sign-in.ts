@@ -102,7 +102,7 @@ export async function verifyCode(
   if (error !== null) {
     return problemOf(error);
   }
-  go('/account');
+  go('/');
   return null;
 }
 
