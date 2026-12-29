@@ -1,0 +1,2 @@
+ALTER TABLE "pool_changes" DROP CONSTRAINT "pool_changes_kind_known";
+ALTER TABLE "pool_changes" ADD CONSTRAINT "pool_changes_kind_known" CHECK ("pool_changes"."kind" in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed'));

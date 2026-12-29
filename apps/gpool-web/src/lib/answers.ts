@@ -5,12 +5,16 @@ export interface Answer<Data> {
   readonly response: Response;
 }
 
-export function found<Data>({ data, response }: Answer<Data>, what: string): Data {
-  if (response.status === 404 || response.status === 400) {
+export function isMissing({ response }: Answer<unknown>): boolean {
+  return response.status === 404 || response.status === 400;
+}
+
+export function found<Data>(answer: Answer<Data>, what: string): Data {
+  if (isMissing(answer)) {
     notFound();
   }
-  if (data === undefined) {
-    throw new Error(`the API answered ${response.status} for ${what}`);
+  if (answer.data === undefined) {
+    throw new Error(`the API answered ${answer.response.status} for ${what}`);
   }
-  return data;
+  return answer.data;
 }

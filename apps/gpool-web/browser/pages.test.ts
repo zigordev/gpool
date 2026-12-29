@@ -18,7 +18,13 @@ import {
   chromium,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Invitation, joinPath, poolPath } from '../src/lib/pools.ts';
+import {
+  type Invitation,
+  joinPath,
+  memberPath,
+  type PoolMember,
+  poolPath,
+} from '../src/lib/pools.ts';
 import {
   type MatchesReading,
   matchPath,
@@ -121,13 +127,20 @@ const forKeepers = new Map<string, unknown>([
   [`/api/v1/matches/${final.id}`, finalDetail],
 ]);
 
+const [ada, ben] = firstMembers as [PoolMember, PoolMember];
+const membersOfOffice = `/api/v1/pools/${office.id}/members`;
+
 const forMembers = new Map<string, unknown>([
-  [`/api/v1/pools/${office.id}/members`, { items: firstMembers }],
+  [membersOfOffice, { items: firstMembers }],
+  [`${membersOfOffice}/${ada.id}`, ada],
+  [`${membersOfOffice}/${ben.id}`, ben],
   [`/api/v1/pools/${office.id}/changes`, { items: [officeMade], nextCursor: 'older' }],
   [`/api/v1/pools/${office.id}/requests`, { items: askers }],
   [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
 ]);
+
+const onePool = /^\/api\/v1\/pools\/[^/]+$/;
 
 const invitations = new Map<string, Invitation>([
   [office.inviteCode, toOffice],
@@ -162,6 +175,8 @@ const visits: readonly Visit[] = [
   { path: poolPath(family.shortId), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/members'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
+  { path: memberPath(office.shortId, ada.id), as: 'person', status: 200 },
+  { path: memberPath(office.shortId, ben.id), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/matches'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/picks'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
@@ -257,11 +272,18 @@ function standInApi(): Server {
       }
     } else if (path === '/api/v1/pools' && signedIn) {
       answer(response, { items: newcomer ? [] : pools });
+    } else if (onePool.test(path) && signedIn) {
+      const pool = newcomer ? undefined : pools.find(({ id }) => path.endsWith(id));
+      answer(response, pool ?? { code: 'pool.not_found' }, pool === undefined ? 404 : 200);
     } else if (path === '/api/v1/invitations') {
       const invitation = invitations.get(searchParams.get('code') ?? '');
       answer(response, { items: invitation === undefined ? [] : [invitation] });
     } else if (path === '/api/v1/open-seasons' && signedIn) {
       answer(response, { items: newcomer ? [] : openSeasons });
+    } else if (forMembers.has(path) && request.method === 'DELETE' && signedIn) {
+      forMembers.delete(path);
+      response.writeHead(204);
+      response.end();
     } else if (forMembers.has(path) && signedIn && !newcomer) {
       answer(response, forMembers.get(path));
     } else if (path === '/api/v1/seasons' && keeper) {
@@ -711,6 +733,8 @@ describe('an invite link', () => {
         for (const path of [
           poolPath(office.shortId),
           poolPath(office.shortId, '/members'),
+          memberPath(office.shortId, ben.id),
+          '/account',
           joinPath(office.inviteCode),
         ]) {
           await page.goto(`${base}/es${path}`, { waitUntil: 'load' });
@@ -721,6 +745,123 @@ describe('an invite link', () => {
           expect(`${path} ${content}`).toBe(`${path} ${screen}`);
         }
       }
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the members', () => {
+  it('are the only ones who see a pool, and anyone else reads why they may not', async () => {
+    const context = await watchedContext({ locale: 'es' });
+    await context.addCookies([{ name: sessionCookie, value: 'newcomer', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    try {
+      for (const place of ['', '/members', '/history'] as const) {
+        const address = `${base}/es${poolPath(office.shortId, place)}`;
+        const response = await page.goto(address, { waitUntil: 'networkidle' });
+
+        expect(response?.status()).toBe(404);
+        await page.getByRole('main').getByText(t('pools.notYours')).waitFor();
+        expect(await page.content()).not.toContain(office.name);
+      }
+
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: t('pools.toYours') })
+        .click();
+      await page.waitForURL(`${base}/es/pools`, { timeout: 10_000 });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('are removed on a phone only after a yes, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    try {
+      const members = `${base}/es${poolPath(office.shortId, '/members')}`;
+      await page.goto(members, { waitUntil: 'networkidle' });
+
+      const t = textsIn('es');
+      const { name } = ben;
+      await page.getByRole('link', { name }).click();
+      await page.getByRole('button', { name: t('member.remove') }).click();
+      const question = page.getByRole('alert').getByText(t('member.removeQuestion', { name }));
+      await question.waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+
+      await page.getByRole('button', { name: t('member.removeConfirm'), exact: true }).click();
+      await page.getByText(t('member.gone', { name })).waitFor();
+      await page.waitForURL(members);
+      expect(forMembers.has(`${membersOfOffice}/${ben.id}`)).toBe(false);
+
+      await page.goto(`${base}/es${memberPath(office.shortId, ben.id)}`);
+      expect(page.url()).toBe(members);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      forMembers.set(`${membersOfOffice}/${ben.id}`, ben);
+      await context.close();
+    }
+  });
+
+  it('find the way out of a pool on their account, below the bar at the top of a phone', async () => {
+    const context = await watchedContext({
+      locale: 'en',
+      colorScheme: 'light',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}${poolPath(office.shortId, '/members')}`, {
+        waitUntil: 'networkidle',
+      });
+
+      const t = textsIn('en');
+      await page.getByRole('link', { name: t('members.toAccount') }).click();
+      await page.waitForURL(`${base}/account#pools`);
+      const heading = page.getByRole('heading', { level: 2, name: t('pools.title') });
+      await heading.waitFor();
+      await expect
+        .poll(async () => {
+          const bar = await page.locator('.ds-top-bar').boundingBox();
+          const title = await heading.boundingBox();
+          return (title?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0));
+        })
+        .toBeGreaterThanOrEqual(0);
+      expect((await heading.boundingBox())?.y).toBeLessThan(844);
+
+      await page
+        .getByRole('listitem')
+        .filter({ hasText: office.name })
+        .getByRole('button', { name: t('leaving.start') })
+        .click();
+      const question = t('leaving.passesOn', { pool: office.name, name: ben.name });
+      await page.getByRole('alert').getByText(question).waitFor();
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       await context.close();
     }
@@ -962,6 +1103,33 @@ describe('live updates', () => {
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       invitations.set(office.inviteCode, toOffice);
+      closeStreams();
+      await context.close();
+    }
+  });
+
+  it.each([
+    ['at once', () => announce(`person:${session.user.id}`, 'pool.left', office.id)],
+    ['when their phone wakes up', closeStreams],
+  ])('lead a person out of a pool that an admin removed them from, %s', async (_when, happen) => {
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}${poolPath(office.shortId)}`, { waitUntil: 'domcontentloaded' });
+      await streamOpened();
+      const t = textsIn('en');
+
+      pools = [family];
+      happen();
+
+      await page.waitForURL(`${base}/pools`, { timeout: 10_000 });
+      await page.getByText(t('leaving.notInIt', { pool: office.name })).waitFor();
+      await page.getByRole('main').getByRole('link', { name: family.name }).waitFor();
+      expect(await page.getByRole('link', { name: office.name }).count()).toBe(0);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      pools = [office, family];
       closeStreams();
       await context.close();
     }

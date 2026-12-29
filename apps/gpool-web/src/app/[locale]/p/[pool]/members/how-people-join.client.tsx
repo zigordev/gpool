@@ -1,14 +1,13 @@
 'use client';
 
-import { Segment, SegmentedControl, useToast } from '@zigordev/ui';
+import { useToast } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
-import { startTransition, useOptimistic } from 'react';
 import { useRouter } from '../../../../../i18n/navigation.ts';
 import { browserApi } from '../../../../../lib/browser-api.ts';
 import type { Pool } from '../../../../../lib/pools.ts';
 import { AskFirst } from '../../../ask-first.client.tsx';
 import forms from '../../../forms.module.css';
-import styles from './members.module.css';
+import { SavedChoice } from '../../../saved-choice.client.tsx';
 
 export interface HowPeopleJoinProps {
   readonly poolId: string;
@@ -21,23 +20,7 @@ export function HowPeopleJoin({ poolId, joining }: HowPeopleJoinProps) {
   const toast = useToast();
   const update = browserApi.useMutation('patch', '/api/v1/pools/{poolId}');
   const replace = browserApi.useMutation('post', '/api/v1/pools/{poolId}/invitations');
-  const [shown, show] = useOptimistic(joining);
   const params = { path: { poolId } };
-
-  function choose(next: Pool['joining']) {
-    if (next === shown) {
-      return;
-    }
-    startTransition(async () => {
-      show(next);
-      try {
-        await update.mutateAsync({ params, body: { joining: next } });
-        router.refresh();
-      } catch {
-        toast.show({ message: t('failed'), tone: 'danger' });
-      }
-    });
-  }
 
   async function makeNewLink() {
     await replace.mutateAsync({ params });
@@ -47,17 +30,16 @@ export function HowPeopleJoin({ poolId, joining }: HowPeopleJoinProps) {
 
   return (
     <div className={forms.form}>
-      <div className={styles.how}>
-        <span className={styles.hint}>{t('how')}</span>
-        <SegmentedControl label={t('how')}>
-          <Segment current={shown === 'at_once'} onClick={() => choose('at_once')}>
-            {t('atOnce')}
-          </Segment>
-          <Segment current={shown === 'after_approval'} onClick={() => choose('after_approval')}>
-            {t('afterApproval')}
-          </Segment>
-        </SegmentedControl>
-      </div>
+      <SavedChoice
+        label={t('how')}
+        options={[
+          { value: 'at_once', label: t('atOnce') },
+          { value: 'after_approval', label: t('afterApproval') },
+        ]}
+        value={joining}
+        onSave={(chosen) => update.mutateAsync({ params, body: { joining: chosen } })}
+        failureOf={() => t('failed')}
+      />
       <AskFirst
         texts={{
           start: t('newLink'),

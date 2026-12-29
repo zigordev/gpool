@@ -21,6 +21,7 @@ export const poolSchema = z.object({
   name: z.string(),
   season: seasonSchema.pick({ id: true, name: true, competition: true }),
   memberCount: z.int().positive(),
+  adminCount: z.int().nonnegative().describe('How many of the members are admins'),
   inviteCode: z
     .string()
     .describe('Names the pool in its invite link, such as k7qp4dxm. Every member may pass it on'),
@@ -32,6 +33,9 @@ export const poolSchema = z.object({
     .nonnegative()
     .nullable()
     .describe('How many people ask to join, for an admin of the pool only'),
+  memberId: z
+    .uuid()
+    .describe('Names the person who asks in this pool, as in the list of its members'),
   role: z.enum(poolRoles).describe('What the person who asks is in this pool'),
   joinedAt: z.iso.datetime().describe('Since when the person who asks is in it'),
   createdAt: z.iso.datetime(),

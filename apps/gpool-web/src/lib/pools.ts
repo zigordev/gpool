@@ -18,6 +18,10 @@ export function poolPath(shortId: string, place = ''): string {
   return `/p/${shortId}${place}`;
 }
 
+export function memberPath(shortId: string, memberId: string): string {
+  return poolPath(shortId, `/members/${memberId}`);
+}
+
 export function shortIdIn(pathname: string): string | undefined {
   return /^\/p\/([^/]+)/.exec(pathname)?.[1];
 }

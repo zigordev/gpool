@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { found } from './answers.ts';
+import { found, isMissing } from './answers.ts';
 import { requireUser, signedInUser } from './auth.ts';
 import { getLogger } from './logger.ts';
 import {
@@ -79,6 +79,18 @@ export async function membersOf(poolId: string, limit: number): Promise<PoolMemb
 
 export async function everyMemberOf(poolId: string): Promise<PoolMember[]> {
   return everyItem((query) => pageOfMembers(poolId, query));
+}
+
+export async function memberOf(poolId: string, memberId: string): Promise<PoolMember | undefined> {
+  const api = await serverApi();
+  const params = { path: { poolId, memberId } };
+  const answer = await api.GET('/api/v1/pools/{poolId}/members/{memberId}', { params });
+  return isMissing(answer) ? undefined : found(answer, 'the member');
+}
+
+export async function nextAdminOf(pool: Pool): Promise<PoolMember | undefined> {
+  const passesOn = pool.role === 'admin' && pool.adminCount === 1 && pool.memberCount > 1;
+  return passesOn ? (await membersOf(pool.id, 2)).find(({ you }) => !you) : undefined;
 }
 
 export async function requestsOf(poolId: string): Promise<PoolRequest[]> {

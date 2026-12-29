@@ -9,11 +9,12 @@ import { devices as devicesTable } from './db/schema.ts';
 import { account } from './features/account/routes.ts';
 import { forgetDevice } from './features/devices/repository.ts';
 import { devices } from './features/devices/routes.ts';
-import { logEmails, poolEmailQueue } from './features/invitations/mail.ts';
+import { poolEmailQueue } from './features/invitations/mail.ts';
 import { invitations } from './features/invitations/routes.ts';
 import { matches } from './features/matches/routes.ts';
+import { members } from './features/members/routes.ts';
 import { players } from './features/players/routes.ts';
-import { leaveEveryPool } from './features/pools/leaving.ts';
+import { leaveEveryPool, logLeaving } from './features/pools/leaving.ts';
 import { pools } from './features/pools/routes.ts';
 import { results } from './features/results/routes.ts';
 import { seasons } from './features/seasons/routes.ts';
@@ -96,14 +97,9 @@ export async function buildApp(options: AppOptions) {
         logger,
       }),
       deleteUserData: async (userId) => {
-        const { deleted, passedOn, emails } = await leaveEveryPool(db, userId, queue);
-        for (const poolId of deleted) {
-          logger.info({ event: 'pool.deleted', poolId });
+        for (const left of await leaveEveryPool(db, userId, queue)) {
+          logLeaving(logger, left);
         }
-        for (const poolId of passedOn) {
-          logger.info({ event: 'pool.admin_passed_on', poolId });
-        }
-        logEmails(logger, emails);
       },
     });
     sessions = authenticateWith(auth);
@@ -135,6 +131,7 @@ export async function buildApp(options: AppOptions) {
   await app.register(matches, { prefix: '/api/v1', db, isKeeper });
   await app.register(results, { prefix: '/api/v1', db, isKeeper });
   await app.register(pools, { prefix: '/api/v1', db });
+  await app.register(members, { prefix: '/api/v1', db, queue });
   await app.register(invitations, {
     prefix: '/api/v1',
     db,

@@ -2,22 +2,21 @@ import type pg from 'pg';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { textsIn } from '../test/texts.ts';
-import { addLeague, forgetLeague, makePool } from './pools.ts';
+import { addLeague, forgetLeague, makePool, openMembers } from './pools.ts';
 import {
   expectWithinBudget,
-  fillSignIn,
   forget,
+  listening,
   openDatabase,
-  type Person,
+  pageOf,
   personOf,
   type Speed,
-  sendSignIn,
   sendSignUp,
   showing,
+  signIn,
   signUp,
   site,
   speedOf,
-  watchSpeed,
 } from './support.ts';
 
 const t = textsIn('en');
@@ -29,31 +28,6 @@ const pool = 'The neighbours';
 
 let db: pg.Client | undefined;
 let browser: Browser | undefined;
-
-async function pageOf(): Promise<Page> {
-  const context = await (browser as Browser).newContext({ locale: 'en' });
-  await context.addInitScript(watchSpeed);
-  return context.newPage();
-}
-
-async function signInOn(page: Page, person: Person): Promise<void> {
-  await fillSignIn(page, person);
-  await sendSignIn(page);
-}
-
-async function listening(page: Page, open: () => Promise<unknown>): Promise<void> {
-  const live = page.waitForResponse((answer) => answer.url().endsWith('/api/v1/live'));
-  await open();
-  await live;
-}
-
-async function openMembers(page: Page): Promise<URL> {
-  const places = page.getByRole('navigation', { name: t('nav.label') });
-  await places.getByRole('link', { name: t('nav.members') }).click();
-  await page.getByRole('heading', { level: 1, name: t('members.title') }).waitFor();
-  const link = await page.getByRole('textbox', { name: t('members.link') }).inputValue();
-  return new URL(link.slice(link.indexOf('/')), site);
-}
 
 async function becomeMember(page: Page): Promise<void> {
   const join = t('invitation.join', { pool });
@@ -69,7 +43,7 @@ async function becomeMember(page: Page): Promise<void> {
     .getByRole('main')
     .getByRole('link', { name: t('signUp.signIn') })
     .click();
-  await signInOn(page, guest);
+  await signIn(page, guest);
   await page.getByRole('button', { name: join }).click();
   await page.getByText(t('history.joined', { name: guest.name })).waitFor();
 }
@@ -97,11 +71,13 @@ afterAll(async () => {
 
 describe('the journey of an invite link', () => {
   it('takes a newcomer through the sign-up into the pool, and somebody else in once an admin agrees', async () => {
-    const [hosts, guests, askers] = [await pageOf(), await pageOf(), await pageOf()];
+    const hosts = await pageOf(browser);
+    const guests = await pageOf(browser);
+    const askers = await pageOf(browser);
     const speeds: Record<string, Speed> = {};
     await showing(hosts, async () => {
       await hosts.goto(new URL('/sign-in', site).href);
-      await signInOn(hosts, host);
+      await signIn(hosts, host);
       await listening(hosts, async () => makePool(hosts, pool, league));
       const link = await openMembers(hosts);
 
@@ -117,7 +93,7 @@ describe('the journey of an invite link', () => {
       await showing(askers, async () => {
         const next = encodeURIComponent(`${link.pathname}${link.search}`);
         await askers.goto(new URL(`/sign-in?next=${next}`, site).href);
-        await listening(askers, async () => signInOn(askers, asker));
+        await listening(askers, async () => signIn(askers, asker));
         await askers.getByRole('button', { name: t('invitation.ask', { pool }) }).click();
         await askers.getByText(t('invitation.asked')).waitFor();
       });

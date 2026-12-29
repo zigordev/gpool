@@ -29,6 +29,8 @@ export const office: Pool = {
   inviteCode: 'H3KM7QPA',
   joining: 'after_approval',
   requestCount: 2,
+  adminCount: 1,
+  memberId: id('90'),
   role: 'admin',
   ...times,
 };
@@ -42,6 +44,8 @@ export const family: Pool = {
   inviteCode: 'W8DRT2XN',
   joining: 'at_once',
   requestCount: null,
+  adminCount: 1,
+  memberId: id('a0'),
   role: 'member',
   ...times,
 };

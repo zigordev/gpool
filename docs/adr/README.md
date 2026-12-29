@@ -16,3 +16,4 @@ To add one, use the `write-decision-record` skill, or copy [its template](../../
 | [0004](0004-a-setting-names-the-keeper-of-the-match-data.md)           | A setting names the keeper of the match data                       | 2026-12-28 | accepted                            |
 | [0005](0005-only-its-members-reach-a-pool.md)                          | Only its members reach a pool, at an address that does not name it | 2026-12-29 | accepted                            |
 | [0006](0006-a-pool-has-one-invite-link-that-shows-the-pool.md)         | A pool has one invite link that shows the pool                     | 2026-12-29 | accepted                            |
+| [0007](0007-a-pool-always-has-an-admin-and-passes-on-by-itself.md)     | A pool always has an admin, and passes on by itself                | 2026-12-29 | accepted                            |

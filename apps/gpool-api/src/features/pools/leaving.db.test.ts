@@ -1,15 +1,24 @@
-import { eq, sql } from 'drizzle-orm';
+import { expectProblem } from '@zigordev/test/app';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCup, type Cup } from '../../../test/cup.ts';
 import { whileOpen } from '../../../test/locks.ts';
-import { idOf, type List, makePool, read } from '../../../test/pools.ts';
+import { historyOf, idOf, makePool, poolsWithoutAdmin, rolesIn } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, useStreams } from '../../../test/streams.ts';
-import { emailSettings, eventsOutbox, poolMembers, poolRequests, pools } from '../../db/schema.ts';
+import { breaksReference } from '../../db/errors.ts';
+import {
+  emailSettings,
+  eventsOutbox,
+  poolMembers,
+  poolRequests,
+  pools,
+  users,
+} from '../../db/schema.ts';
 import { poolEmailQueue } from '../invitations/mail.ts';
-import { type LeftPools, leaveEveryPool } from './leaving.ts';
+import { type LeftPool, leaveEveryPool } from './leaving.ts';
 import { lockPool } from './lock.ts';
-import type { Pool, PoolChange, PoolMember } from './schemas.ts';
+import type { Pool } from './schemas.ts';
 
 const { server, callWith, headersOf, signIn } = useSignedInApp({ relayInterval: 3_600_000 });
 const openStream = useStreams(server);
@@ -18,7 +27,6 @@ const queue = poolEmailQueue({
   topic: 'notifications.requests.gpool-api',
   site: 'http://gpool.localhost',
 });
-const nothing: LeftPools = { deleted: [], passedOn: [], emails: [] };
 let ane: Call;
 let maite: Call;
 let gorka: Call;
@@ -43,9 +51,13 @@ afterEach(async () => {
   await server.app.db.delete(eventsOutbox);
 });
 
-async function join(person: Call, { id }: Pool, role: PoolMember['role'] = 'member') {
+async function join(
+  person: Call,
+  { id }: Pool,
+  member: Partial<typeof poolMembers.$inferInsert> = {}
+) {
   const userId = await idOf(person);
-  await server.app.db.insert(poolMembers).values({ poolId: id, userId, role });
+  await server.app.db.insert(poolMembers).values({ poolId: id, userId, role: 'member', ...member });
 }
 
 async function ask(person: Call, { id }: Pool): Promise<void> {
@@ -53,33 +65,13 @@ async function ask(person: Call, { id }: Pool): Promise<void> {
   await server.app.db.insert(poolRequests).values({ poolId: id, userId });
 }
 
-async function leaving(person: Call): Promise<() => Promise<LeftPools>> {
+async function leaving(person: Call): Promise<() => Promise<LeftPool[]>> {
   const userId = await idOf(person);
   return () => leaveEveryPool(server.app.db, userId, queue);
 }
 
-async function leave(person: Call): Promise<LeftPools> {
+async function leave(person: Call): Promise<LeftPool[]> {
   return (await leaving(person))();
-}
-
-async function rolesIn({ id }: Pool, person: Call): Promise<(readonly [string, string])[]> {
-  const { items } = await read<List<PoolMember>>(person, `/api/v1/pools/${id}/members`);
-  return items.map(({ name, role }) => [name, role] as const);
-}
-
-async function historyOf({ id }: Pool, person: Call): Promise<Partial<PoolChange>[]> {
-  const { items } = await read<List<PoolChange>>(person, `/api/v1/pools/${id}/changes`);
-  return items.map(({ kind, by, about }) => ({ kind, by, about }));
-}
-
-async function poolsWithoutAdmin(): Promise<number> {
-  const { rows } = await server.app.db.execute(sql`
-    SELECT count(*)::int AS lost FROM pools
-    WHERE NOT EXISTS (
-      SELECT FROM pool_members WHERE pool_id = pools.id AND role = 'admin'
-    )
-  `);
-  return rows[0]?.lost as number;
 }
 
 function whileLocked<Answers extends readonly unknown[]>(
@@ -92,29 +84,34 @@ function whileLocked<Answers extends readonly unknown[]>(
 describe('the pools of an account that goes', () => {
   it('pass on to whoever has been there longest when the last admin goes', async () => {
     await join(maite, pool);
-    await join(gorka, pool);
+    await join(gorka, pool, { createdAt: new Date('2026-12-01T10:00:00Z') });
     const alone = await makePool(ane, cup.season.id, 'Alone');
 
-    expect(await leave(ane)).toEqual({ deleted: [alone.id], passedOn: [pool.id], emails: [] });
-    expect(await rolesIn(pool, maite)).toEqual([
-      ['Maite R.', 'admin'],
-      ['Gorka P.', 'member'],
+    expect(await leave(ane)).toEqual([
+      { poolId: pool.id, outcome: 'passed_on', emails: [] },
+      { poolId: alone.id, outcome: 'deleted', emails: [] },
     ]);
-    expect((await historyOf(pool, maite))[0]).toEqual({
-      kind: 'admin_passed_on',
-      by: null,
-      about: 'Maite R.',
-    });
+    expect(await rolesIn(maite, pool)).toEqual([
+      ['Gorka P.', 'admin'],
+      ['Maite R.', 'member'],
+    ]);
+    expect((await historyOf(maite, pool)).slice(0, 2)).toEqual([
+      { kind: 'admin_passed_on', by: null, about: 'Gorka P.' },
+      { kind: 'member_left', by: 'Ane L.', about: null },
+    ]);
   });
 
   it('stay as they are with another admin, and lose a request of the person', async () => {
-    await join(maite, pool, 'admin');
+    await join(maite, pool, { role: 'admin' });
     await ask(gorka, pool);
 
-    expect(await leave(gorka)).toEqual(nothing);
+    expect(await leave(gorka)).toEqual([]);
     expect(await server.app.db.$count(poolRequests)).toBe(0);
-    expect(await leave(ane)).toEqual(nothing);
-    expect((await historyOf(pool, maite)).map(({ kind }) => kind)).toEqual(['pool_made']);
+    expect(await leave(ane)).toEqual([{ poolId: pool.id, outcome: 'goes_on', emails: [] }]);
+    expect((await historyOf(maite, pool)).map(({ kind }) => kind)).toEqual([
+      'member_left',
+      'pool_made',
+    ]);
   });
 
   it('say no to whoever still asks, once nobody is left to let them in', async () => {
@@ -123,14 +120,17 @@ describe('the pools of an account that goes', () => {
     await db.insert(emailSettings).values({ userId: await idOf(gorka), language: 'es' });
     const page = await openStream(gorkasHeaders);
 
-    const { deleted, emails } = await leave(ane);
+    const [left] = await leave(ane);
 
-    expect(deleted).toEqual([pool.id]);
-    expect(emails).toEqual([{ requestId: expect.any(String), template: 'declined' }]);
+    expect(left).toEqual({
+      poolId: pool.id,
+      outcome: 'deleted',
+      emails: [{ requestId: expect.any(String), template: 'declined' }],
+    });
     expect(await db.select({ value: eventsOutbox.value }).from(eventsOutbox)).toMatchObject([
       {
         value: {
-          id: emails[0]?.requestId,
+          id: left?.emails[0]?.requestId,
           data: {
             to: { email: 'gorka@example.com' },
             tags: { template: 'declined', locale: 'es' },
@@ -146,7 +146,9 @@ describe('the pools of an account that goes', () => {
 });
 
 describe('an account that goes at the same moment as something else', () => {
-  it('leaves an admin in a pool that the person makes right then', async () => {
+  it('cannot be deleted while it is in a pool that the person makes right then', async () => {
+    const { db } = server.app;
+    const userId = await idOf(ane);
     await join(maite, pool);
 
     await whileLocked(pool, [
@@ -154,8 +156,26 @@ describe('an account that goes at the same moment as something else', () => {
       () => makePool(ane, cup.season.id, 'Made in the last moment'),
     ]);
 
-    expect(await server.app.db.$count(pools)).toBe(2);
-    expect(await poolsWithoutAdmin()).toBe(0);
+    const refusal = await db
+      .delete(users)
+      .where(eq(users.id, userId))
+      .catch((error) => error);
+    expect(breaksReference(refusal, 'pool_members_user_id_users_id_fk')).toBe(true);
+    expect(await db.$count(pools)).toBe(2);
+    expect(await poolsWithoutAdmin(server.app)).toBe(0);
+  });
+
+  it('answers 401 to a pool that the person still tries to make', async () => {
+    const mary = await signIn('mary@example.com', 'Mary W.');
+    const userId = await idOf(mary);
+
+    const [late] = await whileOpen(server.app, {
+      before: (tx) => tx.delete(users).where(eq(users.id, userId)),
+      calls: [() => mary('POST', '/api/v1/pools', { name: 'Too late', seasonId: cup.season.id })],
+    });
+
+    expectProblem(late, { status: 401, code: 'auth.unauthenticated' });
+    expect(await server.app.db.$count(pools)).toBe(1);
   });
 
   it('takes its pool along before somebody with the link comes in', async () => {
@@ -164,7 +184,7 @@ describe('an account that goes at the same moment as something else', () => {
       () => maite('POST', '/api/v1/invitations/acceptances', { code: pool.inviteCode }),
     ]);
 
-    expect(left.deleted).toEqual([pool.id]);
+    expect(left).toMatchObject([{ poolId: pool.id, outcome: 'deleted' }]);
     expect(answer.statusCode).toBe(404);
     expect(await server.app.db.$count(pools)).toBe(0);
   });
@@ -176,8 +196,8 @@ describe('an account that goes at the same moment as something else', () => {
     ]);
 
     expect(answer.statusCode).toBe(200);
-    expect(left.passedOn).toEqual([pool.id]);
-    expect(await rolesIn(pool, maite)).toEqual([['Maite R.', 'admin']]);
+    expect(left).toMatchObject([{ poolId: pool.id, outcome: 'passed_on' }]);
+    expect(await rolesIn(maite, pool)).toEqual([['Maite R.', 'admin']]);
   });
 
   it('waits its turn when somebody else of the same pools goes too', async () => {
@@ -188,8 +208,11 @@ describe('an account that goes at the same moment as something else', () => {
 
     const [first, second] = await whileLocked(shared, [await leaving(ane), await leaving(maite)]);
 
-    expect(first).toMatchObject({ deleted: [pool.id], passedOn: [] });
-    expect(second).toEqual(nothing);
-    expect(await rolesIn(shared, gorka)).toEqual([['Gorka P.', 'admin']]);
+    expect(first).toMatchObject([
+      { poolId: pool.id, outcome: 'deleted' },
+      { poolId: shared.id, outcome: 'goes_on' },
+    ]);
+    expect(second).toMatchObject([{ poolId: shared.id, outcome: 'goes_on' }]);
+    expect(await rolesIn(gorka, shared)).toEqual([['Gorka P.', 'admin']]);
   });
 });

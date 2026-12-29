@@ -5,8 +5,10 @@ import { family, office } from '../../../../../test/pools.ts';
 const api = vi.hoisted(() => ({ signedInPools: vi.fn(async (): Promise<unknown[]> => []) }));
 
 vi.mock('../../../../lib/pools-api.ts', () => api);
-vi.mock('../../live-page.client.tsx', () => ({ LivePage: () => <i>live</i> }));
 vi.mock('../../own-time-zone.client.tsx', () => ({ OwnTimeZone: () => <i>own times</i> }));
+vi.mock('./live-pool.client.tsx', () => ({
+  LivePool: ({ pool }: { readonly pool: object }) => <i>{Object.values(pool).join(' ')}</i>,
+}));
 vi.mock('./remember-pool.client.tsx', () => ({
   RememberPool: ({ shortId }: { readonly shortId: string }) => <i>{shortId}</i>,
 }));
@@ -21,7 +23,8 @@ describe('the layout of a pool', () => {
   it("keeps a member's pages live and in their own time zone, and remembers the pool", async () => {
     api.signedInPools.mockResolvedValue([family, office]);
 
-    expect(await show()).toBe('<i>own times</i><i>live</i><i>k7qp4dxm</i><p>the page</p>');
+    const live = `<i>${office.id} ${office.name}</i>`;
+    expect(await show()).toBe(`<i>own times</i>${live}<i>k7qp4dxm</i><p>the page</p>`);
   });
 
   it('does none of it for anyone else', async () => {

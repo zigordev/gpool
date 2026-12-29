@@ -1,8 +1,15 @@
 import { expectProblem } from '@zigordev/test/app';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCup, type Cup, clearMatchData, hoursAgo, whileSeasonGoes } from '../../../test/cup.ts';
-import { idOf, type List, makePool as makePoolOf, putInPools, read } from '../../../test/pools.ts';
+import {
+  historyOf,
+  idOf,
+  type List,
+  makePool as makePoolOf,
+  putInPools,
+  read,
+} from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, useStreams } from '../../../test/streams.ts';
 import { matches, poolMembers, pools, results } from '../../db/schema.ts';
@@ -110,9 +117,11 @@ describe('POST /api/v1/pools', () => {
       name: 'Office pool',
       season: { id: cup.season.id, name: '2028', competition: cup.season.competition },
       memberCount: 1,
+      adminCount: 1,
       inviteCode: expect.stringMatching(/^[2-9b-z]{8}$/),
       joining: 'at_once',
       requestCount: 0,
+      memberId: expect.any(String),
       role: 'admin',
       joinedAt: pool.createdAt,
       createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
@@ -124,7 +133,7 @@ describe('POST /api/v1/pools', () => {
     expect(await read<List<PoolMember>>(ada, `/api/v1/pools/${pool.id}/members`)).toEqual({
       items: [
         {
-          id: expect.any(String),
+          id: pool.memberId,
           name: 'Ada Lovelace',
           you: true,
           role: 'admin',
@@ -273,11 +282,13 @@ describe('GET /api/v1/pools', () => {
         ...second,
         memberCount: 2,
         requestCount: null,
+        memberId: expect.any(String),
         role: 'member',
         joinedAt: expect.stringMatching(/Z$/),
       },
       third,
     ]);
+    expect(page.items[0]?.memberId).not.toBe(second.memberId);
     expect(rest).toEqual({ items: [first] });
   });
 
@@ -312,6 +323,21 @@ describe('GET /api/v1/pools/{poolId}/members', () => {
       ],
     });
     expect(rest.body).not.toContain('example.com');
+  });
+});
+
+describe('GET /api/v1/pools/{poolId}/changes', () => {
+  it('leaves out a line that only a newer version of the app knows', async () => {
+    const { db } = server.app;
+    const pool = await makePool(ada);
+    await db.execute(sql`ALTER TABLE pool_changes DROP CONSTRAINT pool_changes_kind_known`);
+    await db.execute(
+      sql`INSERT INTO pool_changes (pool_id, kind) VALUES (${pool.id}::uuid, 'from_a_newer_version')`
+    );
+
+    expect(await historyOf(ada, pool)).toEqual([
+      { kind: 'pool_made', by: 'Ada Lovelace', about: null },
+    ]);
   });
 });
 

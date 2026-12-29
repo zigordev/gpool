@@ -105,7 +105,7 @@ const requests: ApiPlugin<RequestsOptions> = async (app, { db, service }) => {
     },
     async (request, reply) => {
       const { poolId, requestId } = request.params;
-      logEmails(request.log, [await service.decline(poolId, requestId)]);
+      logEmails(request.log, [await service.decline(poolId, requestId, userOf(request))]);
       request.log.info({ event: 'pool.request_declined', poolId, poolRequestId: requestId });
       return reply.code(204).send(null);
     }

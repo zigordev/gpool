@@ -60,9 +60,14 @@
   gap: var(--ds-space-1);
 }
 
-.actions {
+.actions,
+.answers {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2);
+}
+
+.answers {
+  padding-block-start: var(--ds-space-2);
 }

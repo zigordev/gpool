@@ -74,7 +74,7 @@ export function AskFirst({
   }
   return (
     <Alert tone="warning" title={texts.question}>
-      <div className={styles.actions}>
+      <div className={styles.answers}>
         <Button tone={tone} onClick={confirm} loading={busy}>
           {texts.confirm}
         </Button>

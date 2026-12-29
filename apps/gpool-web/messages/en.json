@@ -46,7 +46,9 @@
     "members": "{count, plural, one {One member} other {# members}}",
     "asking": "{count, plural, one {One person asks to join} other {# people ask to join}}",
     "emptyTitle": "No pool yet",
-    "emptyText": "Make one for your friends, your family or your office, or join one with its link or code. A pool follows a competition, such as the next European Championship."
+    "emptyText": "Make one for your friends, your family or your office, or join one with its link or code. A pool follows a competition, such as the next European Championship.",
+    "notYours": "You may not be in this pool any more, or the address may be wrong. Whoever is in it can send you its invite link.",
+    "toYours": "Go to your pools"
   },
   "poolForm": {
     "name": "Name of the pool",
@@ -114,7 +116,40 @@
     "isDeclined": "{name} gets an email that says no.",
     "decidedAlready": "Another admin decided already.",
     "you": "{name} (you)",
-    "joined": "Joined {when}"
+    "joined": "Joined {when}",
+    "wantToLeave": "Want to leave the pool?",
+    "toAccount": "Go to your account"
+  },
+  "member": {
+    "role": "Role",
+    "member": "Member",
+    "adminMay": "An admin can do the same as you: let people in, remove them, and choose who is an admin.",
+    "tooManyAdmins": "This pool has as many admins as it can have.",
+    "remove": "Remove from the pool",
+    "removeQuestion": "Remove {name} from the pool? They can ask to join again.",
+    "removeQuestionAtOnce": "Remove {name} from the pool? The invite link still lets them in. Make a new one to keep them out.",
+    "removeConfirm": "Remove",
+    "removeKeep": "Keep in the pool",
+    "gone": "{name} is not in the pool any more.",
+    "stop": "Stop being an admin",
+    "stopQuestion": "Stop being an admin of {pool}? Only another admin can make you one again.",
+    "stopConfirm": "Stop",
+    "stopKeep": "Stay an admin",
+    "stopped": "You are not an admin any more.",
+    "onlyAdmin": "You are the only admin. Make somebody else one first, then you can stop."
+  },
+  "leaving": {
+    "none": "You are in no pool right now.",
+    "start": "Leave the pool",
+    "question": "Leave {pool}? To come back, you need its invite link, and an admin has to let you in.",
+    "questionAtOnce": "Leave {pool}? To come back, you need its invite link.",
+    "passesOn": "Leave {pool}? You are its only admin, so {name} becomes one.",
+    "closes": "Leave {pool}? Nobody else is in it, so it is deleted for good.",
+    "closesAsked": "Leave {pool}? Nobody else is in it, so it is deleted for good, and whoever asks to join gets an email that says no.",
+    "confirm": "Leave",
+    "keep": "Stay",
+    "left": "You left {pool}.",
+    "notInIt": "You are not in {pool} any more."
   },
   "history": {
     "title": "History",
@@ -127,8 +162,14 @@
     "joiningAtOnce": "{name} changed how people join: at once.",
     "joiningAfterApproval": "{name} changed how people join: an admin decides.",
     "linkReplaced": "{name} made a new invite link. The old one stopped working.",
-    "adminPassedOn": "{name} is an admin now, because the last one left Gpool.",
-    "someone": "Someone who has left Gpool"
+    "left": "{name} left the pool.",
+    "removed": "{name} removed {person}.",
+    "adminNamed": "{name} gave the admin role to {person}.",
+    "adminRevoked": "{name} took the admin role from {person}.",
+    "adminSteppedDown": "{name} stopped being an admin.",
+    "adminPassedOn": "{name} became an admin, because the last one left the pool.",
+    "someone": "Someone who has left Gpool",
+    "personGone": "someone who has since left Gpool"
   },
   "places": {
     "emptyTitle": "Nothing here yet",
@@ -191,7 +232,7 @@
     "firstCode": "The first code from the app",
     "confirm": "Confirm",
     "twoFactorOn": "Two-factor is on.",
-    "leave": "Leave",
+    "leave": "Leave Gpool",
     "signOut": "Sign out",
     "delete": "Delete my account",
     "deleteAsked": "Check your inbox: a link there deletes your account.",

@@ -6,6 +6,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import {
   competitions,
   matches,
+  poolChangeKinds,
   poolChanges,
   poolMembers,
   poolRequests,
@@ -18,7 +19,8 @@ import { rememberLanguage } from '../account/email-settings.ts';
 import { roundsOfSeason } from '../matches/repository.ts';
 import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
-import { lockPerson, lockPool } from './lock.ts';
+import { lockPerson } from './lock.ts';
+import { adminsOf, lockAsAdmin } from './membership.ts';
 import type { CreatePool, Pool } from './schemas.ts';
 import { type NewShortId, newShortId } from './short-id.ts';
 
@@ -62,9 +64,11 @@ function poolRows(db: Database) {
       name: pools.name,
       ...seasonColumns,
       memberCount: db.$count(poolMembers, eq(poolMembers.poolId, pools.id)),
+      adminCount: db.$count(poolMembers, adminsOf(pools.id)),
       inviteCode: pools.inviteCode,
       joining: pools.joining,
       requestCount: db.$count(poolRequests, eq(poolRequests.poolId, pools.id)),
+      memberId: poolMembers.id,
       role: poolMembers.role,
       joinedAt: poolMembers.createdAt,
       createdAt: pools.createdAt,
@@ -74,6 +78,19 @@ function poolRows(db: Database) {
     .innerJoin(pools, eq(pools.id, poolMembers.poolId))
     .innerJoin(seasons, eq(seasons.id, pools.seasonId))
     .innerJoin(competitions, eq(competitions.id, seasons.competitionId));
+}
+
+export function memberRows(db: Database, userId: string) {
+  return db
+    .select({
+      id: poolMembers.id,
+      name: users.name,
+      you: sql<boolean>`${poolMembers.userId} = ${userId}`,
+      role: poolMembers.role,
+      joinedAt: poolMembers.createdAt,
+    })
+    .from(poolMembers)
+    .innerJoin(users, eq(users.id, poolMembers.userId));
 }
 
 export async function poolsOf(db: Database, userId: string): Promise<number> {
@@ -159,41 +176,31 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         return poolId;
       });
     },
-    async setJoining(poolId: string, joining: Pool['joining'], actorId: string): Promise<boolean> {
-      return db.transaction(async (tx) => {
-        const pool = await lockPool(tx, eq(pools.id, poolId));
-        if (pool === undefined || pool.joining === joining) {
-          return false;
+    async setJoining(poolId: string, joining: Pool['joining'], adminId: string): Promise<void> {
+      await db.transaction(async (tx) => {
+        const pool = await lockAsAdmin(tx, poolId, adminId);
+        if (pool.joining === joining) {
+          return;
         }
         await tx.update(pools).set({ joining, updatedAt: sql`now()` }).where(eq(pools.id, poolId));
-        await tx.insert(poolChanges).values({ poolId, kind: `joining_${joining}`, actorId });
+        await tx
+          .insert(poolChanges)
+          .values({ poolId, kind: `joining_${joining}`, actorId: adminId });
         await tellPool(tx, 'pool.updated', poolId);
-        return true;
       });
     },
-    async replaceInvitation(poolId: string, actorId: string): Promise<string | undefined> {
+    async replaceInvitation(poolId: string, adminId: string): Promise<string> {
       return db.transaction(async (tx) => {
-        if ((await lockPool(tx, eq(pools.id, poolId))) === undefined) {
-          return undefined;
-        }
+        await lockAsAdmin(tx, poolId, adminId);
         const code = await newInviteCode(tx, poolId);
-        await tx.insert(poolChanges).values({ poolId, kind: 'link_replaced', actorId });
+        await tx.insert(poolChanges).values({ poolId, kind: 'link_replaced', actorId: adminId });
         await tellPool(tx, 'pool.updated', poolId);
         return code;
       });
     },
     async members(poolId: string, userId: string, { direction, after, limit }: Listing) {
       const columns = [poolMembers.createdAt, poolMembers.id] as const;
-      return db
-        .select({
-          id: poolMembers.id,
-          name: users.name,
-          you: sql<boolean>`${poolMembers.userId} = ${userId}`,
-          role: poolMembers.role,
-          joinedAt: poolMembers.createdAt,
-        })
-        .from(poolMembers)
-        .innerJoin(users, eq(users.id, poolMembers.userId))
+      return memberRows(db, userId)
         .where(and(eq(poolMembers.poolId, poolId), afterCursor(columns, direction, after)))
         .orderBy(...keysetOrder(columns, direction))
         .limit(limit + 1);
@@ -211,7 +218,13 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         .from(poolChanges)
         .leftJoin(actors, eq(actors.id, poolChanges.actorId))
         .leftJoin(subjects, eq(subjects.id, poolChanges.subjectId))
-        .where(and(eq(poolChanges.poolId, poolId), afterCursor(columns, direction, after)))
+        .where(
+          and(
+            eq(poolChanges.poolId, poolId),
+            inArray(poolChanges.kind, poolChangeKinds),
+            afterCursor(columns, direction, after)
+          )
+        )
         .orderBy(...keysetOrder(columns, direction))
         .limit(limit + 1);
     },

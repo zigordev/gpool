@@ -1,37 +1,58 @@
 import { forbidden, notFound } from '@zigordev/api';
 import { userOf } from '@zigordev/auth/fastify';
 import type { Database } from '@zigordev/events';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
-import { poolMembers } from '../../db/schema.ts';
+import { poolMembers, pools } from '../../db/schema.ts';
+import { lockPool } from './lock.ts';
 import type { PoolParams } from './schemas.ts';
 
 export function noPool(poolId: string): Error {
   return notFound('pool.not_found', 'No pool of yours has this id.', { poolId });
 }
 
-async function roleOf(db: Database, request: FastifyRequest) {
-  const { poolId } = request.params as PoolParams;
+export function adminsOf(poolId: string | SQLWrapper): SQL | undefined {
+  return and(eq(poolMembers.poolId, poolId), eq(poolMembers.role, 'admin'));
+}
+
+function poolIn(request: FastifyRequest): string {
+  return (request.params as PoolParams).poolId;
+}
+
+async function roleIn(db: Database, poolId: string, userId: string) {
   const [membership] = await db
     .select({ role: poolMembers.role })
     .from(poolMembers)
-    .where(and(eq(poolMembers.poolId, poolId), eq(poolMembers.userId, userOf(request).id)));
+    .where(and(eq(poolMembers.poolId, poolId), eq(poolMembers.userId, userId)));
   if (membership === undefined) {
     throw noPool(poolId);
   }
   return membership.role;
 }
 
+async function checkAdmin(db: Database, poolId: string, userId: string): Promise<void> {
+  if ((await roleIn(db, poolId, userId)) !== 'admin') {
+    throw forbidden('Only an admin of this pool may do this.');
+  }
+}
+
+export async function lockAsAdmin(tx: Database, poolId: string, adminId: string) {
+  const pool = await lockPool(tx, eq(pools.id, poolId));
+  if (pool === undefined) {
+    throw noPool(poolId);
+  }
+  await checkAdmin(tx, poolId, adminId);
+  return pool;
+}
+
 export function onlyMembers(db: Database): preHandlerAsyncHookHandler {
   return async (request) => {
-    await roleOf(db, request);
+    await roleIn(db, poolIn(request), userOf(request).id);
   };
 }
 
 export function onlyAdmins(db: Database): preHandlerAsyncHookHandler {
   return async (request) => {
-    if ((await roleOf(db, request)) !== 'admin') {
-      throw forbidden('Only an admin of this pool may do this.');
-    }
+    await checkAdmin(db, poolIn(request), userOf(request).id);
   };
 }
