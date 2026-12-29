@@ -9,6 +9,7 @@ import { codeIn, type Invitation, joinPath, poolPath } from '../../../lib/pools.
 import { invitationOf } from '../../../lib/pools-api.ts';
 import { titleOf } from '../../../lib/seasons.ts';
 import { LivePage } from '../live-page.client.tsx';
+import { RulesInShort } from '../rules-in-short.tsx';
 import styles from './join.module.css';
 import { JoinPool } from './join-pool.client.tsx';
 
@@ -95,7 +96,7 @@ export default async function Invited(props: InvitedProps) {
   }
   const t = await getTranslations('invitation');
   const format = await getFormatter();
-  const { name, admins } = invitation;
+  const { name, admins, rules } = invitation;
   const runBy = t('runBy', { names: format.list(admins) });
   return (
     <>
@@ -111,6 +112,9 @@ export default async function Invited(props: InvitedProps) {
       >
         <div className={styles.inside}>
           <p className={styles.hint}>{`${await aboutPool(invitation)} · ${runBy}`}</p>
+          <p className={styles.hint}>
+            <RulesInShort rules={rules} />
+          </p>
           {await waysIn(code, invitation)}
         </div>
       </Card>

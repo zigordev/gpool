@@ -125,7 +125,7 @@ export const invitations: ApiPlugin<InvitationsOptions> = async (app, options) =
       schema: {
         summary: 'Read what an invite link shows',
         description:
-          'The pool behind the code: its name, its competition, how many people are in it and who runs it. The list is empty when no pool has the code. It needs no session, so that somebody without an account can read it. With one, it also says whether the person is in the pool. The code is never part of a path, because traces keep paths.',
+          'The pool behind the code: its name, its competition, how many people are in it, who runs it and what its picks earn. The list is empty when no pool has the code. It needs no session, so that somebody without an account can read it. With one, it also says whether the person is in the pool. The code is never part of a path, because traces keep paths.',
         tags,
         operationId: 'listInvitations',
         querystring: listInvitationsQuery,

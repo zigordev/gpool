@@ -7,15 +7,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../../test/locale.ts';
 import {
   askers,
+  classic,
   family,
   firstMembers,
+  fourThreeTwo,
   office,
   officeMade,
   openSeasons,
+  ruleSets,
   toFamily,
   toOffice,
 } from '../../../../test/pools.ts';
-import { asHtml, textsIn } from '../../../../test/texts.ts';
+import { asHtml, rulesInShort, textsIn } from '../../../../test/texts.ts';
 import { messagesOf } from '../../../i18n/messages.ts';
 import type { Invitation, Pool, PoolChange, PoolMember } from '../../../lib/pools.ts';
 import { Providers } from '../providers.tsx';
@@ -47,6 +50,8 @@ vi.mock('../../../lib/config.ts', () => ({
 
 const poolsPath = '/api/v1/pools';
 const seasonsPath = '/api/v1/open-seasons';
+const setsPath = '/api/v1/rule-sets';
+const rulesPath = `/api/v1/pools/${office.id}/rules`;
 const membersPath = `/api/v1/pools/${office.id}/members`;
 const changesPath = `/api/v1/pools/${office.id}/changes`;
 const requestsPath = `/api/v1/pools/${office.id}/requests`;
@@ -64,6 +69,8 @@ beforeEach(async () => {
   answers = new Map<string, unknown>([
     [poolsPath, { items: [office, family] }],
     [seasonsPath, { items: openSeasons }],
+    [setsPath, { items: ruleSets }],
+    [rulesPath, classic],
     [membersPath, { items: firstMembers }],
     [changesPath, { items: [officeMade] }],
     [requestsPath, { items: askers }],
@@ -149,14 +156,17 @@ describe('making a pool', () => {
     return render(await NewPool());
   }
 
-  it('offers every open competition, with the newest one chosen', async () => {
+  it('offers every open competition and every set of rules, with the first of each chosen', async () => {
     const html = await form();
 
     expect(auth.requireUser).toHaveBeenCalledWith('/pools/new');
-    expect(asked).toEqual(['/api/v1/open-seasons?limit=100']);
+    expect(asked.sort()).toEqual(['/api/v1/open-seasons?limit=100', setsPath]);
     expect(linksIn(html)).toEqual(['/pools']);
-    expect(html.match(/type="radio"/g)).toHaveLength(2);
-    expect(html.match(/<input[^>]* checked=""[^>]*>/g)?.join()).toContain(openSeasons[0]?.id);
+    expect(html.match(/type="radio"/g)).toHaveLength(5);
+    const [season, set, ...others] = html.match(/<input[^>]* checked=""[^>]*>/g) ?? [];
+    expect(season).toContain(`value="${openSeasons[0]?.id}"`);
+    expect(set).toContain('value="classic"');
+    expect(others).toEqual([]);
     expect(textOf(html)).toContain('European Championship 2028 First Division 2028-29');
   });
 
@@ -193,7 +203,8 @@ describe("a pool's own page", () => {
     expect(textOf(html)).toContain(t('pool.others', { count: 2 }));
     expect(textOf(html)).toContain('Ada Lovelace made the pool.');
     const members = '/p/k7qp4dxm/members';
-    expect(linksIn(html)).toEqual([members, members, '/p/k7qp4dxm/history']);
+    const [rules, history] = ['/p/k7qp4dxm/rules', '/p/k7qp4dxm/history'];
+    expect(linksIn(html)).toEqual([members, rules, members, history]);
   });
 
   it('lets every member invite, and shows only the admins what there is to manage', async () => {
@@ -204,7 +215,20 @@ describe("a pool's own page", () => {
 
     expect(html).toContain(asHtml(t('pool.invite')));
     expect(html).not.toContain(asHtml(t('nav.manage')));
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm/members', '/p/k7qp4dxm/history']);
+    expect(linksIn(html)).toEqual([
+      '/p/k7qp4dxm/rules',
+      '/p/k7qp4dxm/members',
+      '/p/k7qp4dxm/history',
+    ]);
+  });
+
+  it('says in one line what a pick earns', async () => {
+    const two = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
+    expect(textOf(await show())).toContain(`${t('rules.title')} ${t('rules.all')} ${two}`);
+
+    answers.set(rulesPath, fourThreeTwo);
+    const three = { exactScoreInShort: 4, goalDifferenceInShort: 3, outcomeInShort: 2 };
+    expect(textOf(await show())).toContain(rulesInShort('en', three));
   });
 
   it('counts nobody twice while it shows them all, and says nothing of requests without one', async () => {
@@ -217,6 +241,44 @@ describe("a pool's own page", () => {
     expect(html).toContain('<span class="ds-list-row__detail">One member</span>');
     expect(html).toContain('aria-label="Ada Lovelace"');
     expect(textOf(html)).not.toMatch(/and \d+ more/);
+  });
+});
+
+describe('the rules of a pool', () => {
+  async function show(): Promise<string> {
+    const { default: Rules } = await import('../p/[pool]/rules/page.tsx');
+    return render(await Rules(params));
+  }
+
+  function linesIn(html: string): string[] {
+    const rows = html.matchAll(/<li class="ds-list__item">(.*?)<\/li>/g);
+    return [...rows].map(([, line]) => textOf(line ?? ''));
+  }
+
+  function lineOf(rule: 'exactScore' | 'goalDifference' | 'outcome', points: number): string {
+    const inWords = textsIn(testLocale.current);
+    const parts = [inWords(`rules.${rule}`), inWords(`rules.${rule}Example`)];
+    return asHtml([...parts, inWords('rules.points', { points })].join(' '));
+  }
+
+  it('show what each line gives, with an example, and leave out what gives nothing', async () => {
+    const html = await show();
+
+    expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/rules');
+    expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
+    expect(linesIn(html)).toEqual([lineOf('exactScore', 10), lineOf('outcome', 5)]);
+    expect(html).toContain(asHtml(t('rules.bestLine')));
+  });
+
+  it('show the goal difference where it gives points, in Spanish too', async () => {
+    testLocale.current = 'es';
+    answers.set(rulesPath, { matchScores: { exactScore: 4, goalDifference: 3, outcome: 1 } });
+
+    expect(linesIn(await show())).toEqual([
+      lineOf('exactScore', 4),
+      lineOf('goalDifference', 3),
+      lineOf('outcome', 1),
+    ]);
   });
 });
 
@@ -408,8 +470,9 @@ describe('an invitation', () => {
 
     expect(asked).toEqual(['/api/v1/invitations?code=K7QP4DXM']);
     expect(html).toContain(`>${asHtml(t('invitation.title'))}</h1>`);
+    const inShort = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
     expect(textOf(html)).toContain(
-      'Office pool European Championship 2028 · 8 members · run by Ada Lovelace'
+      `Office pool European Championship 2028 · 8 members · run by Ada Lovelace ${inShort}`
     );
     expect(linksIn(html)).toEqual([
       '/sign-up?next=%2Fjoin%3Fcode%3DK7QP-4DXM',
@@ -422,7 +485,10 @@ describe('an invitation', () => {
     const other = await open();
     expect(other).toContain(asHtml(t('invitation.join', { pool: family.name })));
     expect(other).toContain(asHtml(t('invitation.accountFirst')));
-    expect(textOf(other)).toContain('One member · run by Cleo Duarte and Dani Etxeberria');
+    const theirs = { exactScoreInShort: 4, goalDifferenceInShort: 3, outcomeInShort: 2 };
+    expect(textOf(other)).toContain(
+      `One member · run by Cleo Duarte and Dani Etxeberria ${rulesInShort('en', theirs)}`
+    );
   });
 
   it('lets someone signed in ask or join right there, in Spanish too', async () => {

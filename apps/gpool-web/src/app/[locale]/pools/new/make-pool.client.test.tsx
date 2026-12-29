@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { office, openSeasons } from '../../../../../test/pools.ts';
+import { office, openSeasons, ruleSets } from '../../../../../test/pools.ts';
 import { cleanup, render } from '../../../../../test/render.tsx';
 import { euro, league } from '../../../../../test/seasons.ts';
-import { textsIn } from '../../../../../test/texts.ts';
+import { rulesInShort, textsIn } from '../../../../../test/texts.ts';
 import { MakePool } from './make-pool.client.tsx';
 
 const api = vi.hoisted(() => ({ create: vi.fn() }));
@@ -25,7 +25,7 @@ const make = page.getByRole('button', { name: t('poolForm.make') });
 
 describe('making a pool', () => {
   it('asks for its name before it sends anything', async () => {
-    await render(<MakePool seasons={openSeasons} />);
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
 
     await userEvent.click(make);
 
@@ -37,7 +37,7 @@ describe('making a pool', () => {
 
   it('follows the first competition unless another one is chosen, and opens the pool', async () => {
     api.create.mockResolvedValue(office);
-    await render(<MakePool seasons={openSeasons} />);
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
     await expect
       .element(page.getByRole('radio', { name: 'European Championship 2028' }))
       .toBeChecked();
@@ -46,7 +46,7 @@ describe('making a pool', () => {
     await userEvent.click(make);
     await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/p/k7qp4dxm'));
     expect(api.create).toHaveBeenLastCalledWith({
-      body: { name: 'Office pool', seasonId: euro.id },
+      body: { name: 'Office pool', seasonId: euro.id, ruleSet: 'classic' },
     });
     expect(router.refresh).toHaveBeenCalled();
 
@@ -54,14 +54,40 @@ describe('making a pool', () => {
     await userEvent.click(make);
     await vi.waitFor(() =>
       expect(api.create).toHaveBeenLastCalledWith({
-        body: { name: 'Office pool', seasonId: league.id },
+        body: { name: 'Office pool', seasonId: league.id, ruleSet: 'classic' },
+      })
+    );
+  });
+
+  it('says what each set of rules gives, and makes the pool from the one chosen', async () => {
+    api.create.mockResolvedValue(office);
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
+    const setOf = (set: string, inShort: string) =>
+      page.getByRole('radio', { name: `${set} ${inShort}` });
+    const classic = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
+    const simple = rulesInShort('en', { exactScoreInShort: 3, outcomeInShort: 1 });
+    const fourThreeTwo = rulesInShort('en', {
+      exactScoreInShort: 4,
+      goalDifferenceInShort: 3,
+      outcomeInShort: 2,
+    });
+    await expect.element(setOf(t('rules.classic'), classic)).toBeChecked();
+    await expect.element(setOf(t('rules.simple'), simple)).not.toBeChecked();
+
+    await userEvent.fill(name, 'Office pool');
+    await userEvent.click(setOf(t('rules.fourThreeTwo'), fourThreeTwo));
+    await userEvent.click(make);
+
+    await vi.waitFor(() =>
+      expect(api.create).toHaveBeenLastCalledWith({
+        body: { name: 'Office pool', seasonId: euro.id, ruleSet: 'four_three_two' },
       })
     );
   });
 
   it('asks for another competition when the last match of that one was played meanwhile', async () => {
     api.create.mockRejectedValue({ status: 400, code: 'request.invalid' });
-    await render(<MakePool seasons={openSeasons} />);
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
 
     await userEvent.fill(name, 'Office pool');
     await userEvent.click(make);
@@ -76,7 +102,7 @@ describe('making a pool', () => {
     [new Error('offline'), 'poolForm.failed'],
   ] as const)('says why nothing was made, and keeps the name (%#)', async (error, text) => {
     api.create.mockRejectedValue(error);
-    await render(<MakePool seasons={openSeasons} />);
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
 
     await userEvent.fill(name, 'Office pool');
     await userEvent.click(make);
@@ -87,9 +113,12 @@ describe('making a pool', () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it('calls the competitions by their Spanish names in Spanish', async () => {
-    await render(<MakePool seasons={openSeasons} />, 'es');
+  it('calls the competitions and the sets of rules by their Spanish names in Spanish', async () => {
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />, 'es');
 
     await expect.element(page.getByRole('radio', { name: 'Eurocopa 2028' })).toBeChecked();
+    const classic = rulesInShort('es', { exactScoreInShort: 10, outcomeInShort: 5 });
+    const set = `${textsIn('es')('rules.classic')} ${classic}`;
+    await expect.element(page.getByRole('radio', { name: set })).toBeChecked();
   });
 });

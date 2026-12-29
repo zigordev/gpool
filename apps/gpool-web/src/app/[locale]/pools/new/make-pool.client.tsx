@@ -9,22 +9,29 @@ import { problemCode } from '../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../lib/browser-api.ts';
 import { useFieldError } from '../../../../lib/field-errors.ts';
 import { poolFields, zodResolver } from '../../../../lib/forms.ts';
-import { longestPoolName, type OpenSeason, poolPath } from '../../../../lib/pools.ts';
+import { longestPoolName, type OpenSeason, poolPath, type RuleSet } from '../../../../lib/pools.ts';
 import { titleOf } from '../../../../lib/seasons.ts';
 import styles from '../../forms.module.css';
+import { RulesInShort } from '../../rules-in-short.tsx';
 
 export interface MakePoolProps {
   readonly seasons: readonly Pick<OpenSeason, 'id' | 'name' | 'competition'>[];
+  readonly ruleSets: readonly RuleSet[];
 }
 
-export function MakePool({ seasons }: MakePoolProps) {
+export function MakePool({ seasons, ruleSets }: MakePoolProps) {
   const t = useTranslations('poolForm');
+  const inRules = useTranslations('rules');
   const locale = useLocale();
   const fieldError = useFieldError();
   const router = useRouter();
   const create = browserApi.useMutation('post', '/api/v1/pools');
   const [failure, setFailure] = useState<string | null>(null);
-  const [starting] = useState({ name: '', seasonId: seasons[0]?.id ?? '' });
+  const [starting] = useState({
+    name: '',
+    seasonId: seasons[0]?.id ?? '',
+    ruleSet: ruleSets[0]?.id ?? 'classic',
+  });
   const {
     register,
     handleSubmit,
@@ -48,6 +55,17 @@ export function MakePool({ seasons }: MakePoolProps) {
     }
   });
 
+  function nameOf(ruleSet: RuleSet['id']): string {
+    switch (ruleSet) {
+      case 'classic':
+        return inRules('classic');
+      case 'simple':
+        return inRules('simple');
+      case 'four_three_two':
+        return inRules('fourThreeTwo');
+    }
+  }
+
   return (
     <form className={styles.form} onSubmit={make} noValidate>
       <TextField
@@ -67,6 +85,21 @@ export function MakePool({ seasons }: MakePoolProps) {
             {...register('seasonId')}
           >
             {titleOf(season, locale)}
+          </RadioCard>
+        ))}
+      </RadioGroup>
+      <RadioGroup label={t('rules')}>
+        {ruleSets.map(({ id, rules }) => (
+          <RadioCard
+            key={id}
+            value={id}
+            defaultChecked={id === starting.ruleSet}
+            {...register('ruleSet')}
+          >
+            {nameOf(id)}
+            <span className={styles.detail}>
+              <RulesInShort rules={rules} />
+            </span>
           </RadioCard>
         ))}
       </RadioGroup>

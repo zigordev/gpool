@@ -1,7 +1,7 @@
 import { EmptyState, Icon, PageHeader } from '@zigordev/ui';
 import { getTranslations } from 'next-intl/server';
 import { requireUser } from '../../../../lib/auth.ts';
-import { openSeasons } from '../../../../lib/pools-api.ts';
+import { openSeasons, ruleSets } from '../../../../lib/pools-api.ts';
 import { crumbs } from '../../crumbs.tsx';
 import { MakePool } from './make-pool.client.tsx';
 
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function NewPool() {
   await requireUser('/pools/new');
-  const seasons = await openSeasons();
+  const [seasons, sets] = await Promise.all([openSeasons(), ruleSets()]);
   const pools = await getTranslations('pools');
   const t = await getTranslations('poolForm');
   return (
@@ -27,6 +27,7 @@ export default async function NewPool() {
       ) : (
         <MakePool
           seasons={seasons.map(({ id, name, competition }) => ({ id, name, competition }))}
+          ruleSets={sets}
         />
       )}
     </>

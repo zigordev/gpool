@@ -1,0 +1,1 @@
+ALTER TABLE "pools" ADD COLUMN "rules" jsonb DEFAULT '{"matchScores":{"exactScore":10,"goalDifference":0,"outcome":5}}'::jsonb NOT NULL;

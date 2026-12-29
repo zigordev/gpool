@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  jsonb,
   pgTable,
   smallint,
   text,
@@ -11,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { Rules } from '../features/rules/schemas.ts';
 
 export const devicePlatforms = ['android', 'ios'] as const;
 
@@ -246,6 +248,10 @@ export const pools = pgTable(
       .references(() => seasons.id),
     inviteCode: text().notNull().default(sql`replace(gen_random_uuid()::text, '-', '')`),
     joining: text({ enum: poolJoining }).notNull().default('at_once'),
+    rules: jsonb()
+      .$type<Rules>()
+      .notNull()
+      .default({ matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } }),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },

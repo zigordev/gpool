@@ -11,6 +11,8 @@ import {
   type PoolMember,
   type PoolRequest,
   poolPath,
+  type RuleSet,
+  type Rules,
 } from './pools.ts';
 import { serverApi } from './server-api.ts';
 
@@ -65,6 +67,17 @@ export async function openSeasons(): Promise<OpenSeason[]> {
   const query = { limit: most };
   const answer = await api.GET('/api/v1/open-seasons', { params: { query } });
   return found(answer, 'the open seasons').items;
+}
+
+export async function ruleSets(): Promise<RuleSet[]> {
+  const api = await serverApi();
+  return found(await api.GET('/api/v1/rule-sets'), 'the rule sets').items;
+}
+
+export async function rulesOf(poolId: string): Promise<Rules> {
+  const api = await serverApi();
+  const params = { path: { poolId } };
+  return found(await api.GET('/api/v1/pools/{poolId}/rules', { params }), 'the rules');
 }
 
 async function pageOfMembers(poolId: string, query: PageQuery) {

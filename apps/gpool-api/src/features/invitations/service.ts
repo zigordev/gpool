@@ -52,6 +52,7 @@ function toInvitation(row: InvitationRow, standing: Invitation['standing']): Inv
     season: seasonOf(row),
     memberCount: row.memberCount,
     joining: row.joining,
+    rules: row.rules,
     admins: row.admins,
     full: standing === 'new' && row.people >= mostPeople,
     standing,

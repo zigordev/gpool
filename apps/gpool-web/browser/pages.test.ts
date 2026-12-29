@@ -35,11 +35,14 @@ import {
 } from '../src/lib/seasons.ts';
 import {
   askers,
+  classic,
   family,
   firstMembers,
+  fourThreeTwo,
   office,
   officeMade,
   openSeasons,
+  ruleSets,
   toFamily,
   toOffice,
 } from '../test/pools.ts';
@@ -136,8 +139,10 @@ const forMembers = new Map<string, unknown>([
   [`${membersOfOffice}/${ben.id}`, ben],
   [`/api/v1/pools/${office.id}/changes`, { items: [officeMade], nextCursor: 'older' }],
   [`/api/v1/pools/${office.id}/requests`, { items: askers }],
+  [`/api/v1/pools/${office.id}/rules`, classic],
   [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
+  [`/api/v1/pools/${family.id}/rules`, fourThreeTwo],
 ]);
 
 const onePool = /^\/api\/v1\/pools\/[^/]+$/;
@@ -173,6 +178,8 @@ const visits: readonly Visit[] = [
   { path: joinPath('zzzzzzzz'), as: 'nobody', status: 404 },
   { path: poolPath(office.shortId), as: 'person', status: 200 },
   { path: poolPath(family.shortId), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/rules'), as: 'person', status: 200 },
+  { path: poolPath(family.shortId, '/rules'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/members'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
   { path: memberPath(office.shortId, ada.id), as: 'person', status: 200 },
@@ -280,6 +287,8 @@ function standInApi(): Server {
       answer(response, { items: invitation === undefined ? [] : [invitation] });
     } else if (path === '/api/v1/open-seasons' && signedIn) {
       answer(response, { items: newcomer ? [] : openSeasons });
+    } else if (path === '/api/v1/rule-sets' && signedIn) {
+      answer(response, { items: ruleSets });
     } else if (forMembers.has(path) && request.method === 'DELETE' && signedIn) {
       forMembers.delete(path);
       response.writeHead(204);
@@ -734,6 +743,8 @@ describe('an invite link', () => {
           poolPath(office.shortId),
           poolPath(office.shortId, '/members'),
           memberPath(office.shortId, ben.id),
+          poolPath(family.shortId, '/rules'),
+          '/pools/new',
           '/account',
           joinPath(office.inviteCode),
         ]) {
@@ -758,7 +769,7 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      for (const place of ['', '/members', '/history'] as const) {
+      for (const place of ['', '/rules', '/members', '/history'] as const) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
         const response = await page.goto(address, { waitUntil: 'networkidle' });
 

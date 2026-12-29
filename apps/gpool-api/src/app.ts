@@ -17,6 +17,7 @@ import { players } from './features/players/routes.ts';
 import { leaveEveryPool, logLeaving } from './features/pools/leaving.ts';
 import { pools } from './features/pools/routes.ts';
 import { results } from './features/results/routes.ts';
+import { rules } from './features/rules/routes.ts';
 import { seasons } from './features/seasons/routes.ts';
 import { teams } from './features/teams/routes.ts';
 import { keepersOf } from './plugins/keeper.ts';
@@ -131,6 +132,7 @@ export async function buildApp(options: AppOptions) {
   await app.register(matches, { prefix: '/api/v1', db, isKeeper });
   await app.register(results, { prefix: '/api/v1', db, isKeeper });
   await app.register(pools, { prefix: '/api/v1', db });
+  await app.register(rules, { prefix: '/api/v1', db });
   await app.register(members, { prefix: '/api/v1', db, queue });
   await app.register(invitations, {
     prefix: '/api/v1',

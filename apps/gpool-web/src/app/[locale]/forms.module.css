@@ -42,6 +42,12 @@
   list-style: none;
 }
 
+.detail {
+  display: block;
+  font-size: var(--ds-font-size-sm);
+  font-weight: var(--ds-font-weight-regular);
+}
+
 .address {
   overflow-wrap: anywhere;
 }

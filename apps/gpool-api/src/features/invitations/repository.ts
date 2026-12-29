@@ -114,6 +114,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
         shortId: pools.shortId,
         name: pools.name,
         joining: pools.joining,
+        rules: pools.rules,
         ...seasonColumns,
       })
       .from(pools)

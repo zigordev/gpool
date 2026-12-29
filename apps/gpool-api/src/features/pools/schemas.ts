@@ -1,6 +1,7 @@
 import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { poolChangeKinds, poolJoining, poolRoles } from '../../db/schema.ts';
+import { ruleSetSchema } from '../rules/schemas.ts';
 import { seasonSchema } from '../seasons/schemas.ts';
 
 export const mostPools = 50;
@@ -74,6 +75,9 @@ export type PoolParams = z.output<typeof poolParams>;
 export const createPoolBody = z.strictObject({
   name: z.string().trim().min(1).max(50),
   seasonId: z.uuid().describe('One of the open seasons'),
+  ruleSet: ruleSetSchema.shape.id
+    .default('classic')
+    .describe('The ready-made rule set whose copy the pool starts with'),
 });
 
 export type CreatePool = z.output<typeof createPoolBody>;

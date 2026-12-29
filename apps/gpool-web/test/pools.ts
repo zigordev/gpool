@@ -5,6 +5,8 @@ import type {
   PoolChange,
   PoolMember,
   PoolRequest,
+  RuleSet,
+  Rules,
 } from '../src/lib/pools.ts';
 import type { Season } from '../src/lib/seasons.ts';
 import { euro, league } from './seasons.ts';
@@ -56,6 +58,20 @@ export const openSeasons: readonly OpenSeason[] = [euro, league].map((season) =>
   updatedAt: season.updatedAt,
 }));
 
+function matchScores(exactScore: number, goalDifference: number, outcome: number): Rules {
+  return { matchScores: { exactScore, goalDifference, outcome } };
+}
+
+export const classic = matchScores(10, 0, 5);
+export const simple = matchScores(3, 0, 1);
+export const fourThreeTwo = matchScores(4, 3, 2);
+
+export const ruleSets: readonly RuleSet[] = [
+  { id: 'classic', rules: classic },
+  { id: 'simple', rules: simple },
+  { id: 'four_three_two', rules: fourThreeTwo },
+];
+
 export const firstMembers: readonly PoolMember[] = [
   'Ada Lovelace',
   'Ben Carter',
@@ -90,6 +106,7 @@ export const toOffice: Invitation = {
   season: office.season,
   memberCount: office.memberCount,
   joining: office.joining,
+  rules: classic,
   admins: ['Ada Lovelace'],
   full: false,
   standing: 'new',
@@ -102,5 +119,6 @@ export const toFamily: Invitation = {
   season: family.season,
   memberCount: family.memberCount,
   joining: family.joining,
+  rules: fourThreeTwo,
   admins: ['Cleo Duarte', 'Dani Etxeberria'],
 };
