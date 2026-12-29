@@ -1,3 +1,15 @@
+@media (width < 48rem) {
+  .table {
+    display: none;
+  }
+}
+
+@media (width >= 48rem) {
+  .list {
+    display: none;
+  }
+}
+
 .name {
   overflow-wrap: anywhere;
 }

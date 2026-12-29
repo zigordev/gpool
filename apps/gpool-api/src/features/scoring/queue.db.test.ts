@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addCup, addPlayedMatch, type Cup, clearMatchData } from '../../../test/cup.ts';
 import { whileOpen } from '../../../test/locks.ts';
-import { addResult, pickScore, putInPool, saveResult } from '../../../test/picks.ts';
+import { addResult, pickScore, putInPool, putResult, saveResult } from '../../../test/picks.ts';
 import { makePool } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, untilQuiet, useStreams } from '../../../test/streams.ts';
@@ -75,22 +75,48 @@ describe('the points of a match', () => {
     ]);
   });
 
-  it('are counted again when the result changes, and go when it goes', async () => {
+  it('are counted again when the result changes, stay while it is the same, and go when it goes', async () => {
     const pool = await makePool(ada, cup.season.id);
     const matchId = await addPlayedMatch(cup);
     await pickScore(server.app, pool.memberId, matchId, '2-1');
 
     await saveResult(keeper, matchId, '2-1');
-    await runsOf(matchId, 1);
+    await saveResult(keeper, matchId, '2-1');
+
+    expect(await runsOf(matchId, 2)).toEqual([
+      expect.objectContaining({ pools: 1, changed: 1 }),
+      expect.objectContaining({ pools: 1, changed: 0 }),
+    ]);
+    expect(await pointsFor(matchId)).toEqual(['Ada: 10 for exact_score']);
+
     await saveResult(keeper, matchId, '3-0');
-    await runsOf(matchId, 2);
+    await runsOf(matchId, 3);
 
     expect(await pointsFor(matchId)).toEqual(['Ada: 5 for outcome']);
 
     await keeper('DELETE', `/api/v1/matches/${matchId}/result`);
-    await runsOf(matchId, 3);
+    await runsOf(matchId, 4);
 
     expect(await pointsFor(matchId)).toEqual([]);
+  });
+
+  it('are not counted for a result that is not saved after all', async () => {
+    const matchId = await addPlayedMatch(cup);
+    const { db } = server.app;
+    await db.execute(sql`
+      CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'refused'; END $$;
+      CREATE CONSTRAINT TRIGGER refused AFTER INSERT ON results
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse();
+    `);
+
+    const response = await putResult(keeper, matchId, '2-1');
+    await db.execute(sql`DROP FUNCTION refuse CASCADE`);
+
+    expect(response.statusCode).toBe(500);
+    const { rows } = await db.execute(
+      sql`SELECT id FROM pgboss.job WHERE data->>'matchId' = ${matchId}`
+    );
+    expect(rows).toEqual([]);
   });
 
   it.each([
@@ -114,34 +140,33 @@ describe('the points of a match', () => {
     expect(await pointsFor(matchId)).toEqual(expected);
   });
 
-  it('reach the open pages of their pool once, and those of no other', async () => {
+  it('send a notice to the pools of the season, also where nobody earned any, and to no other', async () => {
     const headers = await headersOf('mary@example.com', 'Mary');
-    const pool = await makePool(callWith(headers), cup.season.id);
-    await makePool(ada, cup.season.id, 'Another');
+    const mary = callWith(headers);
+    const pool = await makePool(mary, cup.season.id);
+    const other = await addCup(keeper, '2032');
+    await makePool(mary, other.season.id, 'Later');
     const matchId = await addPlayedMatch(cup);
-    await pickScore(server.app, pool.memberId, matchId, '2-1');
     const stream = await openStream(headers);
 
     await saveResult(keeper, matchId, '2-1');
     const [news] = await heard(stream, 1);
-    await saveResult(keeper, matchId, '2-1');
 
     expect(JSON.parse(news as string)).toEqual({
       channel: `pool:${pool.id}`,
       changes: [{ type: 'standings.updated', id: pool.id }],
     });
-    expect(await runsOf(matchId, 2)).toEqual([
-      expect.objectContaining({ pools: 2, changed: 1 }),
-      expect.objectContaining({ pools: 2, changed: 0 }),
-    ]);
+    expect(await runsOf(matchId, 1)).toEqual([expect.objectContaining({ pools: 1, changed: 0 })]);
     await untilQuiet();
     expect(stream.news()).toHaveLength(1);
   });
 
-  it('are counted by a later try when one fails, and only the last failure is an error', async () => {
+  it('come to a pool that fails with a later try, hold no other pool back, and only the last failure is an error', async () => {
     const pool = await makePool(ada, cup.season.id);
+    const other = await makePool(grace, cup.season.id);
     const matchId = await addPlayedMatch(cup);
     await pickScore(server.app, pool.memberId, matchId, '2-1');
+    await pickScore(server.app, other.memberId, matchId, '1-0');
     const { db } = server.app;
     const setRules = (rules: unknown) =>
       db.execute(sql`UPDATE pools SET rules = ${JSON.stringify(rules)} WHERE id = ${pool.id}`);
@@ -156,11 +181,14 @@ describe('the points of a match', () => {
     await setRules({});
     await saveResult(keeper, matchId, '2-1');
     await runsOf(matchId, 1, 'match.scoring_failed');
+
+    expect(await pointsFor(matchId)).toEqual(['Grace: 5 for outcome']);
+
     await setRules({ matchScores: { exactScore: 7, goalDifference: 0, outcome: 1 } });
     await tryAgain(0);
-    await runsOf(matchId, 1);
 
-    expect(await pointsFor(matchId)).toEqual(['Ada: 7 for exact_score']);
+    expect(await runsOf(matchId, 1)).toEqual([expect.objectContaining({ pools: 2, changed: 1 })]);
+    expect(await pointsFor(matchId)).toEqual(['Ada: 7 for exact_score', 'Grace: 5 for outcome']);
 
     await setRules({});
     await saveResult(keeper, matchId, '3-1');
@@ -168,9 +196,9 @@ describe('the points of a match', () => {
     await tryAgain(9);
 
     expect(await runsOf(matchId, 3, 'match.scoring_failed')).toEqual([
-      expect.objectContaining({ level: 'warn', attempt: 1 }),
-      expect.objectContaining({ level: 'warn', attempt: 1 }),
-      expect.objectContaining({ level: 'error', attempt: 11 }),
+      expect.objectContaining({ level: 'warn', attempt: 1, poolId: pool.id }),
+      expect.objectContaining({ level: 'warn', attempt: 1, poolId: pool.id }),
+      expect.objectContaining({ level: 'error', attempt: 11, poolId: pool.id }),
     ]);
   });
 });

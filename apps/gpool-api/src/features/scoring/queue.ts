@@ -3,7 +3,7 @@ import type { Logger } from '@zigordev/otel';
 import { sql } from 'drizzle-orm';
 import { type DrizzleTransactionLike, fromDrizzle, type PgBoss, type SendOptions } from 'pg-boss';
 import { matchScoring } from '../../queues.ts';
-import { scoreMatch } from './service.ts';
+import { PoolsNotScored, scoreMatch } from './service.ts';
 
 export type ScoreLater = (tx: Database, matchId: string) => Promise<void>;
 
@@ -49,12 +49,15 @@ export async function startScoring(options: ScoringOptions): Promise<void> {
           logger.info({ event: 'match.scored', matchId, ...scored });
         } catch (error) {
           const level = retryCount < retryLimit ? 'warn' : 'error';
-          logger[level]({
-            event: 'match.scoring_failed',
-            matchId,
-            attempt: retryCount + 1,
-            error,
-          });
+          const failures = error instanceof PoolsNotScored ? error.failures : [{ error }];
+          for (const failure of failures) {
+            logger[level]({
+              event: 'match.scoring_failed',
+              matchId,
+              attempt: retryCount + 1,
+              ...failure,
+            });
+          }
           throw error;
         }
       }

@@ -912,9 +912,18 @@ describe('the standings', () => {
         `1\n${first?.name}\n+${first?.points}`
       );
 
+      await page.setViewportSize({ width: 767, height: 1024 });
+      expect(await list.isVisible()).toBe(true);
+      expect(await table.isVisible()).toBe(false);
+
       await page.setViewportSize({ width: 768, height: 1024 });
       await table.getByRole('row', { name: `3 ${third?.name} 0 1 +5` }).waitFor();
       expect(await list.isVisible()).toBe(false);
+      expect(
+        await table.evaluate(
+          (element) => element.scrollWidth - (element.parentElement?.clientWidth ?? 0)
+        )
+      ).toBeLessThanOrEqual(0);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       await context.close();

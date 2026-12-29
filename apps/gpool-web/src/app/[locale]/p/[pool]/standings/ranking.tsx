@@ -35,7 +35,7 @@ export function Ranking({ members, rules, gained = false }: RankingProps) {
   }));
   return (
     <>
-      <Card className={page.onlyOnPhones}>
+      <Card className={styles.list}>
         <List aria-label={t('byPoints')}>
           {shown.map(({ id, position, name, who, you, points }) => (
             <ListRow
@@ -49,7 +49,7 @@ export function Ranking({ members, rules, gained = false }: RankingProps) {
           ))}
         </List>
       </Card>
-      <Table caption={t('byPoints')} layout="stack" className={`${page.wide} ${page.notOnPhones}`}>
+      <Table caption={t('byPoints')} layout="stack" className={`${page.wide} ${styles.table}`}>
         <TableHead>
           <TableRow>
             <TableHeaderCell numeric>{t('place')}</TableHeaderCell>

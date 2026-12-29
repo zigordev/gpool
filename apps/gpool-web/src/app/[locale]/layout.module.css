@@ -16,12 +16,6 @@
   }
 }
 
-@media (width >= 37.5rem) {
-  .onlyOnPhones {
-    display: none;
-  }
-}
-
 .page {
   display: flex;
   flex-direction: column;

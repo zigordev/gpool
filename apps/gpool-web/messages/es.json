@@ -86,7 +86,7 @@
     "inShort": "Puntos: {list}.",
     "bestLine": "Un pronóstico da solo los puntos de la mejor de estas líneas. Cuenta el resultado tras la prórroga, y un partido que se decide por penaltis cuenta como empate.",
     "ties": "Empates a puntos",
-    "tiesText": "Primero va quien tenga más resultados exactos, después quien acierte más ganadores. Si siguen igual, comparten puesto."
+    "tiesText": "Primero va quien tenga más resultados exactos, después quien acierte más ganadores o empates. Si siguen igual, comparten puesto."
   },
   "join": {
     "code": "Código o enlace",
@@ -206,7 +206,7 @@
     "place": "Puesto",
     "member": "Miembro",
     "points": "Puntos",
-    "ties": "En caso de empate: primero más resultados exactos, después más ganadores acertados.",
+    "ties": "Con los mismos puntos: primero más resultados exactos, después más ganadores o empates acertados.",
     "emptyTitle": "Aún no hay puntos",
     "emptyText": "La clasificación empieza con el primer resultado."
   },

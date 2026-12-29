@@ -400,27 +400,27 @@ A result gives its points by itself, as [record 0009](docs/adr/0009-a-job-counts
 flowchart LR
   keeper["The keeper saves, changes or removes a result"] --> job["A job in the queue match-scoring"]
   job --> ledger["The ledger lines of that match, in every pool of the season"]
-  ledger --> pages["The open pages of the pools whose points changed"]
+  ledger --> pages["The open pages of those pools"]
 ```
 
 1. **The result and its job are saved together.** The transaction that writes a result also sends the job, with `scoreLater()` in `queue.ts` below `apps/gpool-api/src/features/scoring/`. So no result is there without its job, even when the API stops at that moment.
-2. **The job counts the match again in every pool of the season,** with `scoreMatch()` in `service.ts` beside it. For each pool it locks the pool's row and then reads the result, the rules and the picks. `earnedBy()` in `match-scores.ts` finds the best line that a pick reaches. The job replaces the ledger lines of that match only when they differ, so running it twice changes nothing.
-3. **The open pages follow.** A pool whose points changed tells its channel `standings.updated`.
+2. **The job counts the match again in every pool of the season,** with `scoreMatch()` in `service.ts` beside it. For each pool it locks the pool's row and then reads the result, the rules and the picks. `earnedBy()` in `match-scores.ts` finds the best line that a pick reaches. The job replaces the ledger lines of that match only when they differ, so running it twice changes nothing. A pool that fails does not hold the others back: the job goes on with the next one, and is tried again.
+3. **The open pages follow.** Each of those pools tells its channel `standings.updated`, also when nobody in it earned a point, because the latest round may be another one now.
 
-The standings are the sums of the ledger lines. `src/features/standings/` adds them up at each visit, twice: over the whole season, and over the latest round, which is the last one that has a result. Members with the same points stand in the order of their exact scores, and then of all the picks with the right winner or draw. After that they share the place, and the next place is left out, as in 1, 2, 2, 4. `ranking.ts` holds that order. In the web app, `p/[pool]/standings/` shows the places as a list on a phone, and on a wider screen as a table that also counts how many picks reached each line of the rules.
+The standings are the sums of the ledger lines. `src/features/standings/` adds them up at each visit, twice: over the whole season, and over the latest round, which is the last one that has a result. Members with the same points stand in the order of their exact scores, and then of all the picks with the right winner or draw. After that they share the place, and the next place is left out, as in 1, 2, 2, 4. `ranking.ts` holds that order. In the web app, `p/[pool]/standings/` shows the places as a list on a phone, and from a width of 768 pixels as a table that also counts how many picks earned the points of each line of the rules.
 
-pg-boss runs the jobs inside the API. `src/work.ts` starts it once the app is ready, and stops it with the app: a job that runs has 20 seconds to end. The API looks for a new job every two seconds. A job that fails is tried ten more times, after waits that grow from 5 seconds to 5 minutes. After the last one it stays in the table `pgboss.job` as `failed` for 7 days. Saving the result once more, also unchanged, sends a new job.
+pg-boss runs the jobs inside the API. `src/work.ts` starts it once the app is ready, and stops it with the app: a job that runs has 20 seconds to end. The API looks for a new job every two seconds. A job that fails is tried ten more times, after waits that grow from 5 seconds to 5 minutes. After the last one it stays in the table `pgboss.job` as `failed` for 7 days. Saving the result once more, also unchanged, sends a new job. When the API dies in the middle of a job, pg-boss finds that job within about two minutes and tries it again, without a line in the log.
 
 A new queue is one more name in `src/queues.ts`. The migrate job makes every queue on that list, and the API does not start while one is missing. Its worker starts in `src/work.ts`, beside `startScoring()`.
 
-| Log event                | Level | Fields                        | Written when                                                                                                         |
-| ------------------------ | ----- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `match.scored`           | info  | `matchId`, `pools`, `changed` | A job counted a match. `pools` says how many follow its season, and `changed` in how many of them the points changed |
-| `match.scoring_failed`   | warn  | `matchId`, `attempt`, `error` | A job failed, and pg-boss tries it again                                                                             |
-| `match.scoring_failed`   | error | `matchId`, `attempt`, `error` | The last try of a job failed. The points of that match are not up to date                                            |
-| `queue.failed`           | error | `error`                       | pg-boss reported an error, such as a database that does not answer                                                   |
-| `queue.warning`          | warn  | `message`                     | pg-boss reported a slow query or a queue that grows                                                                  |
-| `migration.queues_ready` | info  |                               | The migrate job made pg-boss's schema and the queues                                                                 |
+| Log event                | Level | Fields                                  | Written when                                                                                                                        |
+| ------------------------ | ----- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `match.scored`           | info  | `matchId`, `pools`, `changed`           | A job counted a match. `pools` says how many follow its season, and `changed` in how many of them the points changed                |
+| `match.scoring_failed`   | warn  | `matchId`, `poolId`, `attempt`, `error` | The points of one pool were not counted, and pg-boss tries the job again. Without `poolId`, the job failed before it came to a pool |
+| `match.scoring_failed`   | error | `matchId`, `poolId`, `attempt`, `error` | The same after the last try. The points of that match are not up to date in that pool                                               |
+| `queue.failed`           | error | `error`                                 | pg-boss reported an error, such as a database that does not answer                                                                  |
+| `queue.warning`          | warn  | `message`                               | pg-boss reported a slow query or a queue that grows                                                                                 |
+| `migration.queues_ready` | info  |                                         | The migrate job made pg-boss's schema and the queues                                                                                |
 
 pg-boss sends the metrics of its queues too, among them `pgboss.queue.jobs`, the number of jobs by state. Platform's alert [Jobs are waiting](https://github.com/zigordev/platform/blob/main/docs/runbooks/jobs-are-waiting.md) reads that one for every app.
 
@@ -709,8 +709,8 @@ Inside that copy the build script runs through Node.js itself, with `node --run 
 
 | Image       | Size as stored and sent | Built for |
 | ----------- | ----------------------- | --------- |
-| `gpool-api` | 79 MB                   | arm64     |
-| `gpool-web` | 167 MB                  | arm64     |
+| `gpool-api` | 195 MB                  | arm64     |
+| `gpool-web` | 219 MB                  | arm64     |
 
 ## How it reaches production
 
@@ -744,7 +744,7 @@ gpool-api
   kept    3  it listens on the port in PORT, and answers GET /health with 200 and its version local
   kept    4  7 lines, all JSON, with nothing a visitor sent
   kept    5  traces and metrics reached the agent under the name gpool-api
-  kept    6  it stopped 6.7 s after a SIGTERM with code 0, and answered the request it had begun
+  kept    6  it stopped 1.4 s after a SIGTERM with code 0, and answered the request it had begun
   kept    7  its health check fails while /tmp/drain exists, and passes again once it is gone
 gpool-web
   kept    1  an arm64 image that runs as the user 1000:1000
@@ -752,11 +752,11 @@ gpool-web
   kept    3  it listens on the port in PORT, and answers GET /health with 200 and its version local
   kept    4  6 lines, all JSON, with nothing a visitor sent
   kept    5  traces and metrics reached the agent under the name gpool-web
-  kept    6  it stopped 6.4 s after a SIGTERM with code 143, and answered the request it had begun
+  kept    6  it stopped 1.4 s after a SIGTERM with code 143, and answered the request it had begun
   kept    7  its health check fails while /tmp/drain exists, and passes again once it is gone
 gpool-api-migrate, a job
   kept    1  it ended with code 0 before gpool-api started
-  kept    2  4 lines, all JSON
+  kept    2  5 lines, all JSON
 zigordev contract: 2 apps keep promises 1 to 7, the compose files keep promise 7, and 1 job keeps promises 1 and 2
 ```
 
@@ -773,3 +773,4 @@ The pipeline runs the same script on every pull request, in a job named Contract
 - The web app's duration metric has no route, and the first span of a request is named by its method only. Next.js names the route on a span of its own, one level down.
 - The web app loses its last seconds of telemetry at each stop, and exits with code 143, because Next.js ends the process itself on a SIGTERM.
 - More than half of the web image is Next.js. Its compiler alone is 87 MB unpacked, and a running app does not use it.
+- The API's image holds Next.js too, although the API never runs it: `@zigordev/auth` names it for its part in the web app.

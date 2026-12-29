@@ -86,7 +86,7 @@
     "inShort": "Points: {list}.",
     "bestLine": "A pick earns only the best of these lines. The score after extra time counts, and a match decided on penalties counts as a draw.",
     "ties": "Ties",
-    "tiesText": "More exact scores first, then more right winners. After that, members share the place."
+    "tiesText": "More exact scores first, then more right winners or draws. After that, members share the place."
   },
   "join": {
     "code": "Code or link",
@@ -206,7 +206,7 @@
     "place": "Place",
     "member": "Member",
     "points": "Points",
-    "ties": "Ties: more exact scores first, then more right winners.",
+    "ties": "Ties: more exact scores first, then more right winners or draws.",
     "emptyTitle": "No points yet",
     "emptyText": "The standings start with the first result."
   },

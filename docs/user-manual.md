@@ -1,6 +1,6 @@
 # What a user can do with Gpool
 
-This page describes every part of Gpool as the people who use it see it, screen by screen and flow by flow. Its users are a visitor, a person with an account, the members of a pool, and the keeper, who enters the teams that play in each competition, their squads, the matches and their results. The picks and the standings are not here yet: each joins this page with the pull request that builds it. Every page exists in English and in Spanish, and follows the person's light or dark setting.
+This page describes every part of Gpool as the people who use it see it, screen by screen and flow by flow. Its users are a visitor, a person with an account, the members of a pool, and the keeper, who enters the teams that play in each competition, their squads, the matches and their results. The picks are not here yet: they join this page with the pull request that builds them. Every page exists in English and in Spanish, and follows the person's light or dark setting.
 
 Every pull request that changes what a person can see or do changes this page too, so it always describes the app as it works.
 

@@ -47,17 +47,20 @@ export async function addResult(
   await db.insert(results).values({ matchId, homeGoals: home, awayGoals: away });
 }
 
-export async function saveResult(
+export function putResult(
   keeper: Call,
   matchId: string,
   ninety: string,
   { extraTime, shootOut }: Ending = {}
-): Promise<void> {
-  const response = await keeper('PUT', `/api/v1/matches/${matchId}/result`, {
+): ReturnType<Call> {
+  return keeper('PUT', `/api/v1/matches/${matchId}/result`, {
     afterNinetyMinutes: scoreOf(ninety),
     afterExtraTime: extraTime === undefined ? null : scoreOf(extraTime),
     shootOut: shootOut === undefined ? null : scoreOf(shootOut),
     bestPlayerId: null,
   });
-  expect(response.statusCode).toBe(200);
+}
+
+export async function saveResult(...result: Parameters<typeof putResult>): Promise<void> {
+  expect((await putResult(...result)).statusCode).toBe(200);
 }

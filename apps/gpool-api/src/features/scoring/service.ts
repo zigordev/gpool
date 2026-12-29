@@ -18,6 +18,21 @@ export interface Scored {
   readonly changed: number;
 }
 
+export interface PoolFailure {
+  readonly poolId: string;
+  readonly error: unknown;
+}
+
+export class PoolsNotScored extends Error {
+  readonly failures: readonly PoolFailure[];
+
+  constructor(failures: readonly PoolFailure[], pools: number) {
+    super(`The points of ${failures.length} of ${pools} pools were not counted`);
+    this.name = 'PoolsNotScored';
+    this.failures = failures;
+  }
+}
+
 function linesOf(
   picks: readonly ScorePick[],
   score: Score,
@@ -40,6 +55,7 @@ async function scoreInPool(tx: Database, where: PoolMatch): Promise<boolean> {
   if (pool === undefined) {
     return false;
   }
+  await tellPool(tx, 'standings.updated', where.poolId);
   const repository = scoringRepository(tx, where);
   const score = await repository.score();
   const lines = score === undefined ? [] : linesOf(await repository.picks(), score, pool.rules);
@@ -47,17 +63,24 @@ async function scoreInPool(tx: Database, where: PoolMatch): Promise<boolean> {
     return false;
   }
   await repository.replaceLines(lines);
-  await tellPool(tx, 'standings.updated', where.poolId);
   return true;
 }
 
 export async function scoreMatch(db: Database, matchId: string): Promise<Scored> {
   const poolIds = await poolsWith(db, matchId);
+  const failures: PoolFailure[] = [];
   let changed = 0;
   for (const poolId of poolIds) {
-    if (await db.transaction((tx) => scoreInPool(tx, { poolId, matchId }))) {
-      changed += 1;
+    try {
+      if (await db.transaction((tx) => scoreInPool(tx, { poolId, matchId }))) {
+        changed += 1;
+      }
+    } catch (error) {
+      failures.push({ poolId, error });
     }
+  }
+  if (failures.length > 0) {
+    throw new PoolsNotScored(failures, poolIds.length);
   }
   return { pools: poolIds.length, changed };
 }

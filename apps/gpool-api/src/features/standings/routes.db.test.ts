@@ -121,16 +121,16 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
   it('goes back to the round before when the only result of a round goes', async () => {
     const pool = await makePool(ada, cup.season.id);
     const group = await addPlayedMatch(cup, cup.round('matchday', 3));
-    const final = await addPlayedMatch(cup, cup.round('final'), ['Spain', 'Germany']);
+    const later = await addPlayedMatch(cup, cup.round('quarter_finals'), ['Spain', 'Germany']);
     await pickScore(server.app, pool.memberId, group, '2-1');
-    await pickScore(server.app, pool.memberId, final, '3-1');
+    await pickScore(server.app, pool.memberId, later, '3-1');
     await end(group, '2-1');
-    await end(final, '1-0');
+    await end(later, '1-0');
 
-    expect((await standingsFor(ada, pool)).latestRound).toMatchObject({ kind: 'final' });
+    expect((await standingsFor(ada, pool)).latestRound).toMatchObject({ kind: 'quarter_finals' });
 
-    await server.app.db.delete(results).where(eq(results.matchId, final));
-    await scoreMatch(server.app.db, final);
+    await server.app.db.delete(results).where(eq(results.matchId, later));
+    await scoreMatch(server.app.db, later);
 
     const { members, latestRound } = await standingsFor(ada, pool);
     expect(linesOf(members)).toEqual(['1 Ada 10']);
