@@ -1,21 +1,25 @@
 import { type ApiPlugin, problemResponses } from '@zigordev/api';
 import { userOf } from '@zigordev/auth/fastify';
 import type { Database } from '@zigordev/events';
-import { onlyMembers } from './membership.ts';
+import { languageIn } from '../../plugins/emails.ts';
+import { onlyAdmins, onlyMembers } from './membership.ts';
 import { poolsRepository } from './repository.ts';
 import {
   createPoolBody,
+  languageHeaders,
   listOpenSeasonsQuery,
   listPoolChangesQuery,
   listPoolMembersQuery,
   listPoolsQuery,
   mostPools,
+  newInvitationSchema,
   openSeasonsPage,
   poolChangesPage,
   poolMembersPage,
   poolParams,
   poolSchema,
   poolsPage,
+  updatePoolBody,
 } from './schemas.ts';
 import { type PoolsService, poolsService } from './service.ts';
 
@@ -30,6 +34,7 @@ interface OnePoolOptions extends PoolsOptions {
 const tags = ['pools'];
 const forMembers =
   'Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.';
+const forAdmins = `Only an admin of the pool may do it. ${forMembers}`;
 
 const onePool: ApiPlugin<OnePoolOptions> = async (app, { db, service }) => {
   app.addHook('preHandler', onlyMembers(db));
@@ -62,7 +67,7 @@ const onePool: ApiPlugin<OnePoolOptions> = async (app, { db, service }) => {
         response: { 200: poolMembersPage, ...problemResponses(400, 401, 404) },
       },
     },
-    async (request) => service.members(request.query, request.params.poolId)
+    async (request) => service.members(request.query, request.params.poolId, userOf(request).id)
   );
 
   app.get(
@@ -79,6 +84,52 @@ const onePool: ApiPlugin<OnePoolOptions> = async (app, { db, service }) => {
       },
     },
     async (request) => service.changes(request.query, request.params.poolId)
+  );
+
+  app.patch(
+    '',
+    {
+      preHandler: onlyAdmins(db),
+      schema: {
+        summary: 'Change how people join a pool',
+        description: `Open requests stay open until an admin decides. ${forAdmins}`,
+        tags,
+        operationId: 'updatePool',
+        params: poolParams,
+        body: updatePoolBody,
+        response: { 200: poolSchema, ...problemResponses(400, 401, 403, 404) },
+      },
+    },
+    async (request) => {
+      const { poolId } = request.params;
+      const pool = await service.update(poolId, request.body, userOf(request).id);
+      request.log.info({ event: 'pool.updated', poolId, joining: pool.joining });
+      return pool;
+    }
+  );
+
+  app.post(
+    '/invitations',
+    {
+      preHandler: onlyAdmins(db),
+      schema: {
+        summary: 'Make a new invite link for a pool',
+        description: `The link of before stops working. Open requests stay. ${forAdmins}`,
+        tags,
+        operationId: 'replaceInvitation',
+        params: poolParams,
+        response: { 201: newInvitationSchema, ...problemResponses(400, 401, 403, 404) },
+      },
+    },
+    async (request, reply) => {
+      const { poolId } = request.params;
+      const invitation = await service.replaceInvitation(poolId, userOf(request).id);
+      request.log.info({ event: 'pool.invitation_replaced', poolId });
+      return reply
+        .code(201)
+        .header('location', `/api/v1/invitations?code=${invitation.code}`)
+        .send(invitation);
+    }
   );
 };
 
@@ -123,12 +174,14 @@ export const pools: ApiPlugin<PoolsOptions> = async (app, { db }) => {
         description: `The person who makes it is its first admin. One person can be in ${mostPools} pools at most.`,
         tags,
         operationId: 'createPool',
+        headers: languageHeaders,
         body: createPoolBody,
         response: { 201: poolSchema, ...problemResponses(400, 401, 409) },
       },
     },
     async (request, reply) => {
-      const pool = await service.create(request.body, userOf(request).id);
+      const language = languageIn(request.headers['accept-language']);
+      const pool = await service.create(request.body, userOf(request).id, language);
       request.log.info({ event: 'pool.created', poolId: pool.id, seasonId: pool.season.id });
       return reply.code(201).header('location', `/api/v1/pools/${pool.id}`).send(pool);
     }

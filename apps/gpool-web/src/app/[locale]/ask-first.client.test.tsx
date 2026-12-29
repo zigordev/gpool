@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { cleanup, render } from '../../../../test/render.tsx';
+import { cleanup, render } from '../../../test/render.tsx';
 import { AskFirst } from './ask-first.client.tsx';
 
 const texts = {
@@ -41,6 +41,20 @@ describe('asking before something goes for good', () => {
     await expect.element(confirm).toHaveAttribute('aria-busy', 'true');
     await expect.element(keep).toBeDisabled();
     expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('closes and hands the keyboard back when the page stays', async () => {
+    const onConfirm = vi.fn(async () => {});
+    await render(<AskFirst texts={texts} tone="neutral" staysAfterwards onConfirm={onConfirm} />);
+
+    await userEvent.click(start);
+    await userEvent.click(confirm);
+
+    await expect.element(start).toHaveFocus();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    await userEvent.click(start);
+    await userEvent.click(confirm);
+    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(2));
   });
 
   it('says so when it failed, and can be tried again or left', async () => {

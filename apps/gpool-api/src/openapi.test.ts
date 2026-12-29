@@ -18,10 +18,12 @@ describe('the committed OpenAPI file', () => {
     );
 
     expect(operations.sort()).toEqual([
+      'acceptInvitation',
       'addPlayers',
       'addTeams',
       'createPool',
       'createSeason',
+      'declinePoolRequest',
       'deleteSeason',
       'getMatch',
       'getMe',
@@ -29,9 +31,12 @@ describe('the committed OpenAPI file', () => {
       'getRound',
       'getSeason',
       'getTeam',
+      'letInPoolMember',
+      'listInvitations',
       'listOpenSeasons',
       'listPoolChanges',
       'listPoolMembers',
+      'listPoolRequests',
       'listPools',
       'listSeasons',
       'readMatches',
@@ -43,10 +48,12 @@ describe('the committed OpenAPI file', () => {
       'removePlayer',
       'removeResult',
       'removeTeam',
+      'replaceInvitation',
       'saveMatches',
       'saveResult',
       'updateMatch',
       'updatePlayer',
+      'updatePool',
       'updateSeason',
       'updateTeam',
     ]);

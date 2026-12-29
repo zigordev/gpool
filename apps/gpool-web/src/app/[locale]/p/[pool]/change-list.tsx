@@ -1,21 +1,7 @@
 import { ActivityItem, ActivityList } from '@zigordev/ui';
-import { type DateTimeFormatOptions, useFormatter, useTimeZone, useTranslations } from 'next-intl';
-import { timeZone as withoutZone } from '../../../../i18n/locales.ts';
-import { wallClockOf } from '../../../../lib/kick-offs.ts';
+import { useTranslations } from 'next-intl';
 import type { PoolChange } from '../../../../lib/pools.ts';
-
-const momentFormat = {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-} as const satisfies DateTimeFormatOptions;
-
-const momentWithYear = {
-  ...momentFormat,
-  year: 'numeric',
-} as const satisfies DateTimeFormatOptions;
+import { useMoments } from './moments.ts';
 
 export interface ChangeListProps {
   readonly changes: readonly PoolChange[];
@@ -23,29 +9,32 @@ export interface ChangeListProps {
 
 export function ChangeList({ changes }: ChangeListProps) {
   const t = useTranslations('history');
-  const format = useFormatter();
-  const zone = useTimeZone() ?? withoutZone;
-  const yearOf = (moment: string | number) => wallClockOf(moment, zone).slice(0, 4);
-  const thisYear = yearOf(Date.now());
+  const { momentOf } = useMoments();
 
-  function textOf({ kind, by }: PoolChange): string {
+  function textOf({ kind, by, about }: PoolChange): string {
+    const name = by ?? t('someone');
     switch (kind) {
       case 'pool_made':
-        return by === null ? t('poolMadeBySomeone') : t('poolMade', { name: by });
+        return t('poolMade', { name });
+      case 'member_joined':
+        return t('joined', { name });
+      case 'member_let_in':
+        return about === null ? t('letSomeoneIn', { name }) : t('letIn', { name, person: about });
+      case 'joining_at_once':
+        return t('joiningAtOnce', { name });
+      case 'joining_after_approval':
+        return t('joiningAfterApproval', { name });
+      case 'link_replaced':
+        return t('linkReplaced', { name });
+      case 'admin_passed_on':
+        return t('adminPassedOn', { name: about ?? t('someone') });
     }
   }
 
   return (
     <ActivityList>
       {changes.map((change) => (
-        <ActivityItem
-          key={change.id}
-          dateTime={change.createdAt}
-          time={format.dateTime(
-            new Date(change.createdAt),
-            yearOf(change.createdAt) === thisYear ? momentFormat : momentWithYear
-          )}
-        >
+        <ActivityItem key={change.id} dateTime={change.createdAt} time={momentOf(change.createdAt)}>
           {textOf(change)}
         </ActivityItem>
       ))}

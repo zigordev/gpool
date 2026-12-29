@@ -77,6 +77,15 @@ describe('the sign-in page', () => {
     expect(html).toContain('href="/sign-up"');
   });
 
+  it('keeps the page that a person asked for on the way to sign up', async () => {
+    const { default: SignIn } = await import('./page.tsx');
+
+    const next = '/join?code=K7QP-4DXM';
+    const html = render(await SignIn({ searchParams: Promise.resolve({ next }) }));
+
+    expect(html).toContain('href="/sign-up?next=%2Fjoin%3Fcode%3DK7QP-4DXM"');
+  });
+
   it('sends a person who is signed in on to where they were going', async () => {
     request.cookie = 'gpool.session_token=abc';
     const { default: SignIn } = await import('./page.tsx');
@@ -118,7 +127,7 @@ describe('the sign-up and two-factor pages', () => {
   it('ask for a name, an email and a password of 15 to 128 characters', async () => {
     const { default: SignUp } = await import('../sign-up/page.tsx');
 
-    const html = render(await SignUp());
+    const html = render(await SignUp({ searchParams: Promise.resolve({}) }));
 
     expect(html).toContain('name="name"');
     expect(html).toContain(text(t('signUp.passwordHint', { min: 15, max: 128 })));
@@ -127,10 +136,22 @@ describe('the sign-up and two-factor pages', () => {
     expect(html).toContain('href="/sign-in"');
   });
 
+  it('keep the page that a person asked for, and never one of another site', async () => {
+    const { default: SignUp } = await import('../sign-up/page.tsx');
+    const linkFor = async (next: string) =>
+      render(await SignUp({ searchParams: Promise.resolve({ next }) })).match(
+        /href="(\/sign-in[^"]*)"/
+      )?.[1];
+
+    expect(await linkFor('/join?code=K7QP-4DXM')).toBe('/sign-in?next=%2Fjoin%3Fcode%3DK7QP-4DXM');
+    expect(await linkFor('//example.com')).toBe('/sign-in');
+    expect(await linkFor('https://example.com')).toBe('/sign-in');
+  });
+
   it('take a code from the authenticator app or a backup code, and can trust the device', async () => {
     const { default: TwoFactor } = await import('../two-factor/page.tsx');
 
-    const html = render(await TwoFactor());
+    const html = render(await TwoFactor({ searchParams: Promise.resolve({}) }));
 
     expect(html).toContain('name="code"');
     expect(html).toContain(text(t('twoFactor.trust', { days: 30 })));

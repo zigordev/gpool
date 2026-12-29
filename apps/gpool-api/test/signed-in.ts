@@ -20,7 +20,11 @@ export type Call = (method: Method, url: string, body?: unknown) => Promise<Ligh
 
 export const keeperEmail = 'keeper@example.com';
 
-export function useSignedInApp() {
+export interface SignedInAppOptions {
+  readonly relayInterval?: number;
+}
+
+export function useSignedInApp(tuning: SignedInAppOptions = {}) {
   const database = useTestDatabase();
   const kafka = useKafka();
   const logs = captureLogs();
@@ -49,7 +53,7 @@ export function useSignedInApp() {
         KEEPER_EMAILS: keeperEmail,
       }),
       logger: createLogger({ service: 'gpool-api', destination: logs }),
-      notifications: { topics },
+      notifications: { topics, ...tuning },
     })
   );
 
@@ -63,11 +67,14 @@ export function useSignedInApp() {
       });
   }
 
-  async function headersOf(email: string): Promise<Readonly<Record<string, string>>> {
+  async function headersOf(
+    email: string,
+    name = 'Ada Lovelace'
+  ): Promise<Readonly<Record<string, string>>> {
     const from = { 'x-forwarded-for': `10.2.${randomInt(256)}.${randomInt(1, 255)}` };
     const visitor = callWith(from);
     const person = { email, password };
-    await visitor('POST', '/api/auth/sign-up/email', { ...person, name: 'Ada Lovelace' });
+    await visitor('POST', '/api/auth/sign-up/email', { ...person, name });
     await server.app.db.execute(sql`UPDATE users SET email_verified = true WHERE email = ${email}`);
     const response = await visitor('POST', '/api/auth/sign-in/email', person);
     if (response.statusCode !== 200) {
@@ -86,6 +93,7 @@ export function useSignedInApp() {
     nobody: callWith({}),
     callWith,
     headersOf,
-    signIn: async (email: string): Promise<Call> => callWith(await headersOf(email)),
+    signIn: async (email: string, name?: string): Promise<Call> =>
+      callWith(await headersOf(email, name)),
   };
 }

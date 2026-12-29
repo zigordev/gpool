@@ -1,6 +1,6 @@
 import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
-import { poolChangeKinds, poolRoles } from '../../db/schema.ts';
+import { poolChangeKinds, poolJoining, poolRoles } from '../../db/schema.ts';
 import { seasonSchema } from '../seasons/schemas.ts';
 
 export const mostPools = 50;
@@ -21,6 +21,17 @@ export const poolSchema = z.object({
   name: z.string(),
   season: seasonSchema.pick({ id: true, name: true, competition: true }),
   memberCount: z.int().positive(),
+  inviteCode: z
+    .string()
+    .describe('Names the pool in its invite link, such as k7qp4dxm. Every member may pass it on'),
+  joining: z
+    .enum(poolJoining)
+    .describe('Whether the invite link lets people in at once, or an admin does'),
+  requestCount: z
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe('How many people ask to join, for an admin of the pool only'),
   role: z.enum(poolRoles).describe('What the person who asks is in this pool'),
   joinedAt: z.iso.datetime().describe('Since when the person who asks is in it'),
   createdAt: z.iso.datetime(),
@@ -32,6 +43,7 @@ export type Pool = z.output<typeof poolSchema>;
 export const poolMemberSchema = z.object({
   id: z.uuid().describe('Names the person in this pool only'),
   name: z.string(),
+  you: z.boolean().describe('Whether this is the person who asks'),
   role: z.enum(poolRoles),
   joinedAt: z.iso.datetime(),
 });
@@ -42,6 +54,10 @@ export const poolChangeSchema = z.object({
   id: z.uuid(),
   kind: z.enum(poolChangeKinds),
   by: z.string().nullable().describe('The name of who did it, or null once that account is gone'),
+  about: z
+    .string()
+    .nullable()
+    .describe('The name of the other person in it, or null without one and once it is gone'),
   createdAt: z.iso.datetime(),
 });
 
@@ -57,6 +73,21 @@ export const createPoolBody = z.strictObject({
 });
 
 export type CreatePool = z.output<typeof createPoolBody>;
+
+export const updatePoolBody = z.strictObject({ joining: poolSchema.shape.joining });
+
+export type PoolChanges = z.output<typeof updatePoolBody>;
+
+export const newInvitationSchema = z.object({ code: poolSchema.shape.inviteCode });
+
+export type NewInvitation = z.output<typeof newInvitationSchema>;
+
+export const languageHeaders = z.object({
+  'accept-language': z
+    .string()
+    .optional()
+    .describe('The language of the emails about pools that this person gets from now on'),
+});
 
 export const listOpenSeasonsQuery = listQuery({
   filters: {},

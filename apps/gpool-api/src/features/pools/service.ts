@@ -1,4 +1,5 @@
 import { conflict, decodeCursor, invalidFields, type Page, pageOf, parseSort } from '@zigordev/api';
+import type { Language } from '@zigordev/email';
 import { breaksReference } from '../../db/errors.ts';
 import { noPool } from './membership.ts';
 import type {
@@ -12,13 +13,15 @@ import type {
 import {
   type CreatePool,
   mostPools,
+  type NewInvitation,
   type OpenSeason,
   type Pool,
   type PoolChange,
+  type PoolChanges,
   type PoolMember,
 } from './schemas.ts';
 
-interface ListQuery {
+export interface ListQuery {
   readonly sort: string;
   readonly limit: number;
   readonly cursor?: string | undefined;
@@ -26,7 +29,7 @@ interface ListQuery {
 
 type SeasonNames = Omit<OpenSeasonRow, 'createdAt' | 'updatedAt'>;
 
-function seasonOf(row: SeasonNames): Pool['season'] {
+export function seasonOf(row: SeasonNames): Pool['season'] {
   return {
     id: row.seasonId,
     name: row.seasonName,
@@ -52,6 +55,9 @@ function toPool(row: PoolRow): Pool {
     name: row.name,
     season: seasonOf(row),
     memberCount: row.memberCount,
+    inviteCode: row.inviteCode,
+    joining: row.joining,
+    requestCount: row.role === 'admin' ? row.requestCount : null,
     role: row.role,
     joinedAt: row.joinedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
@@ -78,7 +84,13 @@ function notOpen(): Error {
   ]);
 }
 
-async function pageFrom<Row, Item extends { readonly id: string }>(
+export function tooManyPools(): Error {
+  return conflict('pool.too_many', `One person can be in ${mostPools} pools at most.`, {
+    most: mostPools,
+  });
+}
+
+export async function pageFrom<Row, Item extends { readonly id: string }>(
   query: ListQuery,
   read: (listing: Listing) => Promise<Row[]>,
   toItem: (row: Row) => Item,
@@ -114,25 +126,34 @@ export function poolsService(repository: PoolsRepository) {
         (pool) => pool.joinedAt
       );
     },
-    async create(pool: CreatePool, userId: string): Promise<Pool> {
+    async create(pool: CreatePool, userId: string, language: Language): Promise<Pool> {
       if (!(await repository.isOpen(pool.seasonId))) {
         throw notOpen();
       }
       if ((await repository.count(userId)) >= mostPools) {
-        throw conflict('pool.too_many', `One person can be in ${mostPools} pools at most.`, {
-          most: mostPools,
-        });
+        throw tooManyPools();
       }
       try {
-        return await get(await repository.create(pool, userId), userId);
+        return await get(await repository.create(pool, userId, language), userId);
       } catch (error) {
         throw breaksReference(error, 'pools_season_id_seasons_id_fk') ? notOpen() : error;
       }
     },
-    async members(query: ListQuery, poolId: string): Promise<Page<PoolMember>> {
+    async update(poolId: string, { joining }: PoolChanges, userId: string): Promise<Pool> {
+      await repository.setJoining(poolId, joining, userId);
+      return get(poolId, userId);
+    },
+    async replaceInvitation(poolId: string, userId: string): Promise<NewInvitation> {
+      const code = await repository.replaceInvitation(poolId, userId);
+      if (code === undefined) {
+        throw noPool(poolId);
+      }
+      return { code };
+    },
+    async members(query: ListQuery, poolId: string, userId: string): Promise<Page<PoolMember>> {
       return pageFrom(
         query,
-        (listing) => repository.members(poolId, listing),
+        (listing) => repository.members(poolId, userId, listing),
         toMember,
         (member) => member.joinedAt
       );

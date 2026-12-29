@@ -1,8 +1,15 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { family, office } from '../../test/pools.ts';
-import { requirePool, signedInPools } from './pools-api.ts';
+import { askers, family, firstMembers, office, toOffice } from '../../test/pools.ts';
+import {
+  everyMemberOf,
+  invitationOf,
+  membersOf,
+  requestsOf,
+  requirePool,
+  signedInPools,
+} from './pools-api.ts';
 
 const auth = vi.hoisted(() => ({
   requireUser: vi.fn(),
@@ -21,15 +28,17 @@ vi.mock('./config.ts', () => ({
 
 let server: Server;
 let answer: { status: number; body: unknown };
+let pages: unknown[];
 let asked: (string | undefined)[];
 
 beforeEach(async () => {
   asked = [];
   answer = { status: 200, body: { items: [office, family] } };
+  pages = [];
   server = createServer((request, response) => {
     asked.push(request.url);
     response.writeHead(answer.status, { 'content-type': 'application/json' });
-    response.end(JSON.stringify(answer.body));
+    response.end(JSON.stringify(pages.shift() ?? answer.body));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 });
@@ -89,5 +98,60 @@ describe("the check of a pool's page", () => {
     answer = { status: 503, body: {} };
 
     await expect(requirePool('k7qp4dxm')).rejects.toThrow('the API answered 503 for the pools');
+  });
+});
+
+describe('the people of a pool', () => {
+  it('are read page by page until none is left', async () => {
+    const [ada, ben, ...others] = firstMembers;
+    pages = [
+      { items: [ada], nextCursor: 'a+b' },
+      { items: [ben], nextCursor: 'c' },
+      { items: others },
+    ];
+
+    expect(await everyMemberOf(office.id)).toEqual(firstMembers);
+
+    const path = `/api/v1/pools/${office.id}/members`;
+    expect(asked).toEqual([
+      `${path}?limit=100`,
+      `${path}?limit=100&cursor=a%2Bb`,
+      `${path}?limit=100&cursor=c`,
+    ]);
+  });
+
+  it('are the first few where a page shows no more', async () => {
+    answer = { status: 200, body: { items: firstMembers, nextCursor: 'more' } };
+
+    expect(await membersOf(office.id, 6)).toEqual(firstMembers);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/members?limit=6`]);
+  });
+
+  it('are asked for by the admins with those who wait for an answer', async () => {
+    answer = { status: 200, body: { items: askers } };
+
+    expect(await requestsOf(office.id)).toEqual(askers);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/requests?limit=100`]);
+  });
+});
+
+describe('the invitation behind a code', () => {
+  it('is what the API shows of its pool', async () => {
+    answer = { status: 200, body: { items: [toOffice] } };
+
+    expect(await invitationOf('K7QP4DXM')).toEqual(toOffice);
+    expect(asked).toEqual(['/api/v1/invitations?code=K7QP4DXM']);
+  });
+
+  it.each([
+    ['no pool has the code', { status: 200, body: { items: [] } }],
+    ['the API takes it for no code', { status: 400, body: {} }],
+  ])('is not found when %s', async (_why, answered) => {
+    answer = answered;
+
+    await expect(invitationOf('K7QP4DXM')).rejects.toHaveProperty(
+      'digest',
+      'NEXT_HTTP_ERROR_FALLBACK;404'
+    );
   });
 });

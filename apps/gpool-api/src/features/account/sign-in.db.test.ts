@@ -472,7 +472,7 @@ describe('account deletion', () => {
     expect(left.rows).toEqual([{ people: 0 }]);
   });
 
-  it('takes along each pool with nobody else in it, and leaves no name in the others', async () => {
+  it('takes along each pool with nobody else in it, and passes the others on without a name', async () => {
     const owner = await signUp('hedy.pools@example.com');
     const friend = await signUp('grace.pools@example.com');
     const seasonId = await seasonsRepository(server.app.db).create(
@@ -494,13 +494,17 @@ describe('account deletion', () => {
 
     expect((await owner.get('/api/v1/me')).statusCode).toBe(401);
     expect((await friend.get('/api/v1/pools')).json()).toMatchObject({
-      items: [{ id: poolId, memberCount: 1 }],
+      items: [{ id: poolId, memberCount: 1, role: 'admin' }],
     });
     expect((await friend.get(`/api/v1/pools/${poolId}/changes`)).json()).toMatchObject({
-      items: [{ kind: 'pool_made', by: null }],
+      items: [
+        { kind: 'admin_passed_on', by: null, about: 'Ada Lovelace' },
+        { kind: 'pool_made', by: null, about: null },
+      ],
     });
     expect(await server.app.db.$count(pools)).toBe(1);
     expect(logs.find('pool.deleted')).toEqual([expect.objectContaining({ poolId: alone?.id })]);
+    expect(logs.find('pool.admin_passed_on')).toEqual([expect.objectContaining({ poolId })]);
   });
 });
 

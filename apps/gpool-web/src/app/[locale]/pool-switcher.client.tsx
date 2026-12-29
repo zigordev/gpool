@@ -36,7 +36,10 @@ export function PoolSwitcher({ pools }: PoolSwitcherProps) {
         ...(admin ? { status: { label: t('admin') } } : {}),
       }))}
       current={current === undefined ? '' : poolPath(current)}
-      actions={[{ href: '/pools/new', label: t('make'), icon: 'plus' }]}
+      actions={[
+        { href: '/pools/join', label: t('join'), icon: 'link' },
+        { href: '/pools/new', label: t('make'), icon: 'plus' },
+      ]}
       renderLink={link}
     />
   );

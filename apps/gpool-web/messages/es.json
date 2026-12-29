@@ -2,7 +2,8 @@
   "app": {
     "name": "Gpool",
     "home": "Gpool, la página de inicio",
-    "skipToContent": "Saltar al contenido"
+    "skipToContent": "Saltar al contenido",
+    "notices": "Avisos"
   },
   "language": {
     "label": "Idioma",
@@ -16,6 +17,8 @@
     "picks": "Pronósticos",
     "standings": "Clasificación",
     "pool": "Porra",
+    "manage": "Administrar",
+    "members": "Miembros",
     "breadcrumbs": "Ruta de navegación"
   },
   "accountMenu": {
@@ -38,10 +41,12 @@
     "switch": "Cambiar de porra",
     "close": "Cerrar",
     "make": "Crear una porra",
+    "join": "Entrar con un código",
     "admin": "Admin",
     "members": "{count, plural, one {Un miembro} other {# miembros}}",
+    "asking": "{count, plural, one {Una persona pide entrar} other {# personas piden entrar}}",
     "emptyTitle": "Aún no tienes porras",
-    "emptyText": "Crea una para tus amigos, tu familia o tu oficina. Sigue una competición, como la próxima Eurocopa."
+    "emptyText": "Crea una para tus amigos, tu familia o tu oficina, o entra en otra con su enlace o su código. Una porra sigue una competición, como la próxima Eurocopa."
   },
   "poolForm": {
     "name": "Nombre de la porra",
@@ -54,17 +59,76 @@
     "emptyTitle": "Aún no hay competiciones que seguir",
     "emptyText": "Una porra necesita una competición con partidos por jugar, y ahora Gpool no tiene ninguna. Vuelve pronto."
   },
+  "join": {
+    "code": "Código o enlace",
+    "hint": "Como K7QP-4DXM. También vale el enlace entero.",
+    "go": "Continuar"
+  },
+  "invitation": {
+    "title": "Te han invitado",
+    "pageTitle": "Únete a {pool} en Gpool",
+    "runBy": "a cargo de {names}",
+    "join": "Entrar en {pool}",
+    "ask": "Pedir entrar en {pool}",
+    "accountFirst": "Primero creas una cuenta. Se tarda más o menos un minuto.",
+    "accountThenAdmin": "Primero creas una cuenta. Después decide un admin de la porra.",
+    "adminDecides": "Decide un admin de la porra, y recibes un correo.",
+    "haveAccount": "Ya tengo cuenta",
+    "asked": "Has pedido entrar. Decide un admin de la porra, y recibirás un correo.",
+    "full": "En esta porra ya no cabe más gente.",
+    "failed": "No ha funcionado. Vuelve a intentarlo en un momento.",
+    "goneTitle": "Este enlace ya no funciona",
+    "goneText": "Puede que un admin de la porra haya creado uno nuevo. Pídeselo a quien te lo envió."
+  },
   "pool": {
     "others": "y {count} más",
     "history": "Historial",
-    "allChanges": "Todos los cambios"
+    "allChanges": "Todos los cambios",
+    "invite": "Invitar",
+    "manageNote": "Cada cambio que haces sale en el Historial."
+  },
+  "members": {
+    "title": "Miembros",
+    "inviteLink": "Enlace de invitación",
+    "link": "Enlace",
+    "canJoin": "Quien lo tenga puede entrar. También vale el código solo: {code}.",
+    "canAsk": "Quien lo tenga puede pedir entrar. También vale el código solo: {code}.",
+    "copy": "Copiar",
+    "copied": "El enlace está copiado.",
+    "copyFailed": "No se ha podido copiar el enlace. Selecciónalo y cópialo tú.",
+    "share": "Compartir",
+    "how": "Cómo se entra",
+    "atOnce": "Al momento",
+    "afterApproval": "Decide un admin",
+    "failed": "No se ha cambiado nada. Vuelve a intentarlo en un momento.",
+    "newLink": "Crear un enlace nuevo",
+    "newLinkQuestion": "¿Crear un enlace nuevo? El anterior deja de funcionar al momento.",
+    "newLinkConfirm": "Crearlo",
+    "newLinkKeep": "Dejar el que hay",
+    "newLinkReady": "El enlace nuevo está listo.",
+    "asking": "Piden entrar",
+    "asked": "Lo pidió: {when}",
+    "letIn": "Dejar entrar",
+    "decline": "Rechazar",
+    "isIn": "{name} ya está en la porra.",
+    "isDeclined": "{name} recibirá un correo que dice que no.",
+    "decidedAlready": "Ya lo ha decidido otro admin.",
+    "you": "{name} (tú)",
+    "joined": "Entró: {when}"
   },
   "history": {
     "title": "Historial",
     "what": "Esta lista la escribe la app. Nadie puede cambiarla, tampoco los admins.",
     "older": "Cambios anteriores",
     "poolMade": "{name} creó la porra.",
-    "poolMadeBySomeone": "Creó la porra alguien que ya no está en Gpool."
+    "joined": "{name} entró en la porra.",
+    "letIn": "{name} dejó entrar a {person}.",
+    "letSomeoneIn": "{name} dejó entrar a alguien que ya no está en Gpool.",
+    "joiningAtOnce": "{name} cambió cómo se entra: al momento.",
+    "joiningAfterApproval": "{name} cambió cómo se entra: decide un admin.",
+    "linkReplaced": "{name} creó un enlace de invitación nuevo. El anterior dejó de funcionar.",
+    "adminPassedOn": "{name} es admin ahora, porque quien lo era ha dejado Gpool.",
+    "someone": "Alguien que ya no está en Gpool"
   },
   "places": {
     "emptyTitle": "Aún no hay nada aquí",
@@ -389,6 +453,7 @@
     "playerExists": "En este equipo ya hay alguien con este nombre.",
     "numberTaken": "En este equipo ya hay alguien con este dorsal.",
     "shirtNumber": "Escribe un número del 1 al 99.",
+    "inviteCode": "Un código tiene 8 letras y números.",
     "invalid": "Revisa este valor."
   },
   "notFound": {

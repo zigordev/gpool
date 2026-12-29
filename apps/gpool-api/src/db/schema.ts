@@ -233,6 +233,8 @@ export const results = pgTable(
   ]
 );
 
+export const poolJoining = ['at_once', 'after_approval'] as const;
+
 export const pools = pgTable(
   'pools',
   {
@@ -242,11 +244,15 @@ export const pools = pgTable(
     seasonId: uuid()
       .notNull()
       .references(() => seasons.id),
+    inviteCode: text().notNull().default(sql`replace(gen_random_uuid()::text, '-', '')`),
+    joining: text({ enum: poolJoining }).notNull().default('at_once'),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
+    check('pools_joining_known', sql`${table.joining} in ('at_once', 'after_approval')`),
     unique('pools_short_id_key').on(table.shortId),
+    unique('pools_invite_code_key').on(table.inviteCode),
     index('pools_season_id_idx').on(table.seasonId),
   ]
 );
@@ -274,7 +280,34 @@ export const poolMembers = pgTable(
   ]
 );
 
-export const poolChangeKinds = ['pool_made'] as const;
+export const poolRequests = pgTable(
+  'pool_requests',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    poolId: uuid()
+      .notNull()
+      .references(() => pools.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('pool_requests_pool_id_user_id_key').on(table.poolId, table.userId),
+    index('pool_requests_user_id_idx').on(table.userId),
+  ]
+);
+
+export const poolChangeKinds = [
+  'pool_made',
+  'member_joined',
+  'member_let_in',
+  'joining_at_once',
+  'joining_after_approval',
+  'link_replaced',
+  'admin_passed_on',
+] as const;
 
 export const poolChanges = pgTable(
   'pool_changes',
@@ -285,13 +318,37 @@ export const poolChanges = pgTable(
       .references(() => pools.id, { onDelete: 'cascade' }),
     kind: text({ enum: poolChangeKinds }).notNull(),
     actorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    subjectId: uuid().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
-    check('pool_changes_kind_known', sql`${table.kind} in ('pool_made')`),
+    check(
+      'pool_changes_kind_known',
+      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on')`
+    ),
     index('pool_changes_pool_id_created_at_idx').on(table.poolId, table.createdAt, table.id),
     index('pool_changes_actor_id_idx').on(table.actorId),
+    index('pool_changes_subject_id_idx').on(table.subjectId),
+  ]
+);
+
+export const emailLanguages = ['en', 'es'] as const;
+
+export const emailSettings = pgTable(
+  'email_settings',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    language: text({ enum: emailLanguages }).notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('email_settings_language_known', sql`${table.language} in ('en', 'es')`),
+    unique('email_settings_user_id_key').on(table.userId),
   ]
 );
 

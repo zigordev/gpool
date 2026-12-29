@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { Providers } from '../src/app/[locale]/providers.tsx';
 import { type Locale, timeZone } from '../src/i18n/locales.ts';
 import { messagesOf } from '../src/i18n/messages.ts';
 
@@ -16,7 +16,7 @@ export async function render(node: ReactNode, locale: Locale = 'en'): Promise<HT
   await act(async () => {
     root.render(
       <NextIntlClientProvider locale={locale} messages={messagesOf(locale)} timeZone={timeZone}>
-        <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
+        <Providers>{node}</Providers>
       </NextIntlClientProvider>
     );
   });

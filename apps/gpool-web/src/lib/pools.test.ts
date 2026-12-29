@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { poolPath, shortIdIn } from './pools.ts';
+import { codeIn, joinPath, poolPath, shortIdIn } from './pools.ts';
 
 describe('the address of a pool', () => {
   it('holds its short id, and then the place', () => {
@@ -13,5 +13,30 @@ describe('the address of a pool', () => {
     for (const pathname of ['/', '/p', '/p/', '/pools', '/pools/new', '/account/p/k7qp4dxm']) {
       expect(shortIdIn(pathname)).toBeUndefined();
     }
+  });
+});
+
+describe('the code of an invite link', () => {
+  it.each([
+    'k7qp4dxm',
+    'K7QP-4DXM',
+    ' k7qp 4dxm ',
+    'k7qp%204dxm',
+    'https://gpool.example.com/join?code=K7QP-4DXM',
+    'gpool.example.com/es/join?from=chat&code=k7qp-4dxm&more=1#top',
+    'Join us! https://gpool.example.com/join?code=K7QP-4DXM See you there',
+  ])('is found in "%s"', (text) => {
+    expect(codeIn(text)).toBe('K7QP4DXM');
+  });
+
+  it('is nothing in a text without a letter or a digit, and never a fault', () => {
+    expect(codeIn(' - ')).toBe('');
+    expect(codeIn('%E0%A4%')).toBe('');
+  });
+
+  it('is easy to read in the address of its page', () => {
+    expect(joinPath('k7qp4dxm')).toBe('/join?code=K7QP-4DXM');
+    expect(joinPath('K7QP-4DXM')).toBe('/join?code=K7QP-4DXM');
+    expect(joinPath('abcdef')).toBe('/join?code=ABCD-EF');
   });
 });

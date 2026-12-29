@@ -4,15 +4,38 @@ import { found } from './answers.ts';
 import { requireUser, signedInUser } from './auth.ts';
 import { getLogger } from './logger.ts';
 import {
+  type Invitation,
   type OpenSeason,
   type Pool,
   type PoolChangesPage,
   type PoolMember,
+  type PoolRequest,
   poolPath,
 } from './pools.ts';
 import { serverApi } from './server-api.ts';
 
 const most = 100;
+
+interface Page<Item> {
+  readonly items: readonly Item[];
+  readonly nextCursor?: string | undefined;
+}
+
+interface PageQuery {
+  readonly limit: number;
+  readonly cursor?: string;
+}
+
+async function everyItem<Item>(read: (query: PageQuery) => Promise<Page<Item>>): Promise<Item[]> {
+  const items: Item[] = [];
+  let query: PageQuery | undefined = { limit: most };
+  while (query !== undefined) {
+    const page: Page<Item> = await read(query);
+    items.push(...page.items);
+    query = page.nextCursor === undefined ? undefined : { limit: most, cursor: page.nextCursor };
+  }
+  return items;
+}
 
 export const myPools = cache(async (): Promise<Pool[]> => {
   const api = await serverApi();
@@ -44,18 +67,35 @@ export async function openSeasons(): Promise<OpenSeason[]> {
   return found(answer, 'the open seasons').items;
 }
 
-export async function membersOf(poolId: string, limit: number): Promise<PoolMember[]> {
+async function pageOfMembers(poolId: string, query: PageQuery) {
   const api = await serverApi();
-  const params = { path: { poolId }, query: { limit } };
-  return found(await api.GET('/api/v1/pools/{poolId}/members', { params }), 'the members').items;
+  const params = { path: { poolId }, query };
+  return found(await api.GET('/api/v1/pools/{poolId}/members', { params }), 'the members');
 }
 
-export interface ChangesQuery {
-  readonly limit: number;
-  readonly cursor?: string;
+export async function membersOf(poolId: string, limit: number): Promise<PoolMember[]> {
+  return (await pageOfMembers(poolId, { limit })).items;
 }
 
-export async function changesOf(poolId: string, query: ChangesQuery): Promise<PoolChangesPage> {
+export async function everyMemberOf(poolId: string): Promise<PoolMember[]> {
+  return everyItem((query) => pageOfMembers(poolId, query));
+}
+
+export async function requestsOf(poolId: string): Promise<PoolRequest[]> {
+  const api = await serverApi();
+  return everyItem(async (query) => {
+    const params = { path: { poolId }, query };
+    return found(await api.GET('/api/v1/pools/{poolId}/requests', { params }), 'the requests');
+  });
+}
+
+export const invitationOf = cache(async (code: string): Promise<Invitation> => {
+  const api = await serverApi();
+  const answer = await api.GET('/api/v1/invitations', { params: { query: { code } } });
+  return found(answer, 'the invitation').items[0] ?? notFound();
+});
+
+export async function changesOf(poolId: string, query: PageQuery): Promise<PoolChangesPage> {
   const api = await serverApi();
   const params = { path: { poolId }, query };
   return found(await api.GET('/api/v1/pools/{poolId}/changes', { params }), 'the changes');

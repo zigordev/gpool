@@ -133,22 +133,23 @@ describe('the other ways to sign in', () => {
 });
 
 describe('the second factor', () => {
-  it('takes 6 digits as an authenticator code and anything else as a backup code', async () => {
+  it('takes 6 digits as an authenticator code and anything else as a backup code, and goes on to the next page', async () => {
     const go = vi.fn();
     const { client, auth } = clientAnswering({});
 
-    expect(await verifyCode(auth, { code: '123456', trust: true }, go)).toBeNull();
+    expect(await verifyCode(auth, { code: '123456', trust: true }, '/pools', go)).toBeNull();
     expect(client.twoFactor.verifyTotp).toHaveBeenCalledWith({ code: '123456', trustDevice: true });
-    await verifyCode(auth, { code: 'abcde-fghij', trust: false }, go);
+    await verifyCode(auth, { code: 'abcde-fghij', trust: false }, '/', go);
     expect(client.twoFactor.verifyBackupCode).toHaveBeenCalledWith({
       code: 'abcde-fghij',
       trustDevice: false,
     });
-    expect(go).toHaveBeenCalledWith('/');
+    expect(go.mock.calls).toEqual([['/pools'], ['/']]);
     expect(
       await verifyCode(
         clientAnswering({ totp: failed('INVALID_CODE') }).auth,
         { code: '000000', trust: false },
+        '/',
         go
       )
     ).toBe('wrong-code');

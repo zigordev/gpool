@@ -25,7 +25,7 @@ const pools = [
 ];
 
 describe('the pool switcher', () => {
-  it('names the pool on show, and opens the others and the way to a new one in a menu', async () => {
+  it('names the pool on show, and opens the others and the ways into a new one in a menu', async () => {
     await page.viewport(1280, 800);
     route.pathname = '/p/k7qp4dxm/picks';
     const t = textsIn('en');
@@ -39,9 +39,15 @@ describe('the pool switcher', () => {
     expect(items.map((item) => `${item.textContent} ${item.getAttribute('href')}`)).toEqual([
       `Office poolEurocopa 2028${t('pools.admin')} /p/k7qp4dxm`,
       'La familia del domingoPrimera 2028-29 /p/m3t8wz2c',
+      `${t('pools.join')} /pools/join`,
       `${t('pools.make')} /pools/new`,
     ]);
-    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual(['true', null, null]);
+    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([
+      'true',
+      null,
+      null,
+      null,
+    ]);
     expect(items.every((item) => item.hasAttribute('data-next-link'))).toBe(true);
   });
 
@@ -59,6 +65,9 @@ describe('the pool switcher', () => {
     await expect
       .element(sheet.getByRole('link', { name: 'La familia del domingo Primera 2028-29' }))
       .toHaveAttribute('href', '/p/m3t8wz2c');
+    await expect
+      .element(sheet.getByRole('link', { name: t('pools.join') }))
+      .toHaveAttribute('href', '/pools/join');
     await expect
       .element(sheet.getByRole('link', { name: t('pools.make') }))
       .toHaveAttribute('href', '/pools/new');

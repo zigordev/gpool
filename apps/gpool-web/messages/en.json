@@ -2,7 +2,8 @@
   "app": {
     "name": "Gpool",
     "home": "Gpool, the start page",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "notices": "Notices"
   },
   "language": {
     "label": "Language",
@@ -16,6 +17,8 @@
     "picks": "Picks",
     "standings": "Standings",
     "pool": "Pool",
+    "manage": "Manage",
+    "members": "Members",
     "breadcrumbs": "Breadcrumb"
   },
   "accountMenu": {
@@ -38,10 +41,12 @@
     "switch": "Switch pool",
     "close": "Close",
     "make": "Make a pool",
+    "join": "Join with a code",
     "admin": "Admin",
     "members": "{count, plural, one {One member} other {# members}}",
+    "asking": "{count, plural, one {One person asks to join} other {# people ask to join}}",
     "emptyTitle": "No pool yet",
-    "emptyText": "Make one for your friends, your family or your office. It follows a competition, such as the next European Championship."
+    "emptyText": "Make one for your friends, your family or your office, or join one with its link or code. A pool follows a competition, such as the next European Championship."
   },
   "poolForm": {
     "name": "Name of the pool",
@@ -54,17 +59,76 @@
     "emptyTitle": "No competition to follow yet",
     "emptyText": "A pool needs a competition with matches still to play, and Gpool has none right now. Come back soon."
   },
+  "join": {
+    "code": "Code or link",
+    "hint": "Such as K7QP-4DXM. The whole link works too.",
+    "go": "Continue"
+  },
+  "invitation": {
+    "title": "You’re invited",
+    "pageTitle": "Join {pool} on Gpool",
+    "runBy": "run by {names}",
+    "join": "Join {pool}",
+    "ask": "Ask to join {pool}",
+    "accountFirst": "First you make an account. It takes about a minute.",
+    "accountThenAdmin": "First you make an account. Then an admin of the pool decides.",
+    "adminDecides": "An admin of the pool decides, and you get an email.",
+    "haveAccount": "I have an account",
+    "asked": "You asked to join. An admin of the pool decides, and you get an email.",
+    "full": "This pool has no room for more people.",
+    "failed": "That did not work. Try again in a moment.",
+    "goneTitle": "This link does not work any more",
+    "goneText": "An admin of the pool may have made a new one. Ask the person who sent it to you."
+  },
   "pool": {
     "others": "and {count} more",
     "history": "History",
-    "allChanges": "All changes"
+    "allChanges": "All changes",
+    "invite": "Invite",
+    "manageNote": "Every change you make shows in History."
+  },
+  "members": {
+    "title": "Members",
+    "inviteLink": "Invite link",
+    "link": "Link",
+    "canJoin": "Anyone with it can join. The code alone works too: {code}.",
+    "canAsk": "Anyone with it can ask to join. The code alone works too: {code}.",
+    "copy": "Copy",
+    "copied": "The link is copied.",
+    "copyFailed": "The link could not be copied. Select it and copy it yourself.",
+    "share": "Share",
+    "how": "How people join",
+    "atOnce": "At once",
+    "afterApproval": "An admin decides",
+    "failed": "Nothing was changed. Try again in a moment.",
+    "newLink": "Make a new link",
+    "newLinkQuestion": "Make a new link? The old one stops working at once.",
+    "newLinkConfirm": "Make it",
+    "newLinkKeep": "Keep the old one",
+    "newLinkReady": "The new link is ready.",
+    "asking": "Asking to join",
+    "asked": "Asked {when}",
+    "letIn": "Let in",
+    "decline": "Decline",
+    "isIn": "{name} is in the pool now.",
+    "isDeclined": "{name} gets an email that says no.",
+    "decidedAlready": "Another admin decided already.",
+    "you": "{name} (you)",
+    "joined": "Joined {when}"
   },
   "history": {
     "title": "History",
     "what": "The app writes this list. Nobody can edit it, admins included.",
     "older": "Older changes",
     "poolMade": "{name} made the pool.",
-    "poolMadeBySomeone": "Someone who has left Gpool made the pool."
+    "joined": "{name} joined the pool.",
+    "letIn": "{name} let {person} in.",
+    "letSomeoneIn": "{name} let in someone who has since left Gpool.",
+    "joiningAtOnce": "{name} changed how people join: at once.",
+    "joiningAfterApproval": "{name} changed how people join: an admin decides.",
+    "linkReplaced": "{name} made a new invite link. The old one stopped working.",
+    "adminPassedOn": "{name} is an admin now, because the last one left Gpool.",
+    "someone": "Someone who has left Gpool"
   },
   "places": {
     "emptyTitle": "Nothing here yet",
@@ -389,6 +453,7 @@
     "playerExists": "Another player of this team has this name already.",
     "numberTaken": "Another player of this team has this number already.",
     "shirtNumber": "Enter a number from 1 to 99.",
+    "inviteCode": "A code has 8 letters and digits.",
     "invalid": "Check this value."
   },
   "notFound": {

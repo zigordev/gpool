@@ -4,22 +4,16 @@ import {
   deleteAccount,
   type Email,
   type Language,
-  languages,
   resetPassword,
   verifyEmail,
 } from '@zigordev/email';
 import { addToOutbox, type Database } from '@zigordev/events';
 import { type EmailRequest, emailRequested } from '@zigordev/notifications-events';
 import type { Logger } from '@zigordev/otel';
-import { recipientOf, requestIdOf } from './emails.ts';
+import { languageIn, recipientOf, requestIdOf } from './emails.ts';
 
 export function languageOf(request: Request | undefined): Language {
-  const asked = (request?.headers.get('accept-language') ?? '')
-    .split(',')
-    .map((part) => part.split(';')[0]?.trim().split('-')[0]?.toLowerCase() ?? '');
-  return (
-    asked.find((tag): tag is Language => (languages as readonly string[]).includes(tag)) ?? 'en'
-  );
+  return languageIn(request?.headers.get('accept-language'));
 }
 
 export function emailOf(message: AuthEmail, product: string): Email {

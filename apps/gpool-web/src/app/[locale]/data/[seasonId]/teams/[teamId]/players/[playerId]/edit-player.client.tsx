@@ -10,8 +10,8 @@ import { browserApi } from '../../../../../../../../lib/browser-api.ts';
 import { useFieldError } from '../../../../../../../../lib/field-errors.ts';
 import { playerFields, zodResolver } from '../../../../../../../../lib/forms.ts';
 import { longest, type Player, positions, teamPath } from '../../../../../../../../lib/seasons.ts';
+import { AskFirst } from '../../../../../../ask-first.client.tsx';
 import styles from '../../../../../../forms.module.css';
-import { AskFirst } from '../../../../../ask-first.client.tsx';
 
 export interface EditPlayerProps {
   readonly seasonId: string;

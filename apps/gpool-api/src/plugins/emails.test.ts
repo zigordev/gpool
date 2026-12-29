@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
-import { recipientOf, requestIdOf } from './emails.ts';
+import { languageIn, recipientOf, requestIdOf } from './emails.ts';
+
+describe('languageIn', () => {
+  it.each([
+    ['es', 'es'],
+    ['es-ES,es;q=0.9,en;q=0.8', 'es'],
+    ['fr-FR, ES;q=0.7, en;q=0.5', 'es'],
+    ['en-GB,en;q=0.9,es;q=0.8', 'en'],
+    ['fr', 'en'],
+    ['*', 'en'],
+    ['', 'en'],
+    [null, 'en'],
+    [undefined, 'en'],
+  ])('reads %s as %s', (accepted, language) => {
+    expect(languageIn(accepted)).toBe(language);
+  });
+});
 
 describe('requestIdOf', () => {
   it('gives one UUID for one key of one app, and another for any other', () => {

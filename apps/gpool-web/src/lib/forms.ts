@@ -1,6 +1,6 @@
 import type { FieldErrors, FieldValues, Resolver } from 'react-hook-form';
 import * as z from 'zod';
-import { longestPoolName } from './pools.ts';
+import { codeIn, longestPoolName, shortestCode } from './pools.ts';
 import { longest } from './seasons.ts';
 
 z.config({ jitless: true });
@@ -17,7 +17,8 @@ export type FieldProblem =
   | 'team-exists'
   | 'player-exists'
   | 'number-taken'
-  | 'shirt-number';
+  | 'shirt-number'
+  | 'invite-code';
 
 const filled = z.string().trim().min(1, { error: 'required' });
 const email = filled.pipe(z.email({ error: 'email' }));
@@ -58,6 +59,11 @@ const shirtNumber = z
 export const playerFields = z.object({ name: filled.max(longest.player), shirtNumber });
 export const kickOffFields = z.object({ kickOff: filled });
 export const poolFields = z.object({ name: filled.max(longestPoolName), seasonId: z.string() });
+export const inviteFields = z.object({
+  code: filled
+    .transform(codeIn)
+    .refine((code) => code.length >= shortestCode, { error: 'invite-code' }),
+});
 
 export type SignInValues = z.output<typeof signInFields>;
 export type SignUpValues = z.output<typeof signUpFields>;

@@ -49,6 +49,7 @@ catalog:
   playwright: 1.66.1
   react: 19.3.1
   react-dom: 19.3.1
+  react-email: 6.11.23
   react-hook-form: 7.94.0
   sharp: 0.35.6
   typescript: 7.1.2

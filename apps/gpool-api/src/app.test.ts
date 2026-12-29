@@ -58,6 +58,17 @@ describe("the template's examples, which Gpool leaves out", () => {
   });
 });
 
+describe('the calls that one address may make', () => {
+  it('are enough for an office that shares it', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/me' });
+
+    expect(response.headers).toMatchObject({
+      'x-ratelimit-limit': '3000',
+      'x-ratelimit-reset': '60',
+    });
+  });
+});
+
 describe('a path that no route matches', () => {
   it('answers 404', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/v1/nothing' });

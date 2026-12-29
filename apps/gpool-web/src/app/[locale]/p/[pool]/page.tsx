@@ -1,10 +1,21 @@
-import { Avatar, AvatarGroup, Card, LinkButton } from '@zigordev/ui';
+import {
+  Avatar,
+  AvatarGroup,
+  Card,
+  Icon,
+  LinkButton,
+  List,
+  ListRow,
+  PageSection,
+} from '@zigordev/ui';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { inviteLinkOf } from '../../../../lib/invite-link.ts';
 import { Link } from '../../../../lib/link.ts';
 import { poolPath } from '../../../../lib/pools.ts';
 import { changesOf, membersOf, requirePool } from '../../../../lib/pools-api.ts';
 import page from '../../layout.module.css';
 import { ChangeList } from './change-list.tsx';
+import { InviteButton } from './invite-button.client.tsx';
 import { poolHeader } from './pool-header.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -27,10 +38,39 @@ export default async function PoolPage({ params }: PoolPageProps) {
   const t = await getTranslations('pool');
   const format = await getFormatter();
   const others = pool.memberCount - members.length;
+  const count = pools('members', { count: pool.memberCount });
+  const asking = pool.requestCount ?? 0;
+  const membersPath = poolPath(pool.shortId, '/members');
   return (
     <>
       {await poolHeader(pool, nav('pool'))}
-      <Card title={<h2>{pools('members', { count: pool.memberCount })}</h2>}>
+      {pool.role === 'admin' ? (
+        <PageSection title={nav('manage')}>
+          <Card>
+            <List>
+              <ListRow
+                render={<Link href={membersPath} />}
+                lead={<Icon name="user-plus" />}
+                title={nav('members')}
+                detail={asking === 0 ? count : `${count} · ${pools('asking', { count: asking })}`}
+                end={<Icon name="chevron-right" />}
+              />
+            </List>
+          </Card>
+          <p className={page.hint}>{t('manageNote')}</p>
+        </PageSection>
+      ) : null}
+      <Card
+        title={
+          <h2>
+            <Link className={page.opens} href={membersPath}>
+              {count}
+              <Icon name="chevron-right" />
+            </Link>
+          </h2>
+        }
+        end={<InviteButton link={await inviteLinkOf(pool)} pool={pool.name} />}
+      >
         <div className={page.actions}>
           <AvatarGroup label={format.list(members.map(({ name }) => name))}>
             {members.map((member) => (

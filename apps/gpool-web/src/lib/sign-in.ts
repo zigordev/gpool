@@ -93,6 +93,7 @@ export async function signUp(
 export async function verifyCode(
   client: AuthClient,
   { code, trust: trustDevice }: CodeValues,
+  next: string,
   go: Go
 ): Promise<Problem | null> {
   const { error } =
@@ -102,7 +103,7 @@ export async function verifyCode(
   if (error !== null) {
     return problemOf(error);
   }
-  go('/');
+  go(next);
   return null;
 }
 
