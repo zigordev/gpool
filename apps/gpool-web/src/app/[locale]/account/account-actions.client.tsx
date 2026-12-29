@@ -2,7 +2,7 @@
 
 import { Alert, Button, PageSection, TextField } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { getAuthClient } from '../../../lib/auth-client.ts';
 import { useFieldError } from '../../../lib/field-errors.ts';
@@ -24,7 +24,7 @@ interface Notice {
   readonly text: string;
 }
 
-export function AccountActions() {
+export function AccountActions({ children }: { readonly children?: ReactNode }) {
   const t = useTranslations('account');
   const problemText = useProblemText();
   const fieldError = useFieldError();
@@ -135,6 +135,7 @@ export function AccountActions() {
           </form>
         )}
       </PageSection>
+      {children}
       <PageSection
         className={styles.section}
         aria-labelledby="leave"

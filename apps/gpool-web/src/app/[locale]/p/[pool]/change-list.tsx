@@ -13,6 +13,7 @@ export function ChangeList({ changes }: ChangeListProps) {
 
   function textOf({ kind, by, about }: PoolChange): string {
     const name = by ?? t('someone');
+    const person = about ?? t('personGone');
     switch (kind) {
       case 'pool_made':
         return t('poolMade', { name });
@@ -26,6 +27,16 @@ export function ChangeList({ changes }: ChangeListProps) {
         return t('joiningAfterApproval', { name });
       case 'link_replaced':
         return t('linkReplaced', { name });
+      case 'member_left':
+        return t('left', { name });
+      case 'member_removed':
+        return t('removed', { name, person });
+      case 'admin_named':
+        return t('adminNamed', { name, person });
+      case 'admin_revoked':
+        return t('adminRevoked', { name, person });
+      case 'admin_stepped_down':
+        return t('adminSteppedDown', { name });
       case 'admin_passed_on':
         return t('adminPassedOn', { name: about ?? t('someone') });
     }

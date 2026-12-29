@@ -2,11 +2,11 @@ import { expectProblem } from '@zigordev/test/app';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCup, type Cup } from '../../../test/cup.ts';
-import { idOf, type List, makePool, putInPools, read } from '../../../test/pools.ts';
+import { historyOf, idOf, type List, makePool, putInPools, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, type Method, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, useStreams } from '../../../test/streams.ts';
 import { eventsOutbox, poolMembers, poolRequests, pools } from '../../db/schema.ts';
-import type { Pool, PoolChange, PoolMember } from '../pools/schemas.ts';
+import type { Pool, PoolMember } from '../pools/schemas.ts';
 import type { Invitation, PoolRequest } from './schemas.ts';
 
 interface SentEmail {
@@ -82,11 +82,6 @@ async function requestsOf(poolId = pool.id): Promise<PoolRequest[]> {
   return (await read<List<PoolRequest>>(ane, `/api/v1/pools/${poolId}/requests`)).items;
 }
 
-async function historyOf(person: Call): Promise<Pick<PoolChange, 'kind' | 'by' | 'about'>[]> {
-  const { items } = await read<List<PoolChange>>(person, `/api/v1/pools/${pool.id}/changes`);
-  return items.map(({ kind, by, about }) => ({ kind, by, about }));
-}
-
 async function emails(template: string): Promise<SentEmail[]> {
   const rows = await server.app.db.select({ value: eventsOutbox.value }).from(eventsOutbox);
   return rows
@@ -129,7 +124,7 @@ describe('who may invite, decide and see who asks', () => {
       expectProblem(await nobody(method, url, body), { status: 401, code: 'auth.unauthenticated' });
       expectProblem(await maite(method, url, body), { status: 403, code: 'auth.forbidden' });
       expectProblem(await gorka(method, url, body), { status: 404, code: 'pool.not_found' });
-      expect(await historyOf(ane)).toHaveLength(2);
+      expect(await historyOf(ane, pool)).toHaveLength(2);
       expect((await read<Pool>(ane, `/api/v1/pools/${pool.id}`)).inviteCode).toBe(pool.inviteCode);
     }
   );
@@ -234,7 +229,7 @@ describe('joining at once', () => {
       requestCount: null,
       role: 'member',
     });
-    expect(await historyOf(maite)).toEqual([
+    expect(await historyOf(maite, pool)).toEqual([
       { kind: 'member_joined', by: 'Maite R.', about: null },
       { kind: 'pool_made', by: 'Ane L.', about: null },
     ]);
@@ -353,7 +348,7 @@ describe('asking to join', () => {
     ]);
     expect(await read<Pool>(ane, `/api/v1/pools/${pool.id}`)).toMatchObject({ requestCount: 1 });
     expect((await gorka('GET', `/api/v1/pools/${pool.id}`)).statusCode).toBe(404);
-    expect(await historyOf(ane)).toHaveLength(2);
+    expect(await historyOf(ane, pool)).toHaveLength(2);
     const [email, ...others] = await emails('join-request');
     expect(others).toEqual([]);
     expect(email).toMatchObject({
@@ -430,7 +425,7 @@ describe('letting somebody in', () => {
     expect(response.headers.location).toBe(`/api/v1/pools/${pool.id}/members/${member.id}`);
     expect(await requestsOf()).toEqual([]);
     expect(await invitation(gorka)).toMatchObject({ standing: 'member', shortId: pool.shortId });
-    expect((await historyOf(gorka))[0]).toEqual({
+    expect((await historyOf(gorka, pool))[0]).toEqual({
       kind: 'member_let_in',
       by: 'Ane L.',
       about: 'Gorka P.',
@@ -491,7 +486,7 @@ describe('declining somebody', () => {
     expect(declined.statusCode).toBe(204);
     expectProblem(again, { status: 404, code: 'pool_request.not_found' });
     expect(await requestsOf()).toEqual([]);
-    expect(await historyOf(ane)).toHaveLength(2);
+    expect(await historyOf(ane, pool)).toHaveLength(2);
     const sent = await emails('declined');
     expect(sent).toMatchObject([
       {
@@ -519,7 +514,7 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
       joining: 'after_approval',
       updatedAt: expect.stringMatching(/Z$/),
     });
-    expect(await historyOf(ane)).toEqual([
+    expect(await historyOf(ane, pool)).toEqual([
       { kind: 'joining_at_once', by: 'Ane L.', about: null },
       { kind: 'joining_after_approval', by: 'Ane L.', about: null },
       { kind: 'pool_made', by: 'Ane L.', about: null },
@@ -548,7 +543,11 @@ describe('POST /api/v1/pools/{poolId}/invitations', () => {
     expect((await read<Pool>(ane, `/api/v1/pools/${pool.id}`)).inviteCode).toBe(code);
     expect(await invitation(nobody, code)).toMatchObject({ name: 'Office pool' });
     expectProblem(await accept(maite), { status: 404, code: 'invitation.not_found' });
-    expect((await historyOf(ane))[0]).toEqual({ kind: 'link_replaced', by: 'Ane L.', about: null });
+    expect((await historyOf(ane, pool))[0]).toEqual({
+      kind: 'link_replaced',
+      by: 'Ane L.',
+      about: null,
+    });
   });
 });
 

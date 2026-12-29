@@ -17,11 +17,14 @@ import {
 } from '../../../../test/pools.ts';
 import { asHtml, textsIn } from '../../../../test/texts.ts';
 import { messagesOf } from '../../../i18n/messages.ts';
-import type { Invitation, PoolChange } from '../../../lib/pools.ts';
+import type { Invitation, Pool, PoolChange, PoolMember } from '../../../lib/pools.ts';
 import { Providers } from '../providers.tsx';
 
 const auth = vi.hoisted(() => ({
-  requireUser: vi.fn(async (_returnTo: string) => {}),
+  requireUser: vi.fn(async (_returnTo: string) => ({
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+  })),
   signedInUser: vi.fn(async (): Promise<unknown> => null),
 }));
 const log = vi.hoisted(() => ({ warn: vi.fn() }));
@@ -48,6 +51,7 @@ const membersPath = `/api/v1/pools/${office.id}/members`;
 const changesPath = `/api/v1/pools/${office.id}/changes`;
 const requestsPath = `/api/v1/pools/${office.id}/requests`;
 const invitationPath = '/api/v1/invitations';
+const [ada, ben] = firstMembers as [PoolMember, PoolMember];
 
 let server: Server;
 let answers: Map<string, unknown>;
@@ -228,7 +232,11 @@ describe('the members of a pool', () => {
     expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/members');
     expect(asked).toContain(`${membersPath}?limit=100`);
     expect(asked).toContain(`${requestsPath}?limit=100`);
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
+    expect(linksIn(html)).toEqual([
+      '/p/k7qp4dxm',
+      ...firstMembers.map(({ id }) => `/p/k7qp4dxm/members/${id}`),
+      '/account#pools',
+    ]);
     expect(html).toContain('value="gpool.example.com/join?code=H3KM-7QPA"');
     expect(html).toContain(asHtml(t('members.canAsk', { code: 'H3KM-7QPA' })));
     expect(textOf(html)).toContain('Gil Navarro Asked Dec 28, 21:00');
@@ -257,12 +265,129 @@ describe('the members of a pool', () => {
     const html = await show();
 
     expect(asked).not.toContain(`${requestsPath}?limit=100`);
+    expect(linksIn(html)).toEqual(['/es/p/k7qp4dxm', '/es/account#pools']);
     expect(html).toContain('value="gpool.example.com/es/join?code=H3KM-7QPA"');
     expect(html).toContain(asHtml(spanish('members.canJoin', { code: 'H3KM-7QPA' })));
     expect(html).toContain(asHtml(spanish('members.copy')));
     expect(html).not.toContain(asHtml(spanish('members.how')));
     expect(html).not.toContain(asHtml(spanish('members.newLink')));
     expect(html).not.toContain(asHtml(spanish('members.asking')));
+  });
+});
+
+describe('the page of one member', () => {
+  async function open({ id }: Pick<PoolMember, 'id'>, zone?: string): Promise<string> {
+    const { default: Member } = await import('../p/[pool]/members/[memberId]/page.tsx');
+    const both = Promise.resolve({ pool: office.shortId, memberId: id });
+    return render(await Member({ params: both }), zone);
+  }
+
+  beforeEach(() => {
+    for (const member of firstMembers) {
+      answers.set(`${membersPath}/${member.id}`, member);
+    }
+  });
+
+  it('lets an admin change what somebody may do, and remove them', async () => {
+    const html = await open(ben);
+
+    expect(auth.requireUser).toHaveBeenCalledWith(`/p/k7qp4dxm/members/${ben.id}`);
+    expect(linksIn(html)).toEqual(['/p/k7qp4dxm', '/p/k7qp4dxm/members']);
+    expect(textOf(html)).toContain('Ben Carter Joined Dec 28, 2026');
+    expect(html).toContain(asHtml(t('member.adminMay')));
+    expect(html).toContain(asHtml(t('member.remove')));
+    expect(html).not.toContain(asHtml(t('members.wantToLeave')));
+  });
+
+  it('lets an admin stop being one while there is another, and shows the way out', async () => {
+    answers.set(poolsPath, { items: [{ ...office, adminCount: 2 }] });
+
+    const html = await open(ada);
+
+    expect(textOf(html)).toContain('Ada Lovelace (you) Joined Dec 28, 2026');
+    expect(html).toContain(asHtml(t('member.stop')));
+    expect(html).not.toContain(asHtml(t('member.onlyAdmin')));
+    expect(html).not.toContain(asHtml(t('member.remove')));
+    expect(linksIn(html).at(-1)).toBe('/account#pools');
+  });
+
+  it('says to the only admin why they cannot stop, in Spanish too', async () => {
+    testLocale.current = 'es';
+    const spanish = textsIn('es');
+
+    const html = await open(ada, 'Europe/Madrid');
+
+    expect(textOf(html)).toContain('Ada Lovelace (tú) Entró: 28 dic 2026');
+    expect(html).toContain(asHtml(spanish('member.onlyAdmin')));
+    expect(html).not.toContain(asHtml(spanish('member.stop')));
+    expect(linksIn(html).at(-1)).toBe('/es/account#pools');
+  });
+
+  it('leads anyone who is no admin back to all members, without a question to the API', async () => {
+    answers.set(poolsPath, { items: [{ ...office, role: 'member', requestCount: null }] });
+
+    await expect(open(ben)).rejects.toMatchObject({
+      digest: expect.stringContaining(';/p/k7qp4dxm/members;'),
+    });
+    expect(asked).toEqual([`${poolsPath}?limit=100`]);
+  });
+
+  it('leads an admin back to all members once somebody is not in the pool any more', async () => {
+    answers.set(`${membersPath}/${ben.id}`, 404);
+
+    await expect(open(ben)).rejects.toMatchObject({
+      digest: expect.stringContaining(';/p/k7qp4dxm/members;'),
+    });
+  });
+});
+
+describe('your account', () => {
+  async function open(): Promise<string> {
+    const { default: Account } = await import('../account/page.tsx');
+    return render(await Account());
+  }
+
+  it('shows who is signed in, with passkeys, two-factor, signing out and deletion', async () => {
+    const html = await open();
+
+    expect(auth.requireUser).toHaveBeenCalledWith('/account');
+    expect(textOf(html)).toContain('Your account Ada Lovelace, ada@example.com');
+    expect(html).toContain(asHtml(t('account.addPasskey')));
+    expect(html).toContain(asHtml(t('account.turnOn')));
+    expect(html).toContain(asHtml(t('account.signOut')));
+    expect(html).toContain(asHtml(t('account.delete')));
+  });
+
+  it('lists your pools, each with the way out of it', async () => {
+    const html = await open();
+
+    expect(html).toContain(`<section id="pools" tabindex="-1"`);
+    expect(textOf(html)).toContain(
+      `Office pool Admin European Championship 2028 · 8 members ${t('leaving.start')}`
+    );
+    expect(textOf(html)).toContain(
+      `La familia del domingo First Division 2028-29 · One member ${t('leaving.start')}`
+    );
+  });
+
+  it('asks who becomes the admin only of the pools that you run alone', async () => {
+    const shared: Pool = { ...office, id: family.id, adminCount: 2 };
+    answers.set(poolsPath, { items: [office, shared] });
+
+    await open();
+
+    expect(asked).toEqual([`${poolsPath}?limit=100`, `${membersPath}?limit=2`]);
+  });
+
+  it('says so when you are in none, in Spanish too', async () => {
+    testLocale.current = 'es';
+    answers.set(poolsPath, { items: [] });
+    const spanish = textsIn('es');
+
+    const html = await open();
+
+    expect(textOf(html)).toContain(`${spanish('pools.title')} ${spanish('leaving.none')}`);
+    expect(html).not.toContain(asHtml(spanish('leaving.start')));
   });
 });
 
@@ -455,11 +580,29 @@ describe('the history of a pool', () => {
     [{ kind: 'joining_at_once' }, 'Ada Lovelace changed how people join: at once.'],
     [{ kind: 'joining_after_approval' }, 'changed how people join: an admin decides.'],
     [{ kind: 'link_replaced' }, 'Ada Lovelace made a new invite link.'],
-    [{ kind: 'admin_passed_on', by: null, about: 'Ben Carter' }, 'Ben Carter is an admin now'],
+    [{ kind: 'admin_passed_on', by: null, about: 'Ben Carter' }, 'Ben Carter became an admin'],
+    [{ kind: 'member_left' }, 'Ada Lovelace left the pool.'],
+    [{ kind: 'member_removed', about: 'Ben Carter' }, 'Ada Lovelace removed Ben Carter.'],
+    [{ kind: 'member_removed' }, 'Ada Lovelace removed someone who has since left Gpool.'],
+    [{ kind: 'admin_named', about: 'Ben Carter' }, 'gave the admin role to Ben Carter.'],
+    [{ kind: 'admin_revoked', about: 'Ben Carter' }, 'took the admin role from Ben Carter.'],
+    [{ kind: 'admin_stepped_down' }, 'Ada Lovelace stopped being an admin.'],
   ] satisfies [Partial<PoolChange>, string][])('puts %j into words', async (change, words) => {
     answers.set(changesPath, { items: [{ ...officeMade, ...change }] });
 
     expect(textOf(await show())).toContain(words);
+  });
+});
+
+describe('a pool that is not yours', () => {
+  it('says that you may be out of it, and leads to your pools', async () => {
+    const { default: NoPoolOfYours } = await import('../p/[pool]/not-found.tsx');
+
+    const html = render(await NoPoolOfYours());
+
+    expect(html).toContain(asHtml(t('notFound.title')));
+    expect(html).toContain(asHtml(t('pools.notYours')));
+    expect(linksIn(html)).toEqual(['/pools']);
   });
 });
 

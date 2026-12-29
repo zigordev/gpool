@@ -27,6 +27,14 @@ const t = textsIn('en');
 const totpURI = 'otpauth://totp/Gpool:ada?secret=ABC';
 
 describe('the account actions', () => {
+  it('leave room for more before the way out', async () => {
+    const container = await render(<AccountActions>your pools</AccountActions>);
+
+    const [before, after] = (container.textContent ?? '').split('your pools');
+    expect(before).toContain(t('account.twoFactor'));
+    expect(after).toContain(t('account.leave'));
+  });
+
   it('asks for the name of the device before it adds a passkey', async () => {
     await render(<AccountActions />);
 

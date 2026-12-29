@@ -1,11 +1,19 @@
-import { Avatar, Card, List, ListRow, PageSection, Pill } from '@zigordev/ui';
+import { Avatar, Card, Icon, LinkButton, List, ListRow, PageSection, Pill } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
-import type { PoolMember, PoolRequest } from '../../../../../lib/pools.ts';
+import { Link } from '../../../../../lib/link.ts';
+import {
+  memberPath,
+  type Pool,
+  type PoolMember,
+  type PoolRequest,
+} from '../../../../../lib/pools.ts';
+import page from '../../../layout.module.css';
 import { useMoments } from '../moments.ts';
 import { Decide } from './decide.client.tsx';
 import styles from './members.module.css';
 
 const listId = 'members';
+const countId = 'member-count';
 
 export interface AskersProps {
   readonly poolId: string;
@@ -25,7 +33,7 @@ export function Askers({ poolId, requests }: AskersProps) {
                 <Avatar name={request.name} />
                 <div className={styles.who}>
                   <strong>{request.name}</strong>
-                  <span className={styles.hint}>
+                  <span className={page.hint}>
                     {t('asked', { when: momentOf(request.createdAt) })}
                   </span>
                 </div>
@@ -43,29 +51,68 @@ export function Askers({ poolId, requests }: AskersProps) {
   );
 }
 
+export function Joined({ at }: { readonly at: string }) {
+  const t = useTranslations('members');
+  const { dayOf } = useMoments();
+  return t('joined', { when: dayOf(at) });
+}
+
+export function LeaveLink() {
+  const t = useTranslations('members');
+  return (
+    <p className={page.actions}>
+      {t('wantToLeave')}
+      <LinkButton render={<Link href="/account#pools" />} variant="ghost" size="sm">
+        {t('toAccount')}
+      </LinkButton>
+    </p>
+  );
+}
+
 export interface MemberListProps {
+  readonly pool: Pick<Pool, 'shortId' | 'role'>;
   readonly members: readonly PoolMember[];
 }
 
-export function MemberList({ members }: MemberListProps) {
+export function MemberList({ pool, members }: MemberListProps) {
   const t = useTranslations('members');
   const pools = useTranslations('pools');
-  const { dayOf } = useMoments();
+  const manages = pool.role === 'admin';
   return (
-    <PageSection id={listId} tabIndex={-1} title={pools('members', { count: members.length })}>
+    <PageSection
+      id={listId}
+      tabIndex={-1}
+      aria-labelledby={countId}
+      title={<span id={countId}>{pools('members', { count: members.length })}</span>}
+    >
       <Card>
         <List>
-          {members.map(({ id, name, you, role, joinedAt }) => (
-            <ListRow
-              key={id}
-              lead={<Avatar name={name} />}
-              title={you ? t('you', { name }) : name}
-              detail={t('joined', { when: dayOf(joinedAt) })}
-              end={role === 'admin' ? <Pill tone="neutral">{pools('admin')}</Pill> : null}
-            />
-          ))}
+          {members.map(({ id, name, you, role, joinedAt }) => {
+            const pill = role === 'admin' ? <Pill tone="neutral">{pools('admin')}</Pill> : null;
+            const row = {
+              lead: <Avatar name={name} />,
+              title: you ? t('you', { name }) : name,
+              detail: <Joined at={joinedAt} />,
+            };
+            return manages ? (
+              <ListRow
+                key={id}
+                {...row}
+                render={<Link href={memberPath(pool.shortId, id)} />}
+                end={
+                  <>
+                    {pill}
+                    <Icon name="chevron-right" />
+                  </>
+                }
+              />
+            ) : (
+              <ListRow key={id} {...row} end={pill} />
+            );
+          })}
         </List>
       </Card>
+      <LeaveLink />
     </PageSection>
   );
 }

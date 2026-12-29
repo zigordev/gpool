@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { signedInPools } from '../../../../lib/pools-api.ts';
-import { LivePage } from '../../live-page.client.tsx';
 import { OwnTimeZone } from '../../own-time-zone.client.tsx';
+import { LivePool } from './live-pool.client.tsx';
 import { RememberPool } from './remember-pool.client.tsx';
 
 interface PoolLayoutProps {
@@ -11,16 +11,16 @@ interface PoolLayoutProps {
 
 export default async function PoolLayout({ children, params }: PoolLayoutProps) {
   const { pool } = await params;
-  const mine = (await signedInPools()).some(({ shortId }) => shortId === pool);
+  const mine = (await signedInPools()).find(({ shortId }) => shortId === pool);
   return (
     <>
-      {mine ? (
+      {mine === undefined ? null : (
         <>
           <OwnTimeZone />
-          <LivePage />
-          <RememberPool shortId={pool} />
+          <LivePool pool={{ id: mine.id, name: mine.name }} />
+          <RememberPool shortId={mine.shortId} />
         </>
-      ) : null}
+      )}
       {children}
     </>
   );

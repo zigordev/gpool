@@ -97,8 +97,8 @@ export function invitationsService(repository: InvitationsRepository) {
       const { id, name, role, joinedAt, email } = joined;
       return { member: { id, name, you: false, role, joinedAt: joinedAt.toISOString() }, email };
     },
-    async decline(poolId: string, requestId: string): Promise<QueuedEmail> {
-      const email = await repository.decline(poolId, requestId);
+    async decline(poolId: string, requestId: string, admin: Person): Promise<QueuedEmail> {
+      const email = await repository.decline(poolId, requestId, admin);
       if (email === undefined) {
         throw noRequest(requestId);
       }

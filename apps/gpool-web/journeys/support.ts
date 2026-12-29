@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import pg from 'pg';
-import type { Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import { expect } from 'vitest';
 import { textsIn } from '../test/texts.ts';
 
@@ -119,6 +119,11 @@ export async function sendSignIn(page: Page): Promise<void> {
   await sendForm(page, '/api/auth/sign-in/email', t('signIn.submit'));
 }
 
+export async function signIn(page: Page, person: Person): Promise<void> {
+  await fillSignIn(page, person);
+  await sendSignIn(page);
+}
+
 export async function sendSignUp(page: Page): Promise<void> {
   await sendForm(page, '/api/auth/sign-up/email', t('signUp.submit'));
 }
@@ -144,6 +149,18 @@ export function watchSpeed(): void {
       }
     }
   }).observe({ type: 'event', buffered: true, durationThreshold: 16 } as PerformanceObserverInit);
+}
+
+export async function pageOf(browser: Browser | undefined): Promise<Page> {
+  const context = await (browser as Browser).newContext({ locale: 'en' });
+  await context.addInitScript(watchSpeed);
+  return context.newPage();
+}
+
+export async function listening(page: Page, open: () => Promise<unknown>): Promise<void> {
+  const live = page.waitForResponse((answer) => answer.url().endsWith('/api/v1/live'));
+  await open();
+  await live;
 }
 
 export async function speedOf(page: Page): Promise<Speed> {

@@ -16,6 +16,7 @@ import {
 import { rememberLanguage } from '../account/email-settings.ts';
 import { tellAdmins, tellPerson, tellPool } from '../pools/live.ts';
 import { lockPerson, lockPool } from '../pools/lock.ts';
+import { adminsOf, lockAsAdmin } from '../pools/membership.ts';
 import { type Listing, poolsOf, seasonColumns } from '../pools/repository.ts';
 import { sayNo } from './declining.ts';
 import { type QueuedEmail, type QueuePoolEmail, readerColumns } from './mail.ts';
@@ -89,7 +90,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
       .from(poolMembers)
       .innerJoin(users, eq(users.id, poolMembers.userId))
       .leftJoin(emailSettings, eq(emailSettings.userId, users.id))
-      .where(and(eq(poolMembers.poolId, pool.id), eq(poolMembers.role, 'admin')))
+      .where(adminsOf(pool.id))
       .orderBy(asc(poolMembers.createdAt));
     const queued: QueuedEmail[] = [];
     for (const admin of admins) {
@@ -129,7 +130,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
         .select({ name: users.name })
         .from(poolMembers)
         .innerJoin(users, eq(users.id, poolMembers.userId))
-        .where(and(eq(poolMembers.poolId, pool.id), eq(poolMembers.role, 'admin')))
+        .where(adminsOf(pool.id))
         .orderBy(asc(poolMembers.createdAt), asc(poolMembers.id))
         .limit(shownAdmins),
     ]);
@@ -196,9 +197,9 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
     },
     async letIn(poolId: string, requestId: string, admin: Person) {
       return db.transaction(async (tx) => {
-        const pool = await lockPool(tx, eq(pools.id, poolId));
+        const pool = await lockAsAdmin(tx, poolId, admin.id);
         const asker = await takeRequest(tx, poolId, requestId);
-        if (pool === undefined || asker === undefined) {
+        if (asker === undefined) {
           return undefined;
         }
         const [member] = await tx
@@ -227,11 +228,15 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
         return member === undefined ? undefined : { ...member, name: asker.name, email };
       });
     },
-    async decline(poolId: string, requestId: string): Promise<QueuedEmail | undefined> {
+    async decline(
+      poolId: string,
+      requestId: string,
+      admin: Person
+    ): Promise<QueuedEmail | undefined> {
       return db.transaction(async (tx) => {
-        const pool = await lockPool(tx, eq(pools.id, poolId));
+        const pool = await lockAsAdmin(tx, poolId, admin.id);
         const asker = await takeRequest(tx, poolId, requestId);
-        if (pool === undefined || asker === undefined) {
+        if (asker === undefined) {
           return undefined;
         }
         await tellAdmins(tx, 'request.gone', poolId);

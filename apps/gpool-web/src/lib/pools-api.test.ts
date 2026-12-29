@@ -2,10 +2,13 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askers, family, firstMembers, office, toOffice } from '../../test/pools.ts';
+import type { Pool, PoolMember } from './pools.ts';
 import {
   everyMemberOf,
   invitationOf,
+  memberOf,
   membersOf,
+  nextAdminOf,
   requestsOf,
   requirePool,
   signedInPools,
@@ -132,6 +135,48 @@ describe('the people of a pool', () => {
 
     expect(await requestsOf(office.id)).toEqual(askers);
     expect(asked).toEqual([`/api/v1/pools/${office.id}/requests?limit=100`]);
+  });
+});
+
+describe('one member of a pool', () => {
+  const [ada, ben] = firstMembers as [PoolMember, PoolMember];
+
+  it('is the one with the id', async () => {
+    answer = { status: 200, body: ben };
+
+    expect(await memberOf(office.id, ben.id)).toEqual(ben);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/members/${ben.id}`]);
+  });
+
+  it.each([404, 400])('is nobody when the API answers %i', async (status) => {
+    answer = { status, body: {} };
+
+    expect(await memberOf(office.id, 'nobody')).toBeUndefined();
+  });
+
+  it('is never taken for nobody while the API cannot say', async () => {
+    answer = { status: 503, body: {} };
+
+    await expect(memberOf(office.id, ben.id)).rejects.toThrow('the API answered 503');
+  });
+
+  it.each([
+    ['first', [ada, ben]],
+    ['second', [ben, ada]],
+  ])('is the next admin when the only one leaves, who came %s', async (_when, items) => {
+    answer = { status: 200, body: { items } };
+
+    expect(await nextAdminOf(office)).toEqual(ben);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/members?limit=2`]);
+  });
+
+  it.each<[string, Partial<Pool>]>([
+    ['another admin stays', { adminCount: 2 }],
+    ['an ordinary member leaves', { role: 'member' }],
+    ['nobody stays', { memberCount: 1 }],
+  ])('does not become an admin when %s', async (_when, changes) => {
+    expect(await nextAdminOf({ ...office, ...changes })).toBeUndefined();
+    expect(asked).toEqual([]);
   });
 });
 

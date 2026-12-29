@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import type { App } from '../src/app.ts';
-import type { Pool } from '../src/features/pools/schemas.ts';
+import type { Pool, PoolChange, PoolMember } from '../src/features/pools/schemas.ts';
 import type { Call } from './signed-in.ts';
 
 export interface List<Item> {
@@ -33,6 +33,32 @@ export async function makePool(
   const response = await person('POST', '/api/v1/pools', { name, seasonId });
   expect(response.statusCode).toBe(201);
   return response.json() as Pool;
+}
+
+export async function historyOf(
+  person: Call,
+  { id }: Pool
+): Promise<Pick<PoolChange, 'kind' | 'by' | 'about'>[]> {
+  const { items } = await read<List<PoolChange>>(person, `/api/v1/pools/${id}/changes`);
+  return items.map(({ kind, by, about }) => ({ kind, by, about }));
+}
+
+export async function rolesIn(
+  person: Call,
+  { id }: Pool
+): Promise<(readonly [string, PoolMember['role']])[]> {
+  const { items } = await read<List<PoolMember>>(person, `/api/v1/pools/${id}/members`);
+  return items.map(({ name, role }) => [name, role] as const);
+}
+
+export async function poolsWithoutAdmin({ db }: Pick<App, 'db'>): Promise<number> {
+  const { rows } = await db.execute(sql`
+    SELECT count(*)::int AS lost FROM pools
+    WHERE NOT EXISTS (
+      SELECT FROM pool_members WHERE pool_id = pools.id AND role = 'admin'
+    )
+  `);
+  return rows[0]?.lost as number;
 }
 
 export async function putInPools(

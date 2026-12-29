@@ -1,14 +1,17 @@
 import type { Database } from '@zigordev/events';
 import { notifyChange, type SqlExecutor } from '@zigordev/live/server';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { poolMembers } from '../../db/schema.ts';
+import { adminsOf } from './membership.ts';
 
 export type PoolNews =
   | 'pool.created'
   | 'pool.updated'
   | 'pool.joined'
+  | 'pool.left'
   | 'pool.declined'
   | 'member.joined'
+  | 'member.updated'
   | 'member.left'
   | 'request.created'
   | 'request.gone';
@@ -46,7 +49,7 @@ export async function tellAdmins(tx: Database, type: PoolNews, poolId: string): 
   const admins = await tx
     .select({ userId: poolMembers.userId })
     .from(poolMembers)
-    .where(and(eq(poolMembers.poolId, poolId), eq(poolMembers.role, 'admin')));
+    .where(adminsOf(poolId));
   for (const { userId } of admins) {
     await tellPerson(tx, userId, type, poolId);
   }

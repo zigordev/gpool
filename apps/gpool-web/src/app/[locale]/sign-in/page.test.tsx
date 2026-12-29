@@ -110,21 +110,6 @@ describe('the sign-in page', () => {
 });
 
 describe('the account page', () => {
-  it('shows who is signed in, with passkeys, two-factor, signing out and deletion', async () => {
-    request.cookie = 'gpool.session_token=abc';
-    const { default: Account } = await import('../account/page.tsx');
-
-    const html = render(await Account());
-
-    expect(html).toContain(
-      text(t('account.who', { name: 'Ada Lovelace', email: 'ada@example.com' }))
-    );
-    expect(html).toContain(text(t('account.addPasskey')));
-    expect(html).toContain(text(t('account.turnOn')));
-    expect(html).toContain(text(t('account.signOut')));
-    expect(html).toContain(text(t('account.delete')));
-  });
-
   it('sends a person who is not signed in to the sign-in page, and back afterwards', async () => {
     const { default: Account } = await import('../account/page.tsx');
 

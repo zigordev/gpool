@@ -46,7 +46,9 @@
     "members": "{count, plural, one {Un miembro} other {# miembros}}",
     "asking": "{count, plural, one {Una persona pide entrar} other {# personas piden entrar}}",
     "emptyTitle": "Aún no tienes porras",
-    "emptyText": "Crea una para tus amigos, tu familia o tu oficina, o entra en otra con su enlace o su código. Una porra sigue una competición, como la próxima Eurocopa."
+    "emptyText": "Crea una para tus amigos, tu familia o tu oficina, o entra en otra con su enlace o su código. Una porra sigue una competición, como la próxima Eurocopa.",
+    "notYours": "Puede que ya no estés en esta porra, o que la dirección esté mal. Quien esté en ella te puede enviar su enlace de invitación.",
+    "toYours": "Ir a tus porras"
   },
   "poolForm": {
     "name": "Nombre de la porra",
@@ -114,7 +116,40 @@
     "isDeclined": "{name} recibirá un correo que dice que no.",
     "decidedAlready": "Ya lo ha decidido otro admin.",
     "you": "{name} (tú)",
-    "joined": "Entró: {when}"
+    "joined": "Entró: {when}",
+    "wantToLeave": "¿Quieres salir de la porra?",
+    "toAccount": "Ir a tu cuenta"
+  },
+  "member": {
+    "role": "Rol",
+    "member": "Miembro",
+    "adminMay": "Un admin puede hacer lo mismo que tú: dejar entrar a gente, sacarla y elegir quién es admin.",
+    "tooManyAdmins": "Esta porra ya tiene todos los admins que puede tener.",
+    "remove": "Sacar de la porra",
+    "removeQuestion": "¿Sacar a {name} de la porra? Podrá volver a pedir entrar.",
+    "removeQuestionAtOnce": "¿Sacar a {name} de la porra? El enlace de invitación le sigue sirviendo para entrar. Crea uno nuevo para que no vuelva.",
+    "removeConfirm": "Sacar",
+    "removeKeep": "Dejar en la porra",
+    "gone": "{name} ya no está en la porra.",
+    "stop": "Dejar de ser admin",
+    "stopQuestion": "¿Dejar de ser admin de {pool}? Solo otro admin puede volver a nombrarte.",
+    "stopConfirm": "Dejarlo",
+    "stopKeep": "Seguir siendo admin",
+    "stopped": "Ya no eres admin.",
+    "onlyAdmin": "No hay más admins que tú. Nombra antes a otra persona y después podrás dejarlo."
+  },
+  "leaving": {
+    "none": "Ahora no estás en ninguna porra.",
+    "start": "Salir de la porra",
+    "question": "¿Salir de {pool}? Para volver necesitas su enlace de invitación y que un admin te deje entrar.",
+    "questionAtOnce": "¿Salir de {pool}? Para volver necesitas su enlace de invitación.",
+    "passesOn": "¿Salir de {pool}? No hay más admins que tú, así que {name} pasa a serlo.",
+    "closes": "¿Salir de {pool}? No queda nadie más, así que se borra para siempre.",
+    "closesAsked": "¿Salir de {pool}? No queda nadie más, así que se borra para siempre, y quien pidió entrar recibe un correo que dice que no.",
+    "confirm": "Salir",
+    "keep": "Quedarme",
+    "left": "Has salido de {pool}.",
+    "notInIt": "Ya no estás en {pool}."
   },
   "history": {
     "title": "Historial",
@@ -127,8 +162,14 @@
     "joiningAtOnce": "{name} cambió cómo se entra: al momento.",
     "joiningAfterApproval": "{name} cambió cómo se entra: decide un admin.",
     "linkReplaced": "{name} creó un enlace de invitación nuevo. El anterior dejó de funcionar.",
-    "adminPassedOn": "{name} es admin ahora, porque quien lo era ha dejado Gpool.",
-    "someone": "Alguien que ya no está en Gpool"
+    "left": "{name} dejó la porra.",
+    "removed": "{name} sacó de la porra a {person}.",
+    "adminNamed": "{name} dio el rol de admin a {person}.",
+    "adminRevoked": "{name} quitó el rol de admin a {person}.",
+    "adminSteppedDown": "{name} dejó de ser admin.",
+    "adminPassedOn": "{name} pasó a ser admin, porque quien lo era dejó la porra.",
+    "someone": "Alguien que ya no está en Gpool",
+    "personGone": "alguien que ya no está en Gpool"
   },
   "places": {
     "emptyTitle": "Aún no hay nada aquí",
@@ -191,7 +232,7 @@
     "firstCode": "El primer código de la aplicación",
     "confirm": "Confirmar",
     "twoFactorOn": "El doble factor está activado.",
-    "leave": "Salir",
+    "leave": "Salir de Gpool",
     "signOut": "Cerrar la sesión",
     "delete": "Borrar mi cuenta",
     "deleteAsked": "Revisa tu bandeja de entrada: un enlace borra tu cuenta.",

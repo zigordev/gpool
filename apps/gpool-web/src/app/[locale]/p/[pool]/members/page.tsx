@@ -43,7 +43,7 @@ export default async function Members({ params }: MembersProps) {
           </Card>
           {requests.length === 0 ? null : <Askers poolId={pool.id} requests={requests} />}
         </div>
-        <MemberList members={members} />
+        <MemberList pool={pool} members={members} />
       </div>
     </>
   );

@@ -2,7 +2,7 @@
 
 A football pool for friends, families and offices.
 
-It was made on 2026-12-28 as a copy of [toolkit](https://github.com/zigordev/toolkit)'s product template at v1.116.1, as [record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says. The template's examples are gone, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. So far it holds a start page that says what Gpool is, sign-in, the account page, the keeper's pages, where one person enters the competitions with their teams, squads, matches and results, and the pools, which anyone with an account can make and others join with an invite link. Managing the members comes next, then the picks and the standings, each in a pull request of its own.
+It was made on 2026-12-28 as a copy of [toolkit](https://github.com/zigordev/toolkit)'s product template at v1.116.1, as [record 0001](docs/adr/0001-gpool-starts-from-the-product-template.md) says. The template's examples are gone, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. So far it holds a start page that says what Gpool is, sign-in, the account page, the keeper's pages, where one person enters the competitions with their teams, squads, matches and results, and the pools, which anyone with an account can make, others join with an invite link, and their admins look after. The rules, the standings and the picks come next, each in a pull request of its own.
 
 ## What it is
 
@@ -181,20 +181,23 @@ The API knows who is signed in, holds [the match data](#the-match-data) and [the
 | `GET /api/v1/open-seasons`                           | `listOpenSeasons`    | 200 with a page of the seasons that a new pool can follow, those with a match still to play                                                                     |
 | `GET /api/v1/pools`                                  | `listPools`          | 200 with a page of the person's own pools, the last one they joined first                                                                                       |
 | `POST /api/v1/pools`                                 | `createPool`         | 201 with the pool and its `Location`, or 409 for a person who is in 50 pools                                                                                    |
-| `GET /api/v1/pools/{poolId}`                         | `getPool`            | 200 with the pool, its season, how many members it has and what the person is in it, or 404                                                                     |
+| `GET /api/v1/pools/{poolId}`                         | `getPool`            | 200 with the pool, its season, how many members and admins it has and what the person is in it, or 404                                                          |
 | `PATCH /api/v1/pools/{poolId}`                       | `updatePool`         | 200 with the pool, whose invite link now lets people in at once, or asks an admin first                                                                         |
 | `GET /api/v1/pools/{poolId}/members`                 | `listPoolMembers`    | 200 with a page of its members, whoever came first at the top, or 404                                                                                           |
 | `GET /api/v1/pools/{poolId}/changes`                 | `listPoolChanges`    | 200 with a page of its history, the newest change first, or 404                                                                                                 |
 | `POST /api/v1/pools/{poolId}/invitations`            | `replaceInvitation`  | 201 with the code of a new invite link. The old one stops working                                                                                               |
 | `GET /api/v1/pools/{poolId}/requests`                | `listPoolRequests`   | 200 with a page of the people who ask to join, whoever has waited longest at the top                                                                            |
 | `POST /api/v1/pools/{poolId}/members`                | `letInPoolMember`    | 201 with the new member, who gets an email, or 404 once the request is not open any more                                                                        |
+| `GET /api/v1/pools/{poolId}/members/{memberId}`      | `getPoolMember`      | 200 with one of its members, or 404                                                                                                                             |
+| `PATCH /api/v1/pools/{poolId}/members/{memberId}`    | `updatePoolMember`   | 200 with the member, an admin or an ordinary member from now on. 409 past ten admins, and for the only one                                                      |
+| `DELETE /api/v1/pools/{poolId}/members/{memberId}`   | `removePoolMember`   | 204, or 404. An admin removes anybody, and everybody themselves, which is how a person leaves                                                                   |
 | `DELETE /api/v1/pools/{poolId}/requests/{requestId}` | `declinePoolRequest` | 204, and the person gets an email, or 404                                                                                                                       |
 | `GET /api/v1/invitations?code=…`                     | `listInvitations`    | 200 with what the invite link of that code shows, to anyone, or an empty list                                                                                   |
 | `POST /api/v1/invitations/acceptances`               | `acceptInvitation`   | 200 once the person is in the pool or has asked to join it, the second time too. 404 for a code of no pool, or 409 when the pool is full or the person is in 50 |
 | `POST /api/v1/devices`                               | `registerDevice`     | 201 with the device and its `Location`, or 200 for a known token                                                                                                |
 | `DELETE /api/v1/devices/{deviceId}`                  | `removeDevice`       | 204, or 404 for a device that is not theirs                                                                                                                     |
 
-Each of them but `listInvitations` asks for the session of a person, in the cookie that sign-in sets, and answers 401 without one. The routes of the seasons, the teams, the players, the rounds and the matches answer 403 to anyone but the keeper. The routes of one pool answer 404 to anyone who is not in it, and those that change it or tell who asks to join answer 403 to a member who is no admin. No program has a key to the API, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. Every error is a problem in the platform's format, and the docs page at `/api/v1/docs` shows them all.
+Each of them but `listInvitations` asks for the session of a person, in the cookie that sign-in sets, and answers 401 without one. The routes of the seasons, the teams, the players, the rounds and the matches answer 403 to anyone but the keeper. The routes of one pool answer 404 to anyone who is not in it, and those that change it or tell who asks to join answer 403 to a member who is no admin. The one thing that every member may change is that they are in it. No program has a key to the API, as [record 0002](docs/adr/0002-the-templates-examples-go-before-gpools-own-pages-come.md) says. Every error is a problem in the platform's format, and the docs page at `/api/v1/docs` shows them all.
 
 ### How many calls it takes
 
@@ -356,7 +359,16 @@ A pool is a group of people who predict the matches of one season together. Anyo
 | `pool_changes`   | One line of its history: what happened, when, who did it, and to whom. It keeps no name, so an account that goes leaves none                                                                                           |
 | `email_settings` | The language in which one person gets the emails of their pools: that of the page on which they last made, joined or asked to join one                                                                                 |
 
-A new pool can follow a season that still has a match to play: `GET /api/v1/open-seasons` lists them. While a pool follows a season, the keeper cannot delete it. A pool takes 200 people at most, `mostPeople` in `apps/gpool-api/src/features/invitations/schemas.ts`, and one person can be in 50 pools, `mostPools` in `src/features/pools/schemas.ts` beside it, so that nobody fills the server. Whoever asks to join counts in both, so an admin can always let them in. Whatever changes who is in a pool, or asks to be, locks rows before it counts: first the person's, with `lockPerson()`, when it is that person who makes, joins or leaves a pool, and then the pool's, with `lockPool()`, or several pools in the order of their ids. Both are in `src/features/pools/lock.ts`. So nobody gets past a limit by doing many things at the same moment, two people never take the last place, and no two changes wait for each other.
+A new pool can follow a season that still has a match to play: `GET /api/v1/open-seasons` lists them. While a pool follows a season, the keeper cannot delete it. A pool takes 200 people at most, `mostPeople` in `apps/gpool-api/src/features/invitations/schemas.ts`, and one person can be in 50 pools, `mostPools` in `src/features/pools/schemas.ts` beside it, so that nobody fills the server. Whoever asks to join counts in both, so an admin can always let them in.
+
+Whatever changes a pool, or who is in it, locks rows before it counts or decides, always in this order, so that no two of these changes wait for each other:
+
+1. **The person's row**, with `lockPerson()`, when it is that person who makes, joins or leaves a pool. Once their account is gone, they get a 401.
+2. **The pool's row**, with `lockPool()`, or several pools in the order of their ids. Both functions are in `src/features/pools/lock.ts`. Everything that an admin does to a pool starts here, with `lockAsAdmin()` in `membership.ts` beside it, which then asks again whether they still are an admin, because they may have lost the role while they waited.
+
+So nobody gets past a limit by doing many things at the same moment, two people never take the last place, and an admin who was removed a moment ago changes nothing any more. The database adds a rule of its own: it refuses to delete a person who is still in a pool, so no pool stays behind without anybody in it.
+
+The history holds what happened as a kind and the ids of the people, and the web app makes a sentence of it in the reader's language. A version of the API leaves out a line of a kind that it does not know, because during a deploy the next version already writes while this one still answers.
 
 ### The invite link
 
@@ -373,27 +385,37 @@ Every pool has one, such as `/join?code=K7QP-4DXM`, as [record 0006](docs/adr/00
 
 ### Who reaches a pool
 
-Only its members, as [record 0005](docs/adr/0005-only-its-members-reach-a-pool.md) says. The hook `onlyMembers` in `apps/gpool-api/src/features/pools/membership.ts` runs before every route below `/api/v1/pools/{poolId}`, and answers anyone else with the 404 of a pool that is not there. `onlyAdmins` beside it guards what only an admin may do, and answers another member with a 403. In the web app, `requirePool()` in `src/lib/pools-api.ts` asks a visitor to sign in, and answers any other person with the 404 page.
+Only its members, as [record 0005](docs/adr/0005-only-its-members-reach-a-pool.md) says. The hook `onlyMembers` in `apps/gpool-api/src/features/pools/membership.ts` runs before every route below `/api/v1/pools/{poolId}`, and answers anyone else with the 404 of a pool that is not there. `onlyAdmins` beside it guards what only an admin may do, and answers another member with a 403. In the web app, `requirePool()` in `src/lib/pools-api.ts` asks a visitor to sign in, and answers any other person with the 404 page of the pools, `p/[pool]/not-found.tsx`. It says that they may not be in this pool any more, or that the address may be wrong, and leads to "Your pools".
 
 Every page of a pool starts with `/p/` and its short id, such as `/p/k7qp4dxm/matches`. So a link opens the right pool, and never tells its name. The pool that a person opened last stays in the cookie `gpool.last-pool` for a year. The start page leads there, or to the pool they joined last, or to "Your pools" while they have none.
 
-### When an account goes
+### When somebody leaves
 
-`leaveEveryPool()` in `src/features/pools/leaving.ts` runs before the account is deleted. The person leaves every pool, and what they asked to join forgets them. A pool with nobody else in it goes too, with its history, and whoever still asks to join it gets the email `declined`. When a pool loses its only admin, whoever has been in it longest becomes one, and the history says so. In the history of the other pools their name becomes "Someone who has left Gpool".
+A person leaves a pool on the account page, and an admin removes somebody on that member's page, below Members. `src/features/members/` in the API holds both, and `src/features/pools/leaving.ts` what follows when somebody goes by themselves. `leaveEveryPool()` in the same file runs before an account is deleted: the person leaves every pool, and what they asked to join forgets them.
+
+- **The only admin leaves.** Whoever has been in the pool longest becomes one, as [record 0007](docs/adr/0007-a-pool-always-has-an-admin-and-passes-on-by-itself.md) says. The question before leaving names them, and the history says it afterwards.
+- **The last member leaves.** The pool goes, with its history, and whoever still asks to join it gets the email `declined`.
+- **An admin removes somebody.** Every page of the pool is a 404 to them at once. One that is open takes them to "Your pools", with a notice, and so does one on a phone that was asleep, as soon as it wakes up. They get no email. While people join `at_once`, the invite link still lets them in, so the question before removing says to make a new one.
+- **An admin steps down.** They can while there is another one. A pool has ten admins at most, `mostAdmins` in `src/features/members/schemas.ts`, because each of them gets an email for everyone who asks to join.
+
+The history names whoever left for as long as they have an account. After that they are "Someone who has left Gpool".
 
 ### The log of the pools
 
-| Log event                  | Level | Fields                    | Written when                                                                 |
-| -------------------------- | ----- | ------------------------- | ---------------------------------------------------------------------------- |
-| `pool.created`             | info  | `poolId`, `seasonId`      | A person made a pool                                                         |
-| `pool.updated`             | info  | `poolId`, `joining`       | An admin changed how people join                                             |
-| `pool.invitation_replaced` | info  | `poolId`                  | An admin made a new invite link                                              |
-| `pool.member_joined`       | info  | `poolId`                  | A person joined at once                                                      |
-| `pool.join_requested`      | info  | `poolId`                  | A person asked to join                                                       |
-| `pool.member_let_in`       | info  | `poolId`, `memberId`      | An admin let somebody in                                                     |
-| `pool.request_declined`    | info  | `poolId`, `poolRequestId` | An admin declined somebody                                                   |
-| `pool.admin_passed_on`     | info  | `poolId`                  | The only admin of a pool deleted their account, and somebody else became one |
-| `pool.deleted`             | info  | `poolId`                  | The last member of a pool deletes their account                              |
+| Log event                  | Level | Fields                       | Written when                                                         |
+| -------------------------- | ----- | ---------------------------- | -------------------------------------------------------------------- |
+| `pool.created`             | info  | `poolId`, `seasonId`         | A person made a pool                                                 |
+| `pool.updated`             | info  | `poolId`, `joining`          | An admin changed how people join                                     |
+| `pool.invitation_replaced` | info  | `poolId`                     | An admin made a new invite link                                      |
+| `pool.member_joined`       | info  | `poolId`                     | A person joined at once                                              |
+| `pool.join_requested`      | info  | `poolId`                     | A person asked to join                                               |
+| `pool.member_let_in`       | info  | `poolId`, `memberId`         | An admin let somebody in                                             |
+| `pool.request_declined`    | info  | `poolId`, `poolRequestId`    | An admin declined somebody                                           |
+| `pool.member_updated`      | info  | `poolId`, `memberId`, `role` | An admin made somebody an admin, or an ordinary member again         |
+| `pool.member_removed`      | info  | `poolId`, `memberId`         | An admin removed somebody                                            |
+| `pool.member_left`         | info  | `poolId`                     | A person left a pool, or deleted their account while they were in it |
+| `pool.admin_passed_on`     | info  | `poolId`                     | The only admin of a pool left it, and somebody else became one       |
+| `pool.deleted`             | info  | `poolId`                     | The last member of a pool left it                                    |
 
 No line carries an invite code or a name.
 
@@ -401,15 +423,15 @@ No line carries an invite code or a name.
 
 An open page shows what changes elsewhere without a reload: in another tab, on another device or through the API. [`@zigordev/live`](https://github.com/zigordev/toolkit/blob/main/packages/live/README.md) carries it, as [record 0044](https://github.com/zigordev/toolkit/blob/main/docs/adr/0044-live-updates-reach-pages-as-server-sent-events.md) says. The API adds `GET /api/v1/live` when sign-in is on, in `apps/gpool-api/src/plugins/live.ts`, and a page hears the channels of the person who opened it:
 
-| Channel       | Who hears it             | What it says                                                                                                                                                                                                   |
-| ------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `person:<id>` | That person              | `pool.created`, `pool.joined` or `pool.declined`, with the pool's id. An admin also hears `request.created` and `request.gone`, on this channel and not on the pool's, so that no other member learns who asks |
-| `pool:<id>`   | The members of that pool | `pool.updated`, `member.joined` or `member.left`, with the pool's id                                                                                                                                           |
-| `seasons`     | The keeper               | `season.created`, `season.updated` or `season.deleted`, with the season's id. A change to a team, a player, a match or a result is a `season.updated`                                                          |
+| Channel       | Who hears it             | What it says                                                                                                                                                                                                                |
+| ------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `person:<id>` | That person              | `pool.created`, `pool.joined`, `pool.left` or `pool.declined`, with the pool's id. An admin also hears `request.created` and `request.gone`, on this channel and not on the pool's, so that no other member learns who asks |
+| `pool:<id>`   | The members of that pool | `pool.updated`, `member.joined`, `member.updated` or `member.left`, with the pool's id                                                                                                                                      |
+| `seasons`     | The keeper               | `season.created`, `season.updated` or `season.deleted`, with the season's id. A change to a team, a player, a match or a result is a `season.updated`                                                                       |
 
 - Each write that changes one of these runs in a transaction that also sends the notice, with `tellPerson()`, `tellPool()` or `tellAdmins()` in `src/features/pools/live.ts`, or `announceSeason()` in `src/features/seasons/live.ts`.
-- `<LivePage />`, in `apps/gpool-web/src/app/[locale]/live-page.client.tsx`, keeps the stream open and asks the server for the page again on any change. The API settles what a stream hears when it opens, so "Your pools" opens a new one whenever its list changes. "Your pools", the pages of a pool and the keeper's lists draw it, and the keeper's pages of a season, a team, a round and a match. On the page of a match, what the keeper has entered stays until the match has another result. The other pages with a form do not listen, so nothing moves while a person types.
-- The page check proves it on the built app: the stand-in API adds a pool, and changes a season and a match, and each open page shows it.
+- `<LivePage />`, in `apps/gpool-web/src/app/[locale]/live-page.client.tsx`, keeps the stream open and asks the server for the page again on any change. The API settles what a stream hears when it opens, so "Your pools" and the account page open a new one whenever the list of pools changes. Both draw it, and so do the keeper's lists and the keeper's pages of a season, a team, a round and a match. The pages of a pool draw `<LivePool />` in its place, from `p/[pool]/live-pool.client.tsx`. On every change, and whenever the stream comes back after a gap, it first asks the API whether the person is still in the pool, and takes somebody who is not to "Your pools". On the page of a match, what the keeper has entered stays until the match has another result. The other pages with a form do not listen, so nothing moves while a person types.
+- The page check proves it on the built app: the stand-in API adds a pool, takes the person out of one, and changes a season and a match, and each open page shows it.
 
 ## The phones for push
 
@@ -437,7 +459,7 @@ People sign in through [`@zigordev/auth`](https://github.com/zigordev/toolkit/bl
 
 Sign-in sends four emails: verify an address, choose a new password, someone tried to sign up with your address, and confirm a deletion. The API builds each with [`@zigordev/email`](https://github.com/zigordev/toolkit/blob/main/packages/email/README.md), in the language the browser asks for, and the notifications service delivers it, as the next section says.
 
-The web app has the pages: `/sign-in` with a password, Google or a passkey, `/sign-up`, `/two-factor` for the authenticator's code or a backup code, and `/account` to add a passkey, turn on two-factor, sign out or delete the account. They use `@zigordev/auth/client`, and wear the design system, as [the pages and their security](#the-pages-and-their-security) says. `/sign-in` sends a person who is signed in on to `next`, only a path on this site, or to the start page, which opens [their pool](#who-reaches-a-pool). `/account` sends a person who is not to `/sign-in` and back.
+The web app has the pages: `/sign-in` with a password, Google or a passkey, `/sign-up`, `/two-factor` for the authenticator's code or a backup code, and `/account` to add a passkey, turn on two-factor, leave a pool, sign out or delete the account. They use `@zigordev/auth/client`, and wear the design system, as [the pages and their security](#the-pages-and-their-security) says. `/sign-in` sends a person who is signed in on to `next`, only a path on this site, or to the start page, which opens [their pool](#who-reaches-a-pool). `/account` sends a person who is not to `/sign-in` and back.
 
 ### Google on this Mac
 
@@ -480,11 +502,11 @@ Kafka is optional. The three `KAFKA_` settings come all together or not at all, 
 
 ### The emails of the pools
 
-| Template       | Who gets it            | When                                                                                                  |
-| -------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| `join-request` | Each admin of the pool | Somebody asks to join                                                                                 |
-| `let-in`       | The person who asked   | An admin let them in                                                                                  |
-| `declined`     | The person who asked   | An admin declined, or the last member of the pool deleted their account. The email does not say which |
+| Template       | Who gets it            | When                                                                              |
+| -------------- | ---------------------- | --------------------------------------------------------------------------------- |
+| `join-request` | Each admin of the pool | Somebody asks to join                                                             |
+| `let-in`       | The person who asked   | An admin let them in                                                              |
+| `declined`     | The person who asked   | An admin declined, or the last member left the pool. The email does not say which |
 
 - **Their texts** are React Email components in `apps/gpool-api/src/features/invitations/email.ts`, in English and in Spanish. `pnpm --dir apps/gpool-api run emails` writes them as HTML and plain text into `src/generated/emails.ts`, with a gap for each name and link. So the running API never loads React Email, and its image does not hold it. A test fails while the file and the components differ.
 - **Their language** is the one in `email_settings`, because an email to an admin leaves while another person has the page open.
@@ -560,6 +582,7 @@ Every page wears the design system, `@zigordev/ui`, and follows the person's lig
 | `sign-in.test.ts` | Signs in, opens the account page from the account menu, reads who is signed in, signs out, and checks that the account page asks to sign in again. It proves the wiring that every product keeps: the ingress, the session cookie, the web app's calls to the API, and the database                                                                                                             |
 | `pool.test.ts`    | Signs in, makes a pool for the competition "Journey League", sees it show in a second window without a reload, opens its four places and its history, and comes back to it from the start page. Then a second person opens its address, signs in and gets the 404 page                                                                                                                          |
 | `joining.test.ts` | Makes a pool for the competition "Journey Premier League" and opens its invite link as somebody without an account, who signs up, signs in, comes back to the link and joins: the page Members of the first person shows them without a reload. Then an admin decides who joins: a third person asks, is let in, and their open page takes them to the pool. A new link makes the old one a 404 |
+| `members.test.ts` | Makes a pool for the competition "Journey Second League", which two more people join. The first makes the second an admin, who removes the third: the page that the third has open takes them to "Your pools". Then the first leaves on the account page, and the second, and the invite link of the pool is a 404                                                                              |
 | `keeper.test.ts`  | Signs in as the keeper, adds the competition "Journey Cup", pastes six teams, moves one to another group, pastes its squad, gives a player another number, pastes two matches, enters a result on penalties, and deletes the season. It touches no other competition. `compose.local.yaml` names its address in `KEEPER_EMAILS`                                                                 |
 
 They do not test each page, which the page check does. On the way they measure LCP, INP and CLS on the pages they load, print them, and fail above the thresholds that web.dev calls good: 2.5 seconds, 200 milliseconds and 0.1. [Record 0076](https://github.com/zigordev/toolkit/blob/main/docs/adr/0076-the-template-tests-its-web-app-with-one-journey-and-a-speed-check.md) says why the template has one of them and a product adds its own. The pipeline's Journeys job runs them on every pull request. Chromium has to be installed once: `pnpm exec playwright install chromium`.

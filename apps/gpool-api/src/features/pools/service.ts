@@ -55,9 +55,11 @@ function toPool(row: PoolRow): Pool {
     name: row.name,
     season: seasonOf(row),
     memberCount: row.memberCount,
+    adminCount: row.adminCount,
     inviteCode: row.inviteCode,
     joining: row.joining,
     requestCount: row.role === 'admin' ? row.requestCount : null,
+    memberId: row.memberId,
     role: row.role,
     joinedAt: row.joinedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
@@ -65,7 +67,7 @@ function toPool(row: PoolRow): Pool {
   };
 }
 
-function toMember(row: PoolMemberRow): PoolMember {
+export function toMember(row: PoolMemberRow): PoolMember {
   return { ...row, joinedAt: row.joinedAt.toISOString() };
 }
 
@@ -143,11 +145,7 @@ export function poolsService(repository: PoolsRepository) {
       return get(poolId, userId);
     },
     async replaceInvitation(poolId: string, userId: string): Promise<NewInvitation> {
-      const code = await repository.replaceInvitation(poolId, userId);
-      if (code === undefined) {
-        throw noPool(poolId);
-      }
-      return { code };
+      return { code: await repository.replaceInvitation(poolId, userId) };
     },
     async members(query: ListQuery, poolId: string, userId: string): Promise<Page<PoolMember>> {
       return pageFrom(

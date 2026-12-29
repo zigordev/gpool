@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { Page } from 'playwright';
 import { textsIn } from '../test/texts.ts';
+import { site } from './support.ts';
 
 const t = textsIn('en');
 
@@ -42,4 +43,12 @@ export async function makePool(page: Page, pool: string, league: string): Promis
   await page.getByRole('heading', { level: 1, name: t('nav.pool'), exact: true }).waitFor();
   await page.getByText(`${pool} · ${season}`).waitFor();
   await page.getByRole('heading', { name: t('pools.members', { count: 1 }) }).waitFor();
+}
+
+export async function openMembers(page: Page): Promise<URL> {
+  const places = page.getByRole('navigation', { name: t('nav.label') });
+  await places.getByRole('link', { name: t('nav.members') }).click();
+  await page.getByRole('heading', { level: 1, name: t('members.title') }).waitFor();
+  const link = await page.getByRole('textbox', { name: t('members.link') }).inputValue();
+  return new URL(link.slice(link.indexOf('/')), site);
 }

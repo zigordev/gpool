@@ -28,6 +28,7 @@ describe('the committed OpenAPI file', () => {
       'getMatch',
       'getMe',
       'getPool',
+      'getPoolMember',
       'getRound',
       'getSeason',
       'getTeam',
@@ -46,6 +47,7 @@ describe('the committed OpenAPI file', () => {
       'removeDevice',
       'removeMatch',
       'removePlayer',
+      'removePoolMember',
       'removeResult',
       'removeTeam',
       'replaceInvitation',
@@ -54,6 +56,7 @@ describe('the committed OpenAPI file', () => {
       'updateMatch',
       'updatePlayer',
       'updatePool',
+      'updatePoolMember',
       'updateSeason',
       'updateTeam',
     ]);

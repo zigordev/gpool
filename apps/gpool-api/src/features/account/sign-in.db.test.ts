@@ -26,15 +26,18 @@ import { createLogger, type Logger } from '@zigordev/otel';
 import { captureLogs, expectProblem, type LogLine, useApp } from '@zigordev/test/app';
 import { uniqueTopic, useKafka } from '@zigordev/test/kafka';
 import { useTestDatabase } from '@zigordev/test/postgres';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { LightMyRequestResponse } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { whileOpen } from '../../../test/locks.ts';
+import { poolsWithoutAdmin } from '../../../test/pools.ts';
 import { buildApp } from '../../app.ts';
 import { readConfig } from '../../config.ts';
 import { poolMembers, poolRequests, pools } from '../../db/schema.ts';
 import type { NotificationTopics } from '../../plugins/notifications.ts';
+import { lockPerson } from '../pools/lock.ts';
 import type { Pool } from '../pools/schemas.ts';
 import { tournamentPlan } from '../seasons/formats.ts';
 import { seasonsRepository } from '../seasons/repository.ts';
@@ -207,10 +210,10 @@ async function untilNextToken(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 1_000));
 }
 
-function requestFor(kind: string, to: string): Promise<EmailRequestedEvent> {
+function requestFor(kind: string, to: string, seen?: string): Promise<EmailRequestedEvent> {
   return eventually(`the ${kind} request to ${to}`, () =>
     notifications.requests.findLast(
-      (request) => request.data.tags.template === kind && request.data.to.email === to
+      ({ id, data }) => data.tags.template === kind && data.to.email === to && id !== seen
     )
   );
 }
@@ -479,6 +482,13 @@ describe('two-factor', () => {
   });
 });
 
+async function addSeason(name: string): Promise<string> {
+  return seasonsRepository(server.app.db).create(
+    { competitionNames: { en: name, es: name }, name: '2028' },
+    tournamentPlan({ teams: 16, thirdPlace: false })
+  );
+}
+
 describe('account deletion', () => {
   it('deletes the account and its row through the confirmation link, opened while signed in', async () => {
     const owner = await signUp('barbara@example.com');
@@ -503,10 +513,7 @@ describe('account deletion', () => {
     const owner = await signUp('hedy.pools@example.com');
     const friend = await signUp('grace.pools@example.com');
     const asker = await signUp('mary.pools@example.com');
-    const seasonId = await seasonsRepository(server.app.db).create(
-      { competitionNames: { en: 'Test Cup', es: 'Copa de prueba' }, name: '2028' },
-      tournamentPlan({ teams: 16, thirdPlace: false })
-    );
+    const seasonId = await addSeason('Test Cup');
     const made: Pool[] = [];
     for (const name of ['Alone', 'Shared']) {
       made.push((await owner.post('/api/v1/pools', { name, seasonId })).json() as Pool);
@@ -530,6 +537,7 @@ describe('account deletion', () => {
     expect((await friend.get(`/api/v1/pools/${poolId}/changes`)).json()).toMatchObject({
       items: [
         { kind: 'admin_passed_on', by: null, about: 'Ada Lovelace' },
+        { kind: 'member_left', by: null, about: null },
         { kind: 'pool_made', by: null, about: null },
       ],
     });
@@ -539,6 +547,33 @@ describe('account deletion', () => {
     const told = await requestFor('declined', 'mary.pools@example.com');
     expect(told.data.text).toContain('Your request to join was declined');
     expect(await logOf('email.requested', told.id)).toMatchObject({ template: 'declined' });
+  });
+
+  it('stops when the person makes a pool at that very moment, and works when asked again', async () => {
+    const person = 'joan.pools@example.com';
+    const owner = await signUp(person);
+    const userId = await idOf(owner);
+    const seasonId = await addSeason('Late Cup');
+    await owner.post('/api/auth/delete-user', {});
+    const first = await requestFor('delete-account', person);
+
+    const [stopped, made] = await whileOpen(server.app, {
+      before: (tx) => lockPerson(tx, userId),
+      calls: [
+        () => owner.get(linkOf(first)),
+        () => owner.post('/api/v1/pools', { name: 'In the last moment', seasonId }),
+      ],
+    });
+
+    expect([stopped.statusCode, made.statusCode]).toEqual([500, 201]);
+    expect((await owner.get('/api/v1/pools')).json()).toMatchObject({
+      items: [{ name: 'In the last moment', role: 'admin' }],
+    });
+    expect(await poolsWithoutAdmin(server.app)).toBe(0);
+    await owner.post('/api/auth/delete-user', {});
+    await owner.get(linkOf(await requestFor('delete-account', person, first.id)));
+    expect((await owner.get('/api/v1/me')).statusCode).toBe(401);
+    expect(await server.app.db.$count(pools, eq(pools.seasonId, seasonId))).toBe(0);
   });
 });
 
