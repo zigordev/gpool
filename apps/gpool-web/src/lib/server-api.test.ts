@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serverApi } from './server-api.ts';
@@ -9,7 +9,7 @@ vi.mock('next/headers', () => ({ headers: async () => request.headers }));
 vi.mock('./config.ts', () => ({ getConfig: () => ({ API_URL: address() }) }));
 
 let server: Server;
-let seen: { readonly path: string | undefined; readonly cookie: string | undefined }[];
+let seen: IncomingHttpHeaders[];
 
 function address(): string {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -17,8 +17,8 @@ function address(): string {
 
 beforeEach(async () => {
   seen = [];
-  server = createServer(({ url, headers }, response) => {
-    seen.push({ path: url, cookie: headers.cookie });
+  server = createServer(({ headers }, response) => {
+    seen.push(headers);
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ name: 'Ada Lovelace' }));
   });
@@ -36,14 +36,34 @@ describe('serverApi', () => {
     const { data } = await (await serverApi()).GET('/api/v1/me');
 
     expect(data).toMatchObject({ name: 'Ada Lovelace' });
-    expect(seen).toEqual([{ path: '/api/v1/me', cookie: 'gpool.session_token=abc' }]);
+    expect(seen).toEqual([expect.objectContaining({ cookie: 'gpool.session_token=abc' })]);
   });
 
-  it('sends no cookie for a visitor who has none', async () => {
+  it('names the address of the visitor, so that the API counts the calls of each on their own', async () => {
+    request.headers = new Headers({
+      'cf-connecting-ip': '203.0.113.7',
+      'x-forwarded-for': '203.0.113.7, 10.0.0.2',
+      'user-agent': 'a browser',
+    });
+
+    await (await serverApi()).GET('/api/v1/me');
+
+    expect(seen).toEqual([
+      expect.objectContaining({
+        'cf-connecting-ip': '203.0.113.7',
+        'x-forwarded-for': '203.0.113.7, 10.0.0.2',
+      }),
+    ]);
+    expect(seen[0]?.['user-agent']).not.toBe('a browser');
+  });
+
+  it('sends nothing that the visitor does not have', async () => {
     request.headers = new Headers();
 
     await (await serverApi()).GET('/api/v1/me');
 
-    expect(seen).toEqual([{ path: '/api/v1/me', cookie: undefined }]);
+    for (const name of ['cookie', 'cf-connecting-ip', 'x-forwarded-for']) {
+      expect(seen[0]).not.toHaveProperty(name);
+    }
   });
 });

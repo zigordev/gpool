@@ -6,8 +6,11 @@ export type PoolMember = AnswerOf<operations['listPoolMembers']>['items'][number
 export type PoolChangesPage = AnswerOf<operations['listPoolChanges']>;
 export type PoolChange = PoolChangesPage['items'][number];
 export type OpenSeason = AnswerOf<operations['listOpenSeasons']>['items'][number];
+export type PoolRequest = AnswerOf<operations['listPoolRequests']>['items'][number];
+export type Invitation = AnswerOf<operations['listInvitations']>['items'][number];
 
 export const longestPoolName = 50;
+export const shortestCode = 8;
 
 export const lastPoolCookie = 'gpool.last-pool';
 
@@ -17,4 +20,13 @@ export function poolPath(shortId: string, place = ''): string {
 
 export function shortIdIn(pathname: string): string | undefined {
   return /^\/p\/([^/]+)/.exec(pathname)?.[1];
+}
+
+export function codeIn(text: string): string {
+  const linked = /\/join\?(?:[^#\s]*&)?code=([^&#\s]+)/i.exec(text)?.[1];
+  return (linked ?? text).replaceAll(/%[0-9a-f]{2}|[^a-z0-9]/gi, '').toUpperCase();
+}
+
+export function joinPath(code: string): string {
+  return `/join?code=${codeIn(code).replaceAll(/(.{4})(?=.)/g, '$1-')}`;
 }

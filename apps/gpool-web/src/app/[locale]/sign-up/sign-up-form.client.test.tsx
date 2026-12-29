@@ -24,7 +24,7 @@ async function fill(name: string, email: string, password: string): Promise<void
 
 describe('the sign-up form', () => {
   it('says what is wrong under each field, and sends nothing', async () => {
-    await render(<SignUpForm />);
+    await render(<SignUpForm next="/" />);
 
     await userEvent.click(page.getByRole('button', { name: t('signUp.submit') }));
 
@@ -33,7 +33,7 @@ describe('the sign-up form', () => {
   });
 
   it('names an address that is not one, and a password that is too short', async () => {
-    await render(<SignUpForm />);
+    await render(<SignUpForm next="/" />);
 
     await fill('Ada', 'not-an-address', 'short');
 
@@ -44,7 +44,7 @@ describe('the sign-up form', () => {
 
   it('sends the account and says the link is in the inbox', async () => {
     auth.signUp.email.mockResolvedValue({ data: {}, error: null });
-    await render(<SignUpForm />);
+    await render(<SignUpForm next="/" />);
 
     await fill(' Ada ', 'ada@example.com', 'correct horse battery');
 
@@ -57,9 +57,21 @@ describe('the sign-up form', () => {
     });
   });
 
+  it('lets the link of the email lead back to the page that the person came for', async () => {
+    auth.signUp.email.mockResolvedValue({ data: {}, error: null });
+    await render(<SignUpForm next="/join?code=K7QP-4DXM" />);
+
+    await fill('Ada', 'ada@example.com', 'correct horse battery');
+
+    await expect.element(page.getByRole('status')).toBeVisible();
+    expect(auth.signUp.email).toHaveBeenCalledWith(
+      expect.objectContaining({ callbackURL: '/join?code=K7QP-4DXM' })
+    );
+  });
+
   it('says so when the account was not created', async () => {
     auth.signUp.email.mockResolvedValue({ data: null, error: {} });
-    await render(<SignUpForm />);
+    await render(<SignUpForm next="/" />);
 
     await fill('Ada', 'ada@example.com', 'correct horse battery');
 

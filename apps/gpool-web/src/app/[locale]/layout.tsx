@@ -131,7 +131,10 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             nav={
               inPools ? (
                 <Navigation
-                  pools={pools.map(({ shortId }) => shortId)}
+                  ownPools={pools.map(({ shortId, requestCount }) => ({
+                    shortId,
+                    requestCount,
+                  }))}
                   open={sideNavOpen(jar.get(sideNavCookie)?.value)}
                 />
               ) : null

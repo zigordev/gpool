@@ -132,7 +132,7 @@ describe('the root layout', () => {
     expect(request.signedInKeeper).toHaveBeenCalledOnce();
   });
 
-  it('gives someone in a pool the switcher after the logo, and the four places of the pool on show', async () => {
+  it('gives someone in a pool the switcher after the logo, and the places of the pool on show', async () => {
     request.user = { name: 'Ada Lovelace', email: 'ada@example.com' };
     request.pools = [office, family];
     request.pathname = '/p/k7qp4dxm/history';
@@ -146,12 +146,13 @@ describe('the root layout', () => {
     expect(html.indexOf(switcher)).toBeLessThan(html.indexOf('ds-language-selector__trigger'));
     expect(html).toMatch(new RegExp(`<span class="[^"]+">${asHtml(t('app.name'))}</span></a>`));
     const places = ['/matches', '/picks', '/standings', ''].map((place) => `/p/k7qp4dxm${place}`);
-    expect(linksIn(html)).toEqual(['#main', '/', ...places, ...places]);
+    expect(linksIn(html)).toEqual(['#main', '/', ...places, ...places, '/p/k7qp4dxm/members']);
     expect(html).toContain(
       `<nav aria-label="${asHtml(t('nav.label'))}" class="ds-app-nav" data-rail="false">`
     );
     expect(html).toMatch(/<nav [^>]*class="ds-side-nav" data-state="closed">/);
     expect(html.match(/aria-current="page"[^>]* href="\/p\/k7qp4dxm"/g)).toHaveLength(2);
+    expect(html.match(/<span class="ds-badge [^>]+>2<\/span>/g)).toHaveLength(2);
   });
 
   it('leaves the places out on a page of no pool', async () => {

@@ -33,7 +33,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.ts';
 import { readConfig } from '../../config.ts';
-import { poolMembers, pools } from '../../db/schema.ts';
+import { poolMembers, poolRequests, pools } from '../../db/schema.ts';
 import type { NotificationTopics } from '../../plugins/notifications.ts';
 import type { Pool } from '../pools/schemas.ts';
 import { tournamentPlan } from '../seasons/formats.ts';
@@ -203,6 +203,10 @@ async function eventually<T>(what: string, find: () => T | undefined): Promise<T
   throw new Error(`${what} did not come within 20 seconds`);
 }
 
+async function untilNextToken(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+}
+
 function requestFor(kind: string, to: string): Promise<EmailRequestedEvent> {
   return eventually(`the ${kind} request to ${to}`, () =>
     notifications.requests.findLast(
@@ -267,6 +271,29 @@ describe('sign-in with email and a password', () => {
 
     expect(response.statusCode).toBe(200);
     expect((await browser.get('/api/v1/me')).statusCode).toBe(200);
+  });
+
+  it('sends the link again to somebody who signs in before that, with the page they came for', async () => {
+    const early = new Browser();
+    const person = { email: 'early@example.com', password };
+    await early.post('/api/auth/sign-up/email', { ...person, name: 'Ada Lovelace' });
+    const first = await requestFor('verify-email', person.email);
+    await untilNextToken();
+    const callbackURL = '/es/join?code=K7QP-4DXM';
+
+    const refused = await early.post('/api/auth/sign-in/email', { ...person, callbackURL });
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+    const second = await eventually('a second link', () =>
+      notifications.requests.find(
+        (request) => request.data.to.email === person.email && request.id !== first.id
+      )
+    );
+    const landing = await early.get(linkOf(second));
+    expect(landing.statusCode).toBe(302);
+    expect(landing.headers.location).toBe(callbackURL);
+    expect((await early.get('/api/v1/me')).statusCode).toBe(200);
   });
 
   it('answers 401 to nobody on the account route', async () => {
@@ -472,9 +499,10 @@ describe('account deletion', () => {
     expect(left.rows).toEqual([{ people: 0 }]);
   });
 
-  it('takes along each pool with nobody else in it, and leaves no name in the others', async () => {
+  it('takes along each pool with nobody else in it, and passes the others on without a name', async () => {
     const owner = await signUp('hedy.pools@example.com');
     const friend = await signUp('grace.pools@example.com');
+    const asker = await signUp('mary.pools@example.com');
     const seasonId = await seasonsRepository(server.app.db).create(
       { competitionNames: { en: 'Test Cup', es: 'Copa de prueba' }, name: '2028' },
       tournamentPlan({ teams: 16, thirdPlace: false })
@@ -488,19 +516,29 @@ describe('account deletion', () => {
     await server.app.db
       .insert(poolMembers)
       .values({ poolId, userId: await idOf(friend), role: 'member' });
+    await server.app.db
+      .insert(poolRequests)
+      .values({ poolId: alone?.id as string, userId: await idOf(asker) });
     await owner.post('/api/auth/delete-user', {});
 
     await owner.get(linkOf(await requestFor('delete-account', 'hedy.pools@example.com')));
 
     expect((await owner.get('/api/v1/me')).statusCode).toBe(401);
     expect((await friend.get('/api/v1/pools')).json()).toMatchObject({
-      items: [{ id: poolId, memberCount: 1 }],
+      items: [{ id: poolId, memberCount: 1, role: 'admin' }],
     });
     expect((await friend.get(`/api/v1/pools/${poolId}/changes`)).json()).toMatchObject({
-      items: [{ kind: 'pool_made', by: null }],
+      items: [
+        { kind: 'admin_passed_on', by: null, about: 'Ada Lovelace' },
+        { kind: 'pool_made', by: null, about: null },
+      ],
     });
     expect(await server.app.db.$count(pools)).toBe(1);
     expect(logs.find('pool.deleted')).toEqual([expect.objectContaining({ poolId: alone?.id })]);
+    expect(logs.find('pool.admin_passed_on')).toEqual([expect.objectContaining({ poolId })]);
+    const told = await requestFor('declined', 'mary.pools@example.com');
+    expect(told.data.text).toContain('Your request to join was declined');
+    expect(await logOf('email.requested', told.id)).toMatchObject({ template: 'declined' });
   });
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   codeFields,
+  inviteFields,
   newSeasonFields,
   signInFields,
   signUpFields,
@@ -76,6 +77,20 @@ describe('the resolver', () => {
     const { errors } = await resolve(teamFields, { nameEn: 'x'.repeat(61), nameEs: 'Spain' });
 
     expect(errors).toMatchObject({ nameEn: { type: 'too_big' } });
+  });
+
+  it('takes the code of an invite link, or the whole link, and says so when there is none in it', async () => {
+    const link = 'https://gpool.example.com/es/join?code=K7QP-4DXM';
+    const taken = { values: { code: 'K7QP4DXM' }, errors: {} };
+
+    expect(await resolve(inviteFields, { code: ' k7qp-4dxm ' })).toEqual(taken);
+    expect(await resolve(inviteFields, { code: link })).toEqual(taken);
+    expect((await resolve(inviteFields, { code: ' ' })).errors).toEqual({
+      code: { type: 'too_small', message: 'required' },
+    });
+    expect((await resolve(inviteFields, { code: 'K7QP' })).errors).toEqual({
+      code: { type: 'custom', message: 'invite-code' },
+    });
   });
 
   it('takes a code and whether to trust the device', async () => {

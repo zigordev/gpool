@@ -10,8 +10,8 @@ import { browserApi } from '../../../../../lib/browser-api.ts';
 import { useFieldError } from '../../../../../lib/field-errors.ts';
 import { seasonNamesFields, zodResolver } from '../../../../../lib/forms.ts';
 import { longest, type Names } from '../../../../../lib/seasons.ts';
+import { AskFirst } from '../../../ask-first.client.tsx';
 import styles from '../../../forms.module.css';
-import { AskFirst } from '../../ask-first.client.tsx';
 
 export interface EditSeasonProps {
   readonly id: string;

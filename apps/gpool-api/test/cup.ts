@@ -1,6 +1,5 @@
 import type { Database } from '@zigordev/events';
 import { eq, sql } from 'drizzle-orm';
-import { expect } from 'vitest';
 import type { App } from '../src/app.ts';
 import { seasons } from '../src/db/schema.ts';
 import type { Match } from '../src/features/matches/schemas.ts';
@@ -8,6 +7,7 @@ import type { RoundKind } from '../src/features/seasons/formats.ts';
 import { lockSeason } from '../src/features/seasons/lock.ts';
 import type { SeasonDetail } from '../src/features/seasons/schemas.ts';
 import type { Team } from '../src/features/teams/schemas.ts';
+import { whileOpen } from './locks.ts';
 import type { Call } from './signed-in.ts';
 
 const groups = {
@@ -40,12 +40,6 @@ export interface Cup {
 interface Pair {
   readonly call: () => ReturnType<Call>;
   readonly change: (tx: Database) => Promise<unknown>;
-}
-
-interface Meeting {
-  readonly before: (tx: Database) => Promise<unknown>;
-  readonly call: () => ReturnType<Call>;
-  readonly after?: (tx: Database) => Promise<unknown>;
 }
 
 export function hoursAgo(hours: number): string {
@@ -110,43 +104,29 @@ export async function addCup(keeper: Call, name = '2028'): Promise<Cup> {
   };
 }
 
-async function waitingForLock(db: App['db']): Promise<unknown> {
-  const { rows } = await db.execute(
-    sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
-  );
-  return rows[0]?.waiting;
-}
-
-async function whileOpen(
-  db: App['db'],
-  { before, call, after }: Meeting
-): Promise<Awaited<ReturnType<Call>>> {
-  const calls: ReturnType<Call>[] = [];
-  await db.transaction(async (tx) => {
-    await before(tx);
-    calls.push(call());
-    await expect.poll(async () => waitingForLock(db)).toBe(1);
-    await after?.(tx);
-  });
-  const [answered] = await Promise.all(calls);
-  return answered as Awaited<ReturnType<Call>>;
-}
-
 export async function whileSeasonChanges(
-  { db }: Pick<App, 'db'>,
+  app: Pick<App, 'db'>,
   seasonId: string,
   { call, change }: Pair
 ): Promise<Awaited<ReturnType<Call>>> {
-  return whileOpen(db, { before: (tx) => lockSeason(tx, seasonId), call, after: change });
+  const [answered] = await whileOpen(app, {
+    before: (tx) => lockSeason(tx, seasonId),
+    calls: [call],
+    after: change,
+  });
+  return answered;
 }
 
 export async function whileSeasonGoes(
-  { db }: Pick<App, 'db'>,
+  app: Pick<App, 'db'>,
   seasonId: string,
   call: () => ReturnType<Call>
 ): Promise<Awaited<ReturnType<Call>>> {
-  const before = async (tx: Database) => tx.delete(seasons).where(eq(seasons.id, seasonId));
-  return whileOpen(db, { before, call });
+  const [answered] = await whileOpen(app, {
+    before: async (tx) => tx.delete(seasons).where(eq(seasons.id, seasonId)),
+    calls: [call],
+  });
+  return answered;
 }
 
 export async function clearMatchData({ db }: Pick<App, 'db'>): Promise<void> {

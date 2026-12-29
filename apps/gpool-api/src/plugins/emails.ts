@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
+import { type Language, languages } from '@zigordev/email';
 import { type Mailbox, mailboxSchema } from '@zigordev/notifications-events';
+
+export function languageIn(accepted: string | null | undefined): Language {
+  const asked = (accepted ?? '')
+    .split(',')
+    .map((part) => part.split(';')[0]?.trim().split('-')[0]?.toLowerCase() ?? '');
+  return (
+    asked.find((tag): tag is Language => (languages as readonly string[]).includes(tag)) ?? 'en'
+  );
+}
 
 export function requestIdOf(app: string, key: string): string {
   const bytes = createHash('sha256').update(`${app}\n${key}`).digest().subarray(0, 16);

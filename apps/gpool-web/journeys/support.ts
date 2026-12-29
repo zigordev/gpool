@@ -102,10 +102,10 @@ export async function fillSignIn(page: Page, person: Person): Promise<void> {
   await page.getByLabel(t('signIn.password')).fill(person.password);
 }
 
-export async function sendSignIn(page: Page): Promise<void> {
+async function sendForm(page: Page, path: string, button: string): Promise<void> {
   const send = async () => {
-    const answered = page.waitForResponse((one) => one.url().endsWith('/api/auth/sign-in/email'));
-    await page.getByRole('button', { name: t('signIn.submit'), exact: true }).click();
+    const answered = page.waitForResponse((one) => one.url().endsWith(path));
+    await page.getByRole('button', { name: button, exact: true }).click();
     return answered;
   };
   let answer = await send();
@@ -113,6 +113,14 @@ export async function sendSignIn(page: Page): Promise<void> {
     await waitOut(await answer.headerValue('x-retry-after'));
     answer = await send();
   }
+}
+
+export async function sendSignIn(page: Page): Promise<void> {
+  await sendForm(page, '/api/auth/sign-in/email', t('signIn.submit'));
+}
+
+export async function sendSignUp(page: Page): Promise<void> {
+  await sendForm(page, '/api/auth/sign-up/email', t('signUp.submit'));
 }
 
 export function watchSpeed(): void {

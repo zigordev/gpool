@@ -1,0 +1,45 @@
+import type pg from 'pg';
+import type { Page } from 'playwright';
+import { textsIn } from '../test/texts.ts';
+
+const t = textsIn('en');
+
+export async function forgetLeague(db: pg.Client, league: string): Promise<void> {
+  await db.query(
+    `DELETE FROM pools USING seasons, competitions
+    WHERE season_id = seasons.id AND competition_id = competitions.id AND name_en = $1`,
+    [league]
+  );
+  await db.query(
+    'DELETE FROM seasons USING competitions WHERE competition_id = competitions.id AND name_en = $1',
+    [league]
+  );
+  await db.query('DELETE FROM competitions WHERE name_en = $1', [league]);
+}
+
+export async function addLeague(db: pg.Client, league: string): Promise<void> {
+  await db.query(
+    `WITH competition AS (
+      INSERT INTO competitions (name_en, name_es) VALUES ($1, 'Liga del Viaje') RETURNING id
+    ), season AS (
+      INSERT INTO seasons (competition_id, name, team_count)
+      SELECT id, '2028-29', 20 FROM competition RETURNING id
+    ), stage AS (
+      INSERT INTO stages (season_id, position, kind) SELECT id, 1, 'table' FROM season RETURNING id
+    )
+    INSERT INTO rounds (stage_id, position, kind, match_count)
+    SELECT id, 1, 'matchday', 10 FROM stage`,
+    [league]
+  );
+}
+
+export async function makePool(page: Page, pool: string, league: string): Promise<void> {
+  const season = `${league} 2028-29`;
+  await page.getByRole('link', { name: t('pools.make') }).click();
+  await page.getByRole('textbox', { name: t('poolForm.name') }).fill(pool);
+  await page.getByRole('radio', { name: season }).check();
+  await page.getByRole('button', { name: t('poolForm.make') }).click();
+  await page.getByRole('heading', { level: 1, name: t('nav.pool'), exact: true }).waitFor();
+  await page.getByText(`${pool} · ${season}`).waitFor();
+  await page.getByRole('heading', { name: t('pools.members', { count: 1 }) }).waitFor();
+}

@@ -24,17 +24,24 @@ export default async function Pools() {
   const pools = await myPools();
   const t = await getTranslations('pools');
   const locale = await getLocale();
-  const make = <LinkButton render={<Link href="/pools/new" />}>{t('make')}</LinkButton>;
+  const ways = (
+    <>
+      <LinkButton render={<Link href="/pools/join" />} variant="outline" tone="neutral">
+        {t('join')}
+      </LinkButton>
+      <LinkButton render={<Link href="/pools/new" />}>{t('make')}</LinkButton>
+    </>
+  );
   return (
     <>
-      <LivePage />
-      <PageHeader title={t('title')} end={pools.length === 0 ? null : make} />
+      <LivePage key={pools.map(({ shortId }) => shortId).join()} />
+      <PageHeader title={t('title')} end={pools.length === 0 ? null : ways} />
       {pools.length === 0 ? (
         <EmptyState
           icon={<Icon name="users" />}
           title={t('emptyTitle')}
           description={t('emptyText')}
-          actions={make}
+          actions={ways}
         />
       ) : (
         <Card>

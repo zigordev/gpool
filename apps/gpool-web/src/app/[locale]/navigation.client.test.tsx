@@ -19,7 +19,7 @@ afterEach(async () => {
   await page.viewport(414, 896);
 });
 
-const pools = [office.shortId, family.shortId];
+const ownPools = [office, family];
 
 describe('the main navigation', () => {
   it("shows the pool's four places as a bar on a phone, with links of the router", async () => {
@@ -27,7 +27,7 @@ describe('the main navigation', () => {
     route.pathname = '/p/k7qp4dxm/standings';
     const t = textsIn('en');
 
-    await render(<Navigation pools={pools} open={undefined} />);
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
 
     const nav = page.getByRole('navigation', { name: t('nav.label') });
     await expect.element(nav).toBeVisible();
@@ -36,7 +36,7 @@ describe('the main navigation', () => {
       `${t('nav.matches')} /p/k7qp4dxm/matches`,
       `${t('nav.picks')} /p/k7qp4dxm/picks`,
       `${t('nav.standings')} /p/k7qp4dxm/standings`,
-      `${t('nav.pool')} /p/k7qp4dxm`,
+      `2${t('nav.pool')}${t('pools.asking', { count: 2 })} /p/k7qp4dxm`,
     ]);
     const standings = nav.getByRole('link', { name: t('nav.standings') });
     await expect.element(standings).toHaveAttribute('aria-current', 'page');
@@ -51,7 +51,7 @@ describe('the main navigation', () => {
     route.pathname = '/p/m3t8wz2c/history';
     const t = textsIn('es');
 
-    await render(<Navigation pools={pools} open={undefined} />, 'es');
+    await render(<Navigation ownPools={ownPools} open={undefined} />, 'es');
 
     const nav = page.getByRole('navigation', { name: t('nav.label') });
     await expect.element(nav.getByRole('button', { name: t('nav.toggle') })).toBeVisible();
@@ -63,12 +63,46 @@ describe('the main navigation', () => {
       .not.toHaveAttribute('aria-current');
   });
 
+  it('gives an admin the members beside the page, with the number of people who ask to join', async () => {
+    await page.viewport(1280, 800);
+    route.pathname = '/p/k7qp4dxm/members';
+    const t = textsIn('en');
+
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
+
+    const manage = page.getByRole('list', { name: t('nav.manage') });
+    const members = manage.getByRole('link', { name: t('nav.members') });
+    await expect.element(members).toHaveAttribute('href', '/p/k7qp4dxm/members');
+    await expect.element(members).toHaveAttribute('aria-current', 'page');
+    await expect.element(members).toHaveAccessibleDescription(t('pools.asking', { count: 2 }));
+    await expect
+      .element(page.getByRole('link', { name: t('nav.pool'), exact: true }))
+      .not.toHaveAttribute('aria-current');
+  });
+
+  it('leaves the members out for somebody who is no admin, and shows no number while nobody asks', async () => {
+    await page.viewport(1280, 800);
+    route.pathname = '/p/m3t8wz2c';
+    const t = textsIn('en');
+    const members = page.getByRole('link', { name: t('nav.members') });
+
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
+    await expect.element(page.getByRole('link', { name: t('nav.pool') })).toBeVisible();
+    await expect.element(members).not.toBeInTheDocument();
+    cleanup();
+
+    route.pathname = '/p/k7qp4dxm';
+    await render(<Navigation ownPools={[{ ...office, requestCount: 0 }]} open={undefined} />);
+    await expect.element(members).toBeVisible();
+    await expect.element(members).not.toHaveAccessibleDescription();
+  });
+
   it('keeps the sidebar as the person left it', async () => {
     await page.viewport(1280, 800);
     route.pathname = '/p/k7qp4dxm';
     const t = textsIn('en');
 
-    await render(<Navigation pools={pools} open={false} />);
+    await render(<Navigation ownPools={ownPools} open={false} />);
 
     await expect
       .element(page.getByRole('button', { name: t('nav.toggle') }))
@@ -78,7 +112,7 @@ describe('the main navigation', () => {
   it('shows nothing on a page of no pool, or of a pool that is not theirs', async () => {
     for (const pathname of ['/', '/pools', '/account', '/p/zzzzzzzz']) {
       route.pathname = pathname;
-      const container = await render(<Navigation pools={pools} open={undefined} />);
+      const container = await render(<Navigation ownPools={ownPools} open={undefined} />);
       expect(container.innerHTML).toBe('');
     }
   });

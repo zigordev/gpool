@@ -18,7 +18,7 @@ import {
   chromium,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { poolPath } from '../src/lib/pools.ts';
+import { type Invitation, joinPath, poolPath } from '../src/lib/pools.ts';
 import {
   type MatchesReading,
   matchPath,
@@ -27,7 +27,16 @@ import {
   type TeamsReading,
   teamPath,
 } from '../src/lib/seasons.ts';
-import { family, firstMembers, office, officeMade, openSeasons } from '../test/pools.ts';
+import {
+  askers,
+  family,
+  firstMembers,
+  office,
+  officeMade,
+  openSeasons,
+  toFamily,
+  toOffice,
+} from '../test/pools.ts';
 import {
   euro,
   final,
@@ -45,7 +54,7 @@ import {
   squadOfPortugal,
   squadOfSpain,
 } from '../test/seasons.ts';
-import { textsIn } from '../test/texts.ts';
+import { asHtml, textsIn } from '../test/texts.ts';
 
 declare global {
   interface Window {
@@ -115,8 +124,14 @@ const forKeepers = new Map<string, unknown>([
 const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${office.id}/members`, { items: firstMembers }],
   [`/api/v1/pools/${office.id}/changes`, { items: [officeMade], nextCursor: 'older' }],
+  [`/api/v1/pools/${office.id}/requests`, { items: askers }],
   [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
+]);
+
+const invitations = new Map<string, Invitation>([
+  [office.inviteCode, toOffice],
+  [family.inviteCode, toFamily],
 ]);
 
 type Visitor = 'nobody' | 'newcomer' | 'person' | 'keeper';
@@ -137,7 +152,16 @@ const visits: readonly Visit[] = [
   { path: '/pools', as: 'person', status: 200 },
   { path: '/pools/new', as: 'newcomer', status: 200 },
   { path: '/pools/new', as: 'person', status: 200 },
+  { path: '/pools/join', as: 'nobody', status: 200 },
+  { path: '/pools/join', as: 'person', status: 200 },
+  { path: joinPath(office.inviteCode), as: 'nobody', status: 200 },
+  { path: joinPath(office.inviteCode), as: 'newcomer', status: 200 },
+  { path: joinPath(family.inviteCode), as: 'nobody', status: 200 },
+  { path: joinPath('zzzzzzzz'), as: 'nobody', status: 404 },
   { path: poolPath(office.shortId), as: 'person', status: 200 },
+  { path: poolPath(family.shortId), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/members'), as: 'person', status: 200 },
+  { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/matches'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/picks'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
@@ -205,7 +229,7 @@ function answer(response: ServerResponse, body: unknown, status = 200): void {
 
 function standInApi(): Server {
   return createServer((request, response) => {
-    const path = new URL(request.url ?? '/', 'http://stand-in').pathname;
+    const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stand-in');
     const cookies = request.headers.cookie ?? '';
     const signedIn = cookies.includes(`${sessionCookie}=`);
     const newcomer = cookies.includes(`${sessionCookie}=newcomer`);
@@ -233,6 +257,9 @@ function standInApi(): Server {
       }
     } else if (path === '/api/v1/pools' && signedIn) {
       answer(response, { items: newcomer ? [] : pools });
+    } else if (path === '/api/v1/invitations') {
+      const invitation = invitations.get(searchParams.get('code') ?? '');
+      answer(response, { items: invitation === undefined ? [] : [invitation] });
     } else if (path === '/api/v1/open-seasons' && signedIn) {
       answer(response, { items: newcomer ? [] : openSeasons });
     } else if (forMembers.has(path) && signedIn && !newcomer) {
@@ -372,11 +399,12 @@ describe('every page', () => {
         expect(response?.status()).toBe(status);
         expect(page.url()).toBe(`${base}${addressIn(locale, path)}`);
         if (status === 200) {
+          const { pathname } = new URL(path, base);
           expect(response?.headers().link).toContain(
-            `<${base}${addressIn('es', path)}>; rel="alternate"; hreflang="es"`
+            `<${base}${addressIn('es', pathname)}>; rel="alternate"; hreflang="es"`
           );
           expect(response?.headers().link).toContain(
-            `<${base}${path}>; rel="alternate"; hreflang="x-default"`
+            `<${base}${pathname}>; rel="alternate"; hreflang="x-default"`
           );
         }
         expect(response?.headers()['content-security-policy']).toMatch(
@@ -581,6 +609,124 @@ describe('the pool switcher', () => {
   });
 });
 
+describe('an invite link', () => {
+  it('names its pool in the picture that a chat shows of it, and stays out of search engines', async () => {
+    const context = await watchedContext({ locale: 'es' });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/es${joinPath(office.inviteCode)}`, { waitUntil: 'networkidle' });
+
+      const content = (selector: string) => page.locator(selector).getAttribute('content');
+      const title = textsIn('es')('invitation.pageTitle', { pool: office.name });
+      expect(await page.title()).toBe(title);
+      expect(await content('meta[property="og:title"]')).toBe(title);
+      expect(await content('meta[property="og:description"]')).toBe('Eurocopa 2028 · 8 miembros');
+      expect(await content('meta[property="og:image"]')).toContain(`${base}/opengraph-image.png?`);
+      expect(await content('meta[name="robots"]')).toBe('noindex');
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('opens from a code typed on a phone, in any way that a person writes it', async () => {
+    const context = await watchedContext({ locale: 'en', viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/join`, { waitUntil: 'networkidle' });
+      expect(page.url()).toBe(`${base}/pools/join`);
+
+      const t = textsIn('en');
+      await page.getByRole('textbox', { name: t('join.code') }).fill(' h3km 7qpa ');
+      await page.getByRole('button', { name: t('join.go') }).click();
+
+      await page.waitForURL(`${base}/join?code=H3KM-7QPA`);
+      await page.getByRole('heading', { level: 2, name: office.name }).waitFor();
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it.each(['?code=h3km%207qpa', '?code=H3KM7QPA', '?from=chat&code=h3km-7qpa'])(
+    'opens at /join%s too',
+    async (query) => {
+      const answered = await fetch(`${base}/join${query}`);
+
+      expect(answered.status).toBe(200);
+      expect(await answered.text()).toContain(office.name);
+    }
+  );
+
+  it.each(['100%25', '%E0%A4%A', 'h3km-7qpa&code=h3km-7qpa', 'x'.repeat(300)])(
+    'is not found at /join?code=%s, which is no fault either',
+    async (code) => {
+      const answered = await fetch(`${base}/join?code=${code}`);
+
+      expect(answered.status).toBe(404);
+      expect(await answered.text()).toContain(asHtml(textsIn('en')('invitation.goneTitle')));
+    }
+  );
+
+  it('is copied from the page of the members, with a notice, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}/es${poolPath(office.shortId, '/members')}`, {
+        waitUntil: 'networkidle',
+      });
+
+      const t = textsIn('es');
+      await page.getByRole('button', { name: t('members.copy') }).click();
+      await page.getByText(t('members.copied')).waitFor();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        `${base}/es/join?code=H3KM-7QPA`
+      );
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('leaves no page wider than the screen, from a small phone to a wide window', async () => {
+    const context = await watchedContext({ locale: 'es' });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    try {
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const path of [
+          poolPath(office.shortId),
+          poolPath(office.shortId, '/members'),
+          joinPath(office.inviteCode),
+        ]) {
+          await page.goto(`${base}/es${path}`, { waitUntil: 'load' });
+          const [content, screen] = await page.evaluate(() => [
+            document.documentElement.scrollWidth,
+            window.innerWidth,
+          ]);
+          expect(`${path} ${content}`).toBe(`${path} ${screen}`);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('the account menu', () => {
   it('turns the page dark and keeps it, and signs out, under the policy', async () => {
     const context = await watchedContext({ locale: 'en', colorScheme: 'light' });
@@ -768,7 +914,7 @@ describe('the matches', () => {
 });
 
 describe('live updates', () => {
-  it('show a pool that the person made in another window, through the proxy', async () => {
+  it('show a pool that the person made in another window, and follow it from then on, through the proxy', async () => {
     pools = [office];
     const context = await watchedContext({ locale: 'en' });
     await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
@@ -776,15 +922,46 @@ describe('live updates', () => {
     try {
       await page.goto(`${base}/pools`, { waitUntil: 'domcontentloaded' });
       await streamOpened();
+      const [first] = streams;
       expect(await page.getByText(family.name).count()).toBe(0);
 
       pools = [family, office];
       announce(`person:${session.user.id}`, 'pool.created', family.id);
 
       await page.getByText(family.name).waitFor({ timeout: 10_000 });
+      await expect
+        .poll(() => streams.has(first as ServerResponse), { timeout: 10_000, interval: 50 })
+        .toBe(false);
+      await streamOpened();
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       pools = [office, family];
+      closeStreams();
+      await context.close();
+    }
+  });
+
+  it('take a person from the invite link into the pool as soon as an admin lets them in', async () => {
+    invitations.set(office.inviteCode, { ...toOffice, standing: 'asked' });
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}${joinPath(office.inviteCode)}`, { waitUntil: 'domcontentloaded' });
+      await streamOpened();
+      await page.getByText(textsIn('en')('invitation.asked')).waitFor();
+
+      invitations.set(office.inviteCode, {
+        ...toOffice,
+        standing: 'member',
+        shortId: office.shortId,
+      });
+      announce(`person:${session.user.id}`, 'pool.joined', office.id);
+
+      await page.waitForURL(`${base}${poolPath(office.shortId)}`, { timeout: 10_000 });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      invitations.set(office.inviteCode, toOffice);
       closeStreams();
       await context.close();
     }
