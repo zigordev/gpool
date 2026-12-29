@@ -117,6 +117,7 @@ async function sendForm(page: Page, path: string, button: string): Promise<void>
 
 export async function sendSignIn(page: Page): Promise<void> {
   await sendForm(page, '/api/auth/sign-in/email', t('signIn.submit'));
+  await page.waitForURL((url) => url.pathname !== '/sign-in');
 }
 
 export async function signIn(page: Page, person: Person): Promise<void> {
