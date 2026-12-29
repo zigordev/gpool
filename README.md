@@ -636,7 +636,7 @@ Inside that copy the build script runs through Node.js itself, with `node --run 
 
 ## How it reaches production
 
-`.github/workflows/ci.yml` runs the pipeline and its gate `check` on a pull request. On a merge to `main` it also runs Publish, which builds both images for arm64, pushes them as `ghcr.io/zigordev/<app>:<commit>` and attests them. Once the product is live, Deploy follows, which verifies them, asks the host to run the commit, and checks `https://gpool.zigordev.com/health` from outside. [Delivery](https://github.com/zigordev/toolkit/blob/main/docs/handbook/delivery.md) explains each step, and what a product needs before its first deploy.
+`.github/workflows/ci.yml` runs the pipeline and its gate `check` on a pull request: once for each push and once for each edit of its title, its description or its labels, in two queues, so that neither run stops the other. On a merge to `main` it also runs Publish, which builds both images for arm64, pushes them as `ghcr.io/zigordev/<app>:<commit>` and attests them. Once the product is live, Deploy follows, which verifies them, asks the host to run the commit, and checks `https://gpool.zigordev.com/health` from outside. [Delivery](https://github.com/zigordev/toolkit/blob/main/docs/handbook/delivery.md) explains each step, and what a product needs before its first deploy.
 
 The three workflows are `toolkit`'s, pinned to one commit of it, and Renovate moves all three together.
 
