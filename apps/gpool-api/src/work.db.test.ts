@@ -36,7 +36,7 @@ async function ask(query: string): Promise<unknown[]> {
   return rows;
 }
 
-it('lets a job that runs end before the app is gone', async () => {
+it('lets a job that runs end before the app is gone, and leaves no connection open', async () => {
   const app = await startApp();
   let closed: Promise<void> | undefined;
 
@@ -53,6 +53,12 @@ it('lets a job that runs end before the app is gone', async () => {
   expect(await ask('SELECT state, retry_count FROM pgboss.job')).toEqual([
     { state: 'completed', retry_count: 0 },
   ]);
+  await expect
+    .poll(() =>
+      ask(`SELECT application_name FROM pg_stat_activity
+        WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()`)
+    )
+    .toEqual([]);
 });
 
 it('does not start without its queues, and says how they are made', async () => {

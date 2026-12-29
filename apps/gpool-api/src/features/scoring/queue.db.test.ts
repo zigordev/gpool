@@ -8,6 +8,8 @@ import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.
 import { heard, untilQuiet, useStreams } from '../../../test/streams.ts';
 import { ledgerLines, poolMembers, pools, results, users } from '../../db/schema.ts';
 import { lockPool } from '../pools/lock.ts';
+import type { Pool } from '../pools/schemas.ts';
+import { readyMade } from '../rules/ready-made.ts';
 import { scoreMatch } from './service.ts';
 
 const { server, logs, headersOf, callWith, signIn } = useSignedInApp({
@@ -168,8 +170,8 @@ describe('the points of a match', () => {
     await pickScore(server.app, pool.memberId, matchId, '2-1');
     await pickScore(server.app, other.memberId, matchId, '1-0');
     const { db } = server.app;
-    const setRules = (rules: unknown) =>
-      db.execute(sql`UPDATE pools SET rules = ${JSON.stringify(rules)} WHERE id = ${pool.id}`);
+    const setRules = (rules: unknown, { id }: Pool = pool) =>
+      db.execute(sql`UPDATE pools SET rules = ${JSON.stringify(rules)} WHERE id = ${id}`);
     const tryAgain = (retryCount: number) =>
       vi.waitFor(async () => {
         const { rowCount } = await db.execute(
@@ -191,14 +193,17 @@ describe('the points of a match', () => {
     expect(await pointsFor(matchId)).toEqual(['Ada: 7 for exact_score', 'Grace: 5 for outcome']);
 
     await setRules({});
+    await setRules({}, other);
     await saveResult(keeper, matchId, '3-1');
-    await runsOf(matchId, 2, 'match.scoring_failed');
+    await runsOf(matchId, 3, 'match.scoring_failed');
     await tryAgain(9);
 
-    expect(await runsOf(matchId, 3, 'match.scoring_failed')).toEqual([
+    expect(await runsOf(matchId, 5, 'match.scoring_failed')).toEqual([
       expect.objectContaining({ level: 'warn', attempt: 1, poolId: pool.id }),
       expect.objectContaining({ level: 'warn', attempt: 1, poolId: pool.id }),
+      expect.objectContaining({ level: 'warn', attempt: 1, poolId: other.id }),
       expect.objectContaining({ level: 'error', attempt: 11, poolId: pool.id }),
+      expect.objectContaining({ level: 'error', attempt: 11, poolId: other.id }),
     ]);
   });
 });
@@ -218,6 +223,21 @@ describe('counting the points of a match', () => {
 
     expect(counts.map(({ changed }) => changed).sort()).toEqual([0, 1]);
     expect(await pointsFor(matchId)).toEqual(['Ada: 10 for exact_score']);
+  });
+
+  it('takes the rules of the pool as they are by then', async () => {
+    const pool = await makePool(ada, cup.season.id);
+    const matchId = await addPlayedMatch(cup);
+    await pickScore(server.app, pool.memberId, matchId, '2-1');
+    await addResult(server.app, matchId, '2-1');
+    const { db } = server.app;
+    await scoreMatch(db, matchId);
+    await db.update(pools).set({ rules: readyMade.simple }).where(eq(pools.id, pool.id));
+
+    const count = await scoreMatch(db, matchId);
+
+    expect(count).toEqual({ pools: 1, changed: 1 });
+    expect(await pointsFor(matchId)).toEqual(['Ada: 3 for exact_score']);
   });
 
   it('takes the result as it is once the pool is free', async () => {

@@ -1,12 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createLogger } from '@zigordev/otel';
 import { captureLogs } from '@zigordev/test/app';
-import { databaseUrl } from '@zigordev/test/postgres';
+import { databaseUrl, useTestDatabase } from '@zigordev/test/postgres';
 import pg from 'pg';
 import { describe, expect, inject, it } from 'vitest';
 import { runMigrations } from './migrate.ts';
 
 const templateUrl = inject('postgresTemplateUrl');
+const database = useTestDatabase();
 
 function address(role: string, password: string, database: string): string {
   const url = new URL(templateUrl);
@@ -93,5 +94,21 @@ describe('the migrate job', () => {
 
     expect(code).toBe(1);
     expect(logs.events()).toEqual(['migration.started', 'migration.failed']);
+  });
+
+  it('ends with code 1 when it cannot make the queues, and says so', async () => {
+    const logs = captureLogs();
+    const client = new pg.Client({ connectionString: database.url });
+    await client.connect();
+    await client.query('DROP FUNCTION pgboss.create_queue');
+    await client.end();
+
+    const code = await runMigrations({
+      env: { OTEL_SERVICE_NAME: 'gpool-api-migrate', DATABASE_URL: database.url },
+      logger: createLogger({ service: 'gpool-api-migrate', destination: logs }),
+    });
+
+    expect(code).toBe(1);
+    expect(logs.events()).toEqual(['migration.started', 'migration.finished', 'migration.failed']);
   });
 });
