@@ -1,6 +1,7 @@
 import type { Database } from '@zigordev/events';
 import { eq, sql } from 'drizzle-orm';
 import { results } from '../../db/schema.ts';
+import type { ScoreLater } from '../scoring/queue.ts';
 import { announceSeason } from '../seasons/live.ts';
 import { lockSeason } from '../seasons/lock.ts';
 import type { Result } from './schemas.ts';
@@ -19,7 +20,7 @@ function columnsOf({ afterNinetyMinutes, afterExtraTime, shootOut, bestPlayerId 
   };
 }
 
-export function resultsRepository(db: Database) {
+export function resultsRepository(db: Database, scoreLater: ScoreLater) {
   return {
     async save(
       seasonId: string,
@@ -37,6 +38,7 @@ export function resultsRepository(db: Database) {
             set: { ...columns, updatedAt: sql`now()` },
           })
           .returning();
+        await scoreLater(tx, matchId);
         await announceSeason(tx, 'season.updated', seasonId);
         return saved as ResultRow;
       });
@@ -49,6 +51,7 @@ export function resultsRepository(db: Database) {
           .where(eq(results.matchId, matchId))
           .returning({ id: results.id });
         if (removed.length > 0) {
+          await scoreLater(tx, matchId);
           await announceSeason(tx, 'season.updated', seasonId);
         }
         return removed.length > 0;

@@ -79,11 +79,12 @@ describe('who reaches the pools', () => {
     ['GET', `/api/v1/pools/${missing}/members`],
     ['GET', `/api/v1/pools/${missing}/changes`],
     ['GET', `/api/v1/pools/${missing}/rules`],
+    ['GET', `/api/v1/pools/${missing}/standings`],
   ] as const)('%s %s answers 401 to nobody', async (method, url) => {
     expectProblem(await nobody(method, url), { status: 401, code: 'auth.unauthenticated' });
   });
 
-  it.each(['', '/members', '/changes', '/rules'])(
+  it.each(['', '/members', '/changes', '/rules', '/standings'])(
     'answers 404 on /pools/{poolId}%s to anyone but its members, as for a pool that is not there',
     async (page) => {
       const pool = await makePool(ada);

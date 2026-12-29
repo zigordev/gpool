@@ -9,7 +9,7 @@ services:
       AUTH_SECRET: local-only-sign-in-secret-of-the-gpool-api
       AUTH_URL: http://gpool.localhost
       KAFKA_PASSWORD: local-only-gpool-api
-      KEEPER_EMAILS: keeper@example.com,keeper@journeys.example
+      KEEPER_EMAILS: keeper@example.com,keeper@journeys.example,scorer@journeys.example
     labels:
       traefik.http.routers.gpool-api.rule: Host(`gpool.localhost`) && PathPrefix(`/api`)
 

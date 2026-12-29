@@ -14,7 +14,8 @@ export type PoolNews =
   | 'member.updated'
   | 'member.left'
   | 'request.created'
-  | 'request.gone';
+  | 'request.gone'
+  | 'standings.updated';
 
 export function personChannel(userId: string): string {
   return `person:${userId}`;

@@ -13,6 +13,7 @@ import {
   poolPath,
   type RuleSet,
   type Rules,
+  type Standings,
 } from './pools.ts';
 import { serverApi } from './server-api.ts';
 
@@ -78,6 +79,12 @@ export async function rulesOf(poolId: string): Promise<Rules> {
   const api = await serverApi();
   const params = { path: { poolId } };
   return found(await api.GET('/api/v1/pools/{poolId}/rules', { params }), 'the rules');
+}
+
+export async function standingsOf(poolId: string): Promise<Standings> {
+  const api = await serverApi();
+  const params = { path: { poolId } };
+  return found(await api.GET('/api/v1/pools/{poolId}/standings', { params }), 'the standings');
 }
 
 async function pageOfMembers(poolId: string, query: PageQuery) {

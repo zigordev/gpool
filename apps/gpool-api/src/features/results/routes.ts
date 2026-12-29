@@ -6,6 +6,7 @@ import { matchesRepository } from '../matches/repository.ts';
 import { matchParams } from '../matches/schemas.ts';
 import { matchesService } from '../matches/service.ts';
 import { playersRepository } from '../players/repository.ts';
+import type { ScoreLater } from '../scoring/queue.ts';
 import { resultsRepository } from './repository.ts';
 import { resultSchema, saveResultBody } from './schemas.ts';
 import { resultsService } from './service.ts';
@@ -13,13 +14,14 @@ import { resultsService } from './service.ts';
 export interface ResultsOptions {
   readonly db: Database;
   readonly isKeeper: IsKeeper;
+  readonly scoreLater: ScoreLater;
 }
 
 const forKeeper = 'Only the keeper of the match data reaches it.';
 
 export const results: ApiPlugin<ResultsOptions> = async (app, options) => {
-  const { db, isKeeper } = options;
-  const service = resultsService(resultsRepository(db), (tx = db) => ({
+  const { db, isKeeper, scoreLater } = options;
+  const service = resultsService(resultsRepository(db, scoreLater), (tx = db) => ({
     matchOf: matchesService(matchesRepository(tx)).get,
     teamOf: playersRepository(tx).teamOf,
   }));

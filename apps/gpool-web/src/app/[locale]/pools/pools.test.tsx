@@ -11,8 +11,10 @@ import {
   family,
   firstMembers,
   fourThreeTwo,
+  noStandings,
   office,
   officeMade,
+  officeStandings,
   openSeasons,
   ruleSets,
   toFamily,
@@ -52,6 +54,7 @@ const poolsPath = '/api/v1/pools';
 const seasonsPath = '/api/v1/open-seasons';
 const setsPath = '/api/v1/rule-sets';
 const rulesPath = `/api/v1/pools/${office.id}/rules`;
+const standingsPath = `/api/v1/pools/${office.id}/standings`;
 const membersPath = `/api/v1/pools/${office.id}/members`;
 const changesPath = `/api/v1/pools/${office.id}/changes`;
 const requestsPath = `/api/v1/pools/${office.id}/requests`;
@@ -71,6 +74,7 @@ beforeEach(async () => {
     [seasonsPath, { items: openSeasons }],
     [setsPath, { items: ruleSets }],
     [rulesPath, classic],
+    [standingsPath, officeStandings],
     [membersPath, { items: firstMembers }],
     [changesPath, { items: [officeMade] }],
     [requestsPath, { items: askers }],
@@ -279,6 +283,120 @@ describe('the rules of a pool', () => {
       lineOf('goalDifference', 3),
       lineOf('outcome', 1),
     ]);
+  });
+
+  it('say what decides when two members have the same points', async () => {
+    const html = await show();
+
+    expect(html).toContain(`>${t('rules.ties')}</h2>`);
+    expect(html).toContain(asHtml(t('rules.tiesText')));
+  });
+});
+
+describe('the standings of a pool', () => {
+  async function show(view?: string | string[]): Promise<string> {
+    const { default: Standings } = await import('../p/[pool]/standings/page.tsx');
+    const searchParams = Promise.resolve(view === undefined ? {} : { view });
+    return render(await Standings({ ...params, searchParams }));
+  }
+
+  function partOf(html: string, tag: 'ul' | 'table'): string {
+    return textOf(html.slice(html.indexOf(`<${tag}`), html.indexOf(`</${tag}>`)));
+  }
+
+  function viewIn(html: string): string {
+    return textOf(html.match(/<a[^>]* aria-current="page"[^>]*>[^<]*/)?.[0] ?? '');
+  }
+
+  it('count every member over the whole season, and mark your own line', async () => {
+    const html = await show();
+
+    expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/standings');
+    expect(viewIn(html)).toBe(t('standings.overall'));
+    expect(partOf(html, 'table')).toBe(
+      [
+        'Members by points Place Member Exact scores Right winners Points',
+        '1 Cleo Duarte 3 5 55',
+        '2 Ada Lovelace (you) 3 3 45',
+        '3 Ben Carter 1 4 30',
+        '3 Dani Etxeberria 1 4 30',
+        '5 Eva Sanz 0 2 10',
+        '6 Fay Oduya 0 0 0',
+      ].join(' ')
+    );
+    expect(partOf(html, 'ul')).toBe(
+      [
+        '1 Cleo Duarte 55',
+        '2 Ada Lovelace (you) 45',
+        '3 Ben Carter 30',
+        '3 Dani Etxeberria 30',
+        '5 Eva Sanz 10',
+        '6 Fay Oduya 0',
+      ].join(' ')
+    );
+    expect(html.match(/aria-current="true"/g)).toHaveLength(2);
+    expect(textOf(html)).toContain(t('standings.ties'));
+    expect(linksIn(html)).toEqual(['/p/k7qp4dxm/standings', '/p/k7qp4dxm/standings?view=round']);
+  });
+
+  it('say what the latest round gave to each one, and name that round', async () => {
+    const html = await show('round');
+
+    expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/standings?view=round');
+    expect(viewIn(html)).toBe(t('standings.thisRound'));
+    expect(html).toContain(`>${t('rounds.matchday', { number: 2 })}</h2>`);
+    expect(partOf(html, 'ul')).toBe(
+      [
+        '1 Ben Carter +20',
+        '2 Ada Lovelace (you) +15',
+        '3 Cleo Duarte +5',
+        '3 Dani Etxeberria +5',
+        '5 Eva Sanz 0',
+        '5 Fay Oduya 0',
+      ].join(' ')
+    );
+    expect(partOf(html, 'table')).toContain('1 Ben Carter 1 2 +20');
+  });
+
+  it('are the overall ones for a view that is not there', async () => {
+    for (const view of ['game', ['round', 'round']]) {
+      expect(viewIn(await show(view))).toBe(t('standings.overall'));
+    }
+  });
+
+  it('count the right goal differences where they give points, in Spanish too', async () => {
+    testLocale.current = 'es';
+    answers.set(rulesPath, fourThreeTwo);
+    answers.set(standingsPath, {
+      ...officeStandings,
+      members: officeStandings.members.map((member) => ({
+        ...member,
+        matchScores: { exactScore: 2, goalDifference: 1, outcome: 4 },
+        points: 1234,
+      })),
+    });
+
+    const html = await show();
+
+    expect(partOf(html, 'table')).toContain(
+      [
+        'Miembros por puntos Puesto Miembro Exactos Diferencias Ganadores Puntos',
+        '1 Cleo Duarte 2 1 4 1234 2 Ada Lovelace (tú) 2 1 4 1234',
+      ].join(' ')
+    );
+  });
+
+  it('say so while no match has a result', async () => {
+    answers.set(standingsPath, noStandings);
+
+    for (const view of [undefined, 'round']) {
+      const html = await show(view);
+
+      expect(html).toContain(asHtml(t('standings.emptyTitle')));
+      expect(html).toContain(asHtml(t('standings.emptyText')));
+      expect(html).not.toContain('<table');
+      expect(linksIn(html)).toEqual([]);
+    }
   });
 });
 
@@ -673,7 +791,7 @@ describe('a pool that is not yours', () => {
 });
 
 describe('the places of a pool', () => {
-  it.each(['matches', 'picks', 'standings'] as const)(
+  it.each(['matches', 'picks'] as const)(
     'say what will come to %s, and in which pool',
     async (place) => {
       const { default: Place } = await import(`../p/[pool]/${place}/page.tsx`);

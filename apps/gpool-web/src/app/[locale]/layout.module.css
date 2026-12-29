@@ -31,6 +31,10 @@
   max-inline-size: var(--ds-size-container-lg);
 }
 
+.page:has(.wide) {
+  max-inline-size: var(--ds-size-container-md);
+}
+
 .page p {
   margin: 0;
 }

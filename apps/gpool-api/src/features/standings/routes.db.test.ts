@@ -1,0 +1,159 @@
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { addCup, addPlayedMatch, type Cup, clearMatchData } from '../../../test/cup.ts';
+import { addResult, pickScore, putInPool } from '../../../test/picks.ts';
+import { makePool, read } from '../../../test/pools.ts';
+import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
+import { results } from '../../db/schema.ts';
+import type { Pool } from '../pools/schemas.ts';
+import { scoreMatch } from '../scoring/service.ts';
+import type { Standing, Standings } from './schemas.ts';
+
+const { server, signIn } = useSignedInApp();
+let keeper: Call;
+let ada: Call;
+let grace: Call;
+let mary: Call;
+let cup: Cup;
+
+beforeAll(async () => {
+  keeper = await signIn(keeperEmail);
+  ada = await signIn('ada@example.com', 'Ada');
+  grace = await signIn('grace@example.com', 'Grace');
+  mary = await signIn('mary@example.com', 'Mary');
+});
+
+beforeEach(async () => {
+  cup = await addCup(keeper);
+});
+
+afterEach(async () => {
+  await clearMatchData(server.app);
+});
+
+function standingsFor(person: Call, { id }: Pool): Promise<Standings> {
+  return read<Standings>(person, `/api/v1/pools/${id}/standings`);
+}
+
+function linesOf(members: readonly Standing[] | undefined): string[] | undefined {
+  return members?.map(({ position, name, points }) => `${position} ${name} ${points}`);
+}
+
+async function end(matchId: string, text: string): Promise<void> {
+  await addResult(server.app, matchId, text);
+  await scoreMatch(server.app.db, matchId);
+}
+
+describe('GET /api/v1/pools/{poolId}/standings', () => {
+  it('puts everyone first before the first result, whoever joined first at the top', async () => {
+    const pool = await makePool(ada, cup.season.id);
+    const graceId = await putInPool(server.app, grace, pool);
+    const matchId = await addPlayedMatch(cup);
+    await pickScore(server.app, pool.memberId, matchId, '2-1');
+    const nothing = {
+      position: 1,
+      points: 0,
+      matchScores: { exactScore: 0, goalDifference: 0, outcome: 0 },
+    };
+
+    expect(await standingsFor(grace, pool)).toEqual({
+      members: [
+        { id: pool.memberId, name: 'Ada', you: false, ...nothing },
+        { id: graceId, name: 'Grace', you: true, ...nothing },
+      ],
+      latestRound: null,
+    });
+  });
+
+  it('adds up the matches, and gives the latest round with a result apart', async () => {
+    const pool = await makePool(ada, cup.season.id, 'Office pool', 'four_three_two');
+    const graceId = await putInPool(server.app, grace, pool);
+    const maryId = await putInPool(server.app, mary, pool);
+    const secondDay = cup.round('matchday', 2);
+    const first = await addPlayedMatch(cup);
+    const second = await addPlayedMatch(cup, secondDay, ['Spain', 'Italy']);
+    const next = await addPlayedMatch(cup, cup.round('matchday', 3), ['Spain', 'Albania']);
+    await pickScore(server.app, pool.memberId, first, '2-1');
+    await pickScore(server.app, pool.memberId, second, '1-0');
+    await pickScore(server.app, graceId, first, '1-0');
+    await pickScore(server.app, graceId, second, '2-0');
+    await pickScore(server.app, maryId, first, '0-0');
+    await pickScore(server.app, maryId, next, '1-0');
+
+    await end(first, '2-1');
+    await end(second, '2-0');
+
+    const standings = await standingsFor(ada, pool);
+    expect(standings.members).toEqual([
+      {
+        id: graceId,
+        name: 'Grace',
+        you: false,
+        position: 1,
+        points: 7,
+        matchScores: { exactScore: 1, goalDifference: 1, outcome: 0 },
+      },
+      {
+        id: pool.memberId,
+        name: 'Ada',
+        you: true,
+        position: 2,
+        points: 6,
+        matchScores: { exactScore: 1, goalDifference: 0, outcome: 1 },
+      },
+      {
+        id: maryId,
+        name: 'Mary',
+        you: false,
+        position: 3,
+        points: 0,
+        matchScores: { exactScore: 0, goalDifference: 0, outcome: 0 },
+      },
+    ]);
+    expect(standings.latestRound).toMatchObject({
+      id: secondDay,
+      kind: 'matchday',
+      position: 2,
+    });
+    expect(linesOf(standings.latestRound?.members)).toEqual(['1 Grace 4', '2 Ada 2', '3 Mary 0']);
+  });
+
+  it('goes back to the round before when the only result of a round goes', async () => {
+    const pool = await makePool(ada, cup.season.id);
+    const group = await addPlayedMatch(cup, cup.round('matchday', 3));
+    const later = await addPlayedMatch(cup, cup.round('quarter_finals'), ['Spain', 'Germany']);
+    await pickScore(server.app, pool.memberId, group, '2-1');
+    await pickScore(server.app, pool.memberId, later, '3-1');
+    await end(group, '2-1');
+    await end(later, '1-0');
+
+    expect((await standingsFor(ada, pool)).latestRound).toMatchObject({ kind: 'quarter_finals' });
+
+    await server.app.db.delete(results).where(eq(results.matchId, later));
+    await scoreMatch(server.app.db, later);
+
+    const { members, latestRound } = await standingsFor(ada, pool);
+    expect(linesOf(members)).toEqual(['1 Ada 10']);
+    expect(latestRound).toMatchObject({ kind: 'matchday', position: 3 });
+    expect(linesOf(latestRound?.members)).toEqual(['1 Ada 10']);
+  });
+
+  it('keeps the points of a person apart in each of their pools', async () => {
+    const office = await makePool(ada, cup.season.id, 'Office');
+    const family = await makePool(ada, cup.season.id, 'Family', 'simple');
+    const other = await addCup(keeper, '2032');
+    const later = await makePool(ada, other.season.id, 'Later');
+    const matchId = await addPlayedMatch(cup);
+    await pickScore(server.app, office.memberId, matchId, '2-1');
+    await pickScore(server.app, family.memberId, matchId, '1-0');
+
+    await end(matchId, '2-1');
+
+    expect(linesOf((await standingsFor(ada, office)).members)).toEqual(['1 Ada 10']);
+    expect(linesOf((await standingsFor(ada, family)).members)).toEqual(['1 Ada 1']);
+    expect(await standingsFor(ada, later)).toMatchObject({
+      members: [{ points: 0 }],
+      latestRound: null,
+    });
+  });
+});

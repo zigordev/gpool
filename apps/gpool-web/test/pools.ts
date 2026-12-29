@@ -7,6 +7,8 @@ import type {
   PoolRequest,
   RuleSet,
   Rules,
+  Standing,
+  Standings,
 } from '../src/lib/pools.ts';
 import type { Season } from '../src/lib/seasons.ts';
 import { euro, league } from './seasons.ts';
@@ -86,6 +88,47 @@ export const firstMembers: readonly PoolMember[] = [
   role: index === 0 ? 'admin' : 'member',
   joinedAt: made,
 }));
+
+type Count = readonly [position: number, exactScore: number, outcome: number];
+
+function standingsBy(counts: Readonly<Record<string, Count>>): Standing[] {
+  return Object.entries(counts).map(([first, [position, exactScore, outcome]]) => {
+    const { id, name, you } = firstMembers.find((member) =>
+      member.name.startsWith(first)
+    ) as PoolMember;
+    const matchScores = { exactScore, goalDifference: 0, outcome };
+    return { id, name, you, position, points: 10 * exactScore + 5 * outcome, matchScores };
+  });
+}
+
+export const officeStandings: Standings = {
+  members: standingsBy({
+    Cleo: [1, 3, 5],
+    Ada: [2, 3, 3],
+    Ben: [3, 1, 4],
+    Dani: [3, 1, 4],
+    Eva: [5, 0, 2],
+    Fay: [6, 0, 0],
+  }),
+  latestRound: {
+    id: id('12'),
+    kind: 'matchday',
+    position: 2,
+    members: standingsBy({
+      Ben: [1, 1, 2],
+      Ada: [2, 1, 1],
+      Cleo: [3, 0, 1],
+      Dani: [3, 0, 1],
+      Eva: [5, 0, 0],
+      Fay: [5, 0, 0],
+    }),
+  },
+};
+
+export const noStandings: Standings = {
+  members: standingsBy({ Ada: [1, 0, 0] }),
+  latestRound: null,
+};
 
 export const officeMade: PoolChange = {
   id: id('81'),

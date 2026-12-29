@@ -1,12 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createLogger } from '@zigordev/otel';
 import { captureLogs } from '@zigordev/test/app';
-import { databaseUrl } from '@zigordev/test/postgres';
+import { databaseUrl, useTestDatabase } from '@zigordev/test/postgres';
 import pg from 'pg';
 import { describe, expect, inject, it } from 'vitest';
 import { runMigrations } from './migrate.ts';
 
 const templateUrl = inject('postgresTemplateUrl');
+const database = useTestDatabase();
 
 function address(role: string, password: string, database: string): string {
   const url = new URL(templateUrl);
@@ -33,14 +34,23 @@ describe('the migrate job', () => {
 
     expect(code).toBe(0);
     expect(logs.find('migration.finished')).toEqual([
-      expect.objectContaining({ applied: 15, total: 15 }),
+      expect.objectContaining({ applied: 16, total: 16 }),
     ]);
     const client = new pg.Client({ connectionString: address(name, password, name) });
     await client.connect();
     const { rows } = await client.query<{ tablename: string }>(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
     );
+    const queues = await client.query<{ name: string }>('SELECT name FROM pgboss.queue');
     await client.end();
+    expect(logs.events()).toEqual([
+      'migration.started',
+      'migration.role_created',
+      'migration.database_created',
+      'migration.finished',
+      'migration.queues_ready',
+    ]);
+    expect(queues.rows).toEqual([{ name: 'match-scoring' }]);
     expect(rows.map((row) => row.tablename)).toEqual([
       'accounts',
       'competitions',
@@ -49,6 +59,7 @@ describe('the migrate job', () => {
       'events_handled',
       'events_outbox',
       'groups',
+      'ledger_lines',
       'matches',
       'passkeys',
       'players',
@@ -59,6 +70,7 @@ describe('the migrate job', () => {
       'rate_limits',
       'results',
       'rounds',
+      'score_picks',
       'seasons',
       'sessions',
       'stages',
@@ -82,5 +94,21 @@ describe('the migrate job', () => {
 
     expect(code).toBe(1);
     expect(logs.events()).toEqual(['migration.started', 'migration.failed']);
+  });
+
+  it('ends with code 1 when it cannot make the queues, and says so', async () => {
+    const logs = captureLogs();
+    const client = new pg.Client({ connectionString: database.url });
+    await client.connect();
+    await client.query('DROP FUNCTION pgboss.create_queue');
+    await client.end();
+
+    const code = await runMigrations({
+      env: { OTEL_SERVICE_NAME: 'gpool-api-migrate', DATABASE_URL: database.url },
+      logger: createLogger({ service: 'gpool-api-migrate', destination: logs }),
+    });
+
+    expect(code).toBe(1);
+    expect(logs.events()).toEqual(['migration.started', 'migration.finished', 'migration.failed']);
   });
 });

@@ -22,9 +22,10 @@ export const keeperEmail = 'keeper@example.com';
 
 export interface SignedInAppOptions {
   readonly relayInterval?: number;
+  readonly pollingIntervalSeconds?: number;
 }
 
-export function useSignedInApp(tuning: SignedInAppOptions = {}) {
+export function useSignedInApp({ pollingIntervalSeconds, ...tuning }: SignedInAppOptions = {}) {
   const database = useTestDatabase();
   const kafka = useKafka();
   const logs = captureLogs();
@@ -54,6 +55,7 @@ export function useSignedInApp(tuning: SignedInAppOptions = {}) {
       }),
       logger: createLogger({ service: 'gpool-api', destination: logs }),
       notifications: { topics, ...tuning },
+      work: pollingIntervalSeconds === undefined ? {} : { pollingIntervalSeconds },
     })
   );
 

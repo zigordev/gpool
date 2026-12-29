@@ -32,6 +32,9 @@ export default async function Rules({ params }: RulesProps) {
         </Card>
         <p className={page.hint}>{t('bestLine')}</p>
       </PageSection>
+      <PageSection title={t('ties')}>
+        <p>{t('tiesText')}</p>
+      </PageSection>
     </>
   );
 }

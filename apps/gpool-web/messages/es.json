@@ -73,15 +73,20 @@
     "exactScore": "Resultado exacto",
     "exactScoreExample": "Pones 2–1 y acaba 2–1.",
     "exactScoreInShort": "{points} por el resultado exacto",
+    "exactScores": "Exactos",
     "goalDifference": "Diferencia de goles acertada",
     "goalDifferenceExample": "Pones 2–1 y acaba 3–2. Los empates no cuentan aquí.",
     "goalDifferenceInShort": "{points} por acertar solo la diferencia de goles",
+    "goalDifferences": "Diferencias",
     "outcome": "Ganador o empate acertado",
     "outcomeExample": "Pones 2–1 y acaba 3–0.",
     "outcomeInShort": "{points} por acertar solo el ganador o el empate",
+    "outcomes": "Ganadores",
     "points": "{points, plural, one {Un punto} other {# puntos}}",
     "inShort": "Puntos: {list}.",
-    "bestLine": "Un pronóstico da solo los puntos de la mejor de estas líneas. Cuenta el resultado tras la prórroga, y un partido que se decide por penaltis cuenta como empate."
+    "bestLine": "Un pronóstico da solo los puntos de la mejor de estas líneas. Cuenta el resultado tras la prórroga, y un partido que se decide por penaltis cuenta como empate.",
+    "ties": "Empates a puntos",
+    "tiesText": "Primero va quien tenga más resultados exactos, después quien acierte más ganadores o empates. Si siguen igual, comparten puesto."
   },
   "join": {
     "code": "Código o enlace",
@@ -193,11 +198,22 @@
     "someone": "Alguien que ya no está en Gpool",
     "personGone": "alguien que ya no está en Gpool"
   },
+  "standings": {
+    "view": "Vista",
+    "overall": "General",
+    "thisRound": "Esta ronda",
+    "byPoints": "Miembros por puntos",
+    "place": "Puesto",
+    "member": "Miembro",
+    "points": "Puntos",
+    "ties": "Con los mismos puntos: primero más resultados exactos, después más ganadores o empates acertados.",
+    "emptyTitle": "Aún no hay puntos",
+    "emptyText": "La clasificación empieza con el primer resultado."
+  },
   "places": {
     "emptyTitle": "Aún no hay nada aquí",
     "matches": "Aquí saldrá cada ronda, con tus pronósticos y tus puntos.",
-    "picks": "Aquí irán tus pronósticos, con la hora a la que se cierra cada uno.",
-    "standings": "Aquí saldrá toda la gente de la porra, de más a menos puntos."
+    "picks": "Aquí irán tus pronósticos, con la hora a la que se cierra cada uno."
   },
   "problems": {
     "wrongCredentials": "El correo o la contraseña no son correctos.",

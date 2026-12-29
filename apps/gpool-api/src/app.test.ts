@@ -16,7 +16,7 @@ beforeEach(async () => {
     service: config.OTEL_SERVICE_NAME,
     destination: { write: (line: string) => lines.push(line) },
   });
-  app = await buildApp({ config, logger });
+  app = await buildApp({ config, logger, work: false });
 });
 
 afterEach(async () => {

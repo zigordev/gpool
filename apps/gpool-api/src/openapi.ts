@@ -14,6 +14,7 @@ export async function renderOpenapi(): Promise<string> {
   const app = await buildApp({
     config,
     logger: createLogger({ service: config.OTEL_SERVICE_NAME, level: 'error' }),
+    work: false,
   });
   try {
     return openapiDocument(app);

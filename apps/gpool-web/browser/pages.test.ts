@@ -39,8 +39,10 @@ import {
   family,
   firstMembers,
   fourThreeTwo,
+  noStandings,
   office,
   officeMade,
+  officeStandings,
   openSeasons,
   ruleSets,
   toFamily,
@@ -140,9 +142,11 @@ const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${office.id}/changes`, { items: [officeMade], nextCursor: 'older' }],
   [`/api/v1/pools/${office.id}/requests`, { items: askers }],
   [`/api/v1/pools/${office.id}/rules`, classic],
+  [`/api/v1/pools/${office.id}/standings`, officeStandings],
   [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
   [`/api/v1/pools/${family.id}/rules`, fourThreeTwo],
+  [`/api/v1/pools/${family.id}/standings`, noStandings],
 ]);
 
 const onePool = /^\/api\/v1\/pools\/[^/]+$/;
@@ -187,6 +191,8 @@ const visits: readonly Visit[] = [
   { path: poolPath(office.shortId, '/matches'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/picks'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/standings?view=round'), as: 'person', status: 200 },
+  { path: poolPath(family.shortId, '/standings'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/history'), as: 'person', status: 200 },
   { path: poolPath(office.shortId), as: 'newcomer', status: 404 },
   { path: '/data', as: 'keeper', status: 200 },
@@ -744,6 +750,8 @@ describe('an invite link', () => {
           poolPath(office.shortId, '/members'),
           memberPath(office.shortId, ben.id),
           poolPath(family.shortId, '/rules'),
+          poolPath(office.shortId, '/standings'),
+          poolPath(office.shortId, '/standings?view=round'),
           '/pools/new',
           '/account',
           joinPath(office.inviteCode),
@@ -769,7 +777,7 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      for (const place of ['', '/rules', '/members', '/history'] as const) {
+      for (const place of ['', '/rules', '/members', '/history', '/standings'] as const) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
         const response = await page.goto(address, { waitUntil: 'networkidle' });
 
@@ -872,6 +880,50 @@ describe('the members', () => {
             `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
         )
       ).toEqual([]);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the standings', () => {
+  it('are a list on a phone and a table on a wider screen, and turn to the latest round, under the policy', async () => {
+    const context = await watchedContext({ locale: 'es', viewport: { width: 390, height: 844 } });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const [first, , third] = officeStandings.latestRound?.members ?? [];
+    const table = page.getByRole('table', { name: t('standings.byPoints') });
+    const list = page.getByRole('list', { name: t('standings.byPoints') });
+    try {
+      await page.goto(`${base}/es${poolPath(office.shortId, '/standings')}`, {
+        waitUntil: 'networkidle',
+      });
+      await list.getByText(t('members.you', { name: ada.name })).waitFor();
+      expect(await table.isVisible()).toBe(false);
+
+      await page.getByRole('link', { name: t('standings.thisRound') }).click();
+      await page.waitForURL(`${base}/es${poolPath(office.shortId, '/standings?view=round')}`);
+      await page
+        .getByRole('heading', { level: 2, name: t('rounds.matchday', { number: 2 }) })
+        .waitFor();
+      expect(await list.getByRole('listitem').first().innerText()).toBe(
+        `1\n${first?.name}\n+${first?.points}`
+      );
+
+      await page.setViewportSize({ width: 767, height: 1024 });
+      expect(await list.isVisible()).toBe(true);
+      expect(await table.isVisible()).toBe(false);
+
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await table.getByRole('row', { name: `3 ${third?.name} 0 1 +5` }).waitFor();
+      expect(await list.isVisible()).toBe(false);
+      expect(
+        await table.evaluate(
+          (element) => element.scrollWidth - (element.parentElement?.clientWidth ?? 0)
+        )
+      ).toBeLessThanOrEqual(0);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       await context.close();

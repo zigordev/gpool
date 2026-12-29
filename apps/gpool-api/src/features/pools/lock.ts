@@ -21,6 +21,7 @@ export async function lockPool(tx: Database, which: SQL) {
       shortId: pools.shortId,
       name: pools.name,
       joining: pools.joining,
+      rules: pools.rules,
     })
     .from(pools)
     .where(which)

@@ -344,6 +344,60 @@ export const poolChanges = pgTable(
   ]
 );
 
+export const scorePicks = pgTable(
+  'score_picks',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    memberId: uuid()
+      .notNull()
+      .references(() => poolMembers.id, { onDelete: 'cascade' }),
+    matchId: uuid()
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    homeGoals: smallint().notNull(),
+    awayGoals: smallint().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('score_picks_goals_counted', sql`least(${table.homeGoals}, ${table.awayGoals}) >= 0`),
+    unique('score_picks_member_id_match_id_key').on(table.memberId, table.matchId),
+    index('score_picks_match_id_idx').on(table.matchId),
+  ]
+);
+
+export const matchScoreRules = ['exact_score', 'goal_difference', 'outcome'] as const;
+
+export const ledgerLines = pgTable(
+  'ledger_lines',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    memberId: uuid()
+      .notNull()
+      .references(() => poolMembers.id, { onDelete: 'cascade' }),
+    matchId: uuid()
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    rule: text({ enum: matchScoreRules }).notNull(),
+    points: smallint().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'ledger_lines_rule_known',
+      sql`${table.rule} in ('exact_score', 'goal_difference', 'outcome')`
+    ),
+    check('ledger_lines_points_given', sql`${table.points} <> 0`),
+    unique('ledger_lines_member_id_match_id_rule_key').on(
+      table.memberId,
+      table.matchId,
+      table.rule
+    ),
+    index('ledger_lines_match_id_idx').on(table.matchId),
+  ]
+);
+
 export const emailLanguages = ['en', 'es'] as const;
 
 export const emailSettings = pgTable(
