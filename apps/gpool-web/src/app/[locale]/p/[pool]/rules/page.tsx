@@ -1,9 +1,12 @@
 import { Card, PageHeader, PageSection } from '@zigordev/ui';
 import { getTranslations } from 'next-intl/server';
+import { Fragment } from 'react';
 import { poolPath } from '../../../../../lib/pools.ts';
-import { requirePool, rulesOf } from '../../../../../lib/pools-api.ts';
+import { changesOf, requirePool, rulesOf } from '../../../../../lib/pools-api.ts';
 import { crumbs } from '../../../crumbs.tsx';
 import page from '../../../layout.module.css';
+import { EditRules } from '../edit-rules.tsx';
+import { LastChanged } from './last-changed.tsx';
 import { MatchScoreLines } from './match-score-lines.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +17,10 @@ interface RulesProps {
 
 export default async function Rules({ params }: RulesProps) {
   const pool = await requirePool((await params).pool, '/rules');
-  const rules = await rulesOf(pool.id);
+  const [rules, { items: changes }] = await Promise.all([
+    rulesOf(pool.id),
+    changesOf(pool.id, { limit: 1, kind: 'rules_changed' }),
+  ]);
   const nav = await getTranslations('nav');
   const t = await getTranslations('rules');
   return (
@@ -24,7 +30,18 @@ export default async function Rules({ params }: RulesProps) {
           await crumbs([{ href: poolPath(pool.shortId), label: nav('pool') }], t('title'))
         }
         title={t('title')}
-        description={t('what')}
+        description={
+          <>
+            {t('what')}
+            {changes.map((change) => (
+              <Fragment key={change.id}>
+                {' '}
+                <LastChanged change={change} />
+              </Fragment>
+            ))}
+          </>
+        }
+        end={pool.role === 'admin' ? <EditRules shortId={pool.shortId} /> : undefined}
       />
       <PageSection title={t('matchScores')}>
         <Card>
@@ -33,7 +50,7 @@ export default async function Rules({ params }: RulesProps) {
         <p className={page.hint}>{t('bestLine')}</p>
       </PageSection>
       <PageSection title={t('ties')}>
-        <p>{t('tiesText')}</p>
+        <p>{rules.matchScores.exactScore > 0 ? t('tiesText') : t('tiesWithoutExact')}</p>
       </PageSection>
     </>
   );

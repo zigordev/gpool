@@ -34,7 +34,7 @@ describe('the order of the standings', () => {
     expect(orderOf(tally('Ada', 10, 0, 0, 2), tally('Grace', 10, 1))).toEqual(['1 Grace', '2 Ada']);
   });
 
-  it('puts more right outcomes first when the exact scores are the same too', () => {
+  it('puts more picks that earned points first when the exact scores are the same too', () => {
     expect(orderOf(tally('Ada', 6, 0, 2), tally('Grace', 6, 0, 0, 3))).toEqual([
       '1 Grace',
       '2 Ada',

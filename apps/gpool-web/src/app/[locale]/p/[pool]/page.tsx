@@ -57,12 +57,19 @@ export default async function PoolPage({ params }: PoolPageProps) {
                 detail={asking === 0 ? count : `${count} · ${pools('asking', { count: asking })}`}
                 end={<Icon name="chevron-right" />}
               />
+              <ListRow
+                render={<Link href={poolPath(pool.shortId, '/manage/scoring')} />}
+                lead={<Icon name="sliders-horizontal" />}
+                title={nav('scoring')}
+                detail={t('scoring')}
+                end={<Icon name="chevron-right" />}
+              />
             </List>
           </Card>
           <p className={page.hint}>{t('manageNote')}</p>
         </PageSection>
       ) : null}
-      <RulesCard shortId={pool.shortId} rules={rules} />
+      <RulesCard shortId={pool.shortId} rules={rules} canEdit={pool.role === 'admin'} />
       <Card
         title={
           <h2>

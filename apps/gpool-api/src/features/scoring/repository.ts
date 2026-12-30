@@ -12,18 +12,24 @@ import {
 } from '../../db/schema.ts';
 import type { Earned, Score } from './match-scores.ts';
 
-export interface PoolMatch {
+export interface ToCount {
   readonly poolId: string;
-  readonly matchId: string;
+  readonly matchId?: string;
 }
 
-export interface ScorePick extends Score {
+export interface PlayedPick {
   readonly memberId: string;
+  readonly matchId: string;
+  readonly pick: Score;
+  readonly score: Score;
 }
 
 export interface LedgerLine extends Earned {
   readonly memberId: string;
+  readonly matchId: string;
 }
+
+export const mostAtOnce = 1_000;
 
 export async function poolsWith(db: Database, matchId: string): Promise<string[]> {
   const found = await db
@@ -37,48 +43,50 @@ export async function poolsWith(db: Database, matchId: string): Promise<string[]
   return found.map(({ id }) => id);
 }
 
-export function scoringRepository(tx: Database, { poolId, matchId }: PoolMatch) {
+export function scoringRepository(tx: Database, { poolId, matchId }: ToCount) {
   const members = tx
     .select({ id: poolMembers.id })
     .from(poolMembers)
     .where(eq(poolMembers.poolId, poolId));
-  const theLines = and(eq(ledgerLines.matchId, matchId), inArray(ledgerLines.memberId, members));
+
+  function counted({ memberId, matchId: ofMatch }: typeof scorePicks | typeof ledgerLines) {
+    return and(
+      inArray(memberId, members),
+      matchId === undefined ? undefined : eq(ofMatch, matchId)
+    );
+  }
 
   return {
-    async score(): Promise<Score | undefined> {
-      const [score] = await tx
-        .select({
-          home: sql<number>`coalesce(${results.homeGoalsAfterExtraTime}, ${results.homeGoals})`,
-          away: sql<number>`coalesce(${results.awayGoalsAfterExtraTime}, ${results.awayGoals})`,
-        })
-        .from(results)
-        .where(eq(results.matchId, matchId));
-      return score;
-    },
-    async picks(): Promise<ScorePick[]> {
+    async playedPicks(): Promise<PlayedPick[]> {
       return tx
         .select({
           memberId: scorePicks.memberId,
-          home: scorePicks.homeGoals,
-          away: scorePicks.awayGoals,
+          matchId: scorePicks.matchId,
+          pick: { home: scorePicks.homeGoals, away: scorePicks.awayGoals },
+          score: {
+            home: sql<number>`coalesce(${results.homeGoalsAfterExtraTime}, ${results.homeGoals})`,
+            away: sql<number>`coalesce(${results.awayGoalsAfterExtraTime}, ${results.awayGoals})`,
+          },
         })
         .from(scorePicks)
-        .where(and(eq(scorePicks.matchId, matchId), inArray(scorePicks.memberId, members)));
+        .innerJoin(results, eq(results.matchId, scorePicks.matchId))
+        .where(counted(scorePicks));
     },
     async lines(): Promise<LedgerLine[]> {
       return tx
         .select({
           memberId: ledgerLines.memberId,
+          matchId: ledgerLines.matchId,
           rule: ledgerLines.rule,
           points: ledgerLines.points,
         })
         .from(ledgerLines)
-        .where(theLines);
+        .where(counted(ledgerLines));
     },
     async replaceLines(lines: readonly LedgerLine[]): Promise<void> {
-      await tx.delete(ledgerLines).where(theLines);
-      if (lines.length > 0) {
-        await tx.insert(ledgerLines).values(lines.map((line) => ({ ...line, matchId })));
+      await tx.delete(ledgerLines).where(counted(ledgerLines));
+      for (let from = 0; from < lines.length; from += mostAtOnce) {
+        await tx.insert(ledgerLines).values(lines.slice(from, from + mostAtOnce));
       }
     },
   };

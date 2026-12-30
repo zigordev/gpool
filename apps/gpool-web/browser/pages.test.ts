@@ -17,6 +17,7 @@ import {
   type BrowserContext,
   type BrowserContextOptions,
   chromium,
+  type Page,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -161,6 +162,8 @@ const forKeepers = new Map<string, unknown>([
 
 const [ada, ben] = firstMembers as [PoolMember, PoolMember];
 const membersOfOffice = `/api/v1/pools/${office.id}/members`;
+const rulesOfOffice = `/api/v1/pools/${office.id}/rules`;
+const scoring = poolPath(office.shortId, '/manage/scoring');
 
 function answersFor({ id }: PoolMatch): string {
   return `/api/v1/pools/${office.id}/matches/${id}`;
@@ -180,7 +183,7 @@ const forMembers = new Map<string, unknown>([
   [`${membersOfOffice}/${ben.id}`, ben],
   [`/api/v1/pools/${office.id}/changes`, { items: [officeMade], nextCursor: 'older' }],
   [`/api/v1/pools/${office.id}/requests`, { items: askers }],
-  [`/api/v1/pools/${office.id}/rules`, classic],
+  [rulesOfOffice, classic],
   [`/api/v1/pools/${office.id}/standings`, officeStandings],
   [`/api/v1/pools/${office.id}/rounds`, { items: officeRounds }],
   [`/api/v1/pools/${office.id}/rounds/${officeFirstRound.id}`, officeFirstRound],
@@ -240,6 +243,7 @@ const visits: readonly Visit[] = [
   { path: poolPath(family.shortId), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/rules'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/rules'), as: 'person', status: 200 },
+  { path: scoring, as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/members'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
   { path: memberPath(office.shortId, ada.id), as: 'person', status: 200 },
@@ -332,6 +336,12 @@ async function savePick(
   answer(response, { matchId, home: body.home, away: body.away, updatedAt });
 }
 
+async function saveRules(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const rules = await json(request);
+  forMembers.set(rulesOfOffice, rules);
+  answer(response, rules);
+}
+
 function standInApi(): Server {
   return createServer((request, response) => {
     const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stand-in');
@@ -376,6 +386,8 @@ function standInApi(): Server {
       answer(response, { items: ruleSets });
     } else if (path.startsWith(picksOfOffice) && request.method === 'PUT' && signedIn) {
       void savePick(request, response, path.slice(picksOfOffice.length));
+    } else if (path === rulesOfOffice && request.method === 'PUT' && signedIn) {
+      void saveRules(request, response);
     } else if (forMembers.has(path) && request.method === 'DELETE' && signedIn) {
       forMembers.delete(path);
       response.writeHead(204);
@@ -485,6 +497,15 @@ async function watchedContext(options: BrowserContextOptions = {}): Promise<Brow
     });
   });
   return context;
+}
+
+async function holdScripts(page: Page): Promise<() => void> {
+  const arrival = Promise.withResolvers<void>();
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    await arrival.promise;
+    await route.continue();
+  });
+  return arrival.resolve;
 }
 
 const cases = visits.flatMap((visit) =>
@@ -830,6 +851,7 @@ describe('an invite link', () => {
           poolPath(office.shortId, '/members'),
           memberPath(office.shortId, ben.id),
           poolPath(family.shortId, '/rules'),
+          scoring,
           poolHome(office.shortId),
           poolPath(office.shortId, '/matches?round=1'),
           poolMatchPath(office.shortId, playedMatch.id),
@@ -863,7 +885,7 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      const single = [`/matches/${playedMatch.id}`, standingPage(ben.id).at];
+      const single = [`/matches/${playedMatch.id}`, standingPage(ben.id).at, '/manage/scoring'];
       const places = ['', '/matches', '/picks', '/standings', '/rules', '/members', '/history'];
       for (const place of [...places, ...single]) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
@@ -1208,6 +1230,50 @@ describe('the page of one person', () => {
       await page.waitForURL(`${base}/es${pageOf(ben)}?round=1`);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('what the picks earn', () => {
+  it('follows a ready-made set that an admin chooses before the scripts arrive, and is saved on a phone, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const letScriptsIn = await holdScripts(page);
+    const t = textsIn('es');
+    const exactScore = page.getByRole('textbox', {
+      name: t('scoring.pointsFor', { rule: t('rules.exactScore') }),
+    });
+    try {
+      await page.goto(`${base}/es${scoring}`, { waitUntil: 'commit' });
+      await page.getByText(t('rules.fourThreeTwo'), { exact: true }).click();
+      expect(await exactScore.inputValue()).toBe('10');
+
+      letScriptsIn();
+
+      await expect.poll(() => exactScore.inputValue(), { timeout: 10_000 }).toBe('4');
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+
+      await page.getByRole('button', { name: t('scoring.save') }).click();
+      await page.waitForURL(`${base}/es${poolPath(office.shortId, '/rules')}`);
+      await page.getByText(t('rules.goalDifference'), { exact: true }).waitFor();
+      expect(forMembers.get(rulesOfOffice)).toEqual(fourThreeTwo);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      letScriptsIn();
+      forMembers.set(rulesOfOffice, classic);
       await context.close();
     }
   });

@@ -144,7 +144,11 @@ export async function buildApp(options: AppOptions) {
     scoreLater: work.scoreLater,
   });
   await app.register(pools, { prefix: '/api/v1', db });
-  await app.register(rules, { prefix: '/api/v1', db });
+  await app.register(rules, {
+    prefix: '/api/v1',
+    db,
+    scorePoolLater: work.scorePoolLater,
+  });
   await app.register(standings, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(picks, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(members, { prefix: '/api/v1', db, queue });

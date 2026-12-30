@@ -34,14 +34,16 @@ describe('the migrate job', () => {
 
     expect(code).toBe(0);
     expect(logs.find('migration.finished')).toEqual([
-      expect.objectContaining({ applied: 16, total: 16 }),
+      expect.objectContaining({ applied: 17, total: 17 }),
     ]);
     const client = new pg.Client({ connectionString: address(name, password, name) });
     await client.connect();
     const { rows } = await client.query<{ tablename: string }>(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
     );
-    const queues = await client.query<{ name: string }>('SELECT name FROM pgboss.queue');
+    const queues = await client.query<{ name: string }>(
+      'SELECT name FROM pgboss.queue ORDER BY name'
+    );
     await client.end();
     expect(logs.events()).toEqual([
       'migration.started',
@@ -50,7 +52,7 @@ describe('the migrate job', () => {
       'migration.finished',
       'migration.queues_ready',
     ]);
-    expect(queues.rows).toEqual([{ name: 'match-scoring' }]);
+    expect(queues.rows).toEqual([{ name: 'match-scoring' }, { name: 'pool-scoring' }]);
     expect(rows.map((row) => row.tablename)).toEqual([
       'accounts',
       'competitions',

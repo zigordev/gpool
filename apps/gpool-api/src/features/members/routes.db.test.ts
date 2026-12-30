@@ -477,6 +477,7 @@ describe('an admin who is not one any more by the time their turn comes', () => 
     ['POST', '/invitations', undefined],
     ['POST', '/members', { requestId: asked }],
     ['DELETE', `/requests/${asked}`, undefined],
+    ['PUT', '/rules', { matchScores: { exactScore: 7, goalDifference: 2, outcome: 1 } }],
   ];
 
   it.each(acts)('%s /pools/{poolId}%s changes nothing', async (method, page, body) => {

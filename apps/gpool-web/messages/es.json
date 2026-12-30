@@ -19,6 +19,7 @@
     "pool": "Porra",
     "manage": "Administrar",
     "members": "Miembros",
+    "scoring": "Puntuación",
     "breadcrumbs": "Ruta de navegación"
   },
   "accountMenu": {
@@ -65,7 +66,7 @@
   "rules": {
     "title": "Reglas",
     "what": "Cómo se ganan puntos con los pronósticos en esta porra.",
-    "all": "Todas las reglas",
+    "all": "Ver todas",
     "classic": "Clásicas",
     "simple": "Sencillas",
     "fourThreeTwo": "4-3-2",
@@ -86,7 +87,26 @@
     "inShort": "Puntos: {list}.",
     "bestLine": "Un pronóstico da solo los puntos de la mejor de estas líneas. Cuenta el resultado tras la prórroga, y un partido que se decide por penaltis cuenta como empate.",
     "ties": "Empates a puntos",
-    "tiesText": "Primero va quien tenga más resultados exactos, después quien acierte más ganadores o empates. Si siguen igual, comparten puesto."
+    "tiesText": "Primero va quien tenga más resultados exactos, después quien tenga más pronósticos con puntos. Si siguen igual, comparten puesto.",
+    "tiesWithoutExact": "Primero va quien tenga más pronósticos con puntos. Si siguen igual, comparten puesto.",
+    "edit": "Editar",
+    "lastChanged": "Último cambio: {when}, por {name}."
+  },
+  "scoring": {
+    "what": "Lo que da un pronóstico en esta porra.",
+    "everyRound": "Los cambios cuentan para todas las rondas",
+    "everyRoundText": "Al guardar se vuelven a contar todos los puntos, desde el primer partido. El Historial muestra qué ha cambiado.",
+    "startFrom": "Empieza con unas reglas ya hechas",
+    "pointsFor": "Puntos por {rule}",
+    "more": "Un punto más por {rule}",
+    "fewer": "Un punto menos por {rule}",
+    "preview": "Así lo leerán los miembros",
+    "example": "Un pronóstico de 2–1 da:",
+    "ifItEnds": "si acaba {score}",
+    "save": "Guardar los cambios",
+    "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "nothingGiven": "Da puntos al menos por una de estas líneas.",
+    "lessThanEasier": "Da a cada línea al menos tantos puntos como a las de debajo, o 0 para dejarla fuera."
   },
   "join": {
     "code": "Código o enlace",
@@ -114,7 +134,8 @@
     "history": "Historial",
     "allChanges": "Todos los cambios",
     "invite": "Invitar",
-    "manageNote": "Cada cambio que haces sale en el Historial."
+    "manageNote": "Cada cambio que haces sale en el Historial.",
+    "scoring": "Lo que da un pronóstico"
   },
   "members": {
     "title": "Miembros",
@@ -196,6 +217,8 @@
     "adminRevoked": "{name} quitó el rol de admin a {person}.",
     "adminSteppedDown": "{name} dejó de ser admin.",
     "adminPassedOn": "{name} pasó a ser admin, porque quien lo era dejó la porra.",
+    "rulesChanged": "{name} cambió {changes}, para todas las rondas.",
+    "fromTo": "{rule} de {before} a {after}",
     "someone": "Alguien que ya no está en Gpool",
     "personGone": "alguien que ya no está en Gpool"
   },
@@ -207,7 +230,8 @@
     "place": "Puesto",
     "member": "Miembro",
     "points": "Puntos",
-    "ties": "Con los mismos puntos: primero más resultados exactos, después más ganadores o empates acertados.",
+    "ties": "Con los mismos puntos: primero más resultados exactos, después más pronósticos con puntos.",
+    "tiesWithoutExact": "Con los mismos puntos: primero más pronósticos con puntos.",
     "emptyTitle": "Aún no hay puntos",
     "emptyText": "La clasificación empieza con el primer resultado.",
     "summary": "Puesto {place} de {count} · {points, plural, one {# punto} other {# puntos}}",

@@ -97,7 +97,31 @@ describe('the main navigation', () => {
       .not.toHaveAttribute('aria-current');
   });
 
-  it('leaves the members out for somebody who is no admin, and shows no number while nobody asks', async () => {
+  it('gives an admin the points of the picks beside the page, and marks Pool on a phone', async () => {
+    await page.viewport(1280, 800);
+    route.pathname = '/p/k7qp4dxm/manage/scoring';
+    const t = textsIn('en');
+
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
+
+    const manage = page.getByRole('list', { name: t('nav.manage') });
+    const scoring = manage.getByRole('link', { name: t('nav.scoring') });
+    await expect.element(scoring).toHaveAttribute('href', '/p/k7qp4dxm/manage/scoring');
+    await expect.element(scoring).toHaveAttribute('aria-current', 'page');
+    await expect
+      .element(manage.getByRole('link', { name: t('nav.members') }))
+      .not.toHaveAttribute('aria-current');
+
+    cleanup();
+    await page.viewport(390, 844);
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
+    await expect
+      .element(page.getByRole('link', { name: t('nav.pool') }))
+      .toHaveAttribute('aria-current', 'page');
+    await expect.element(scoring).not.toBeInTheDocument();
+  });
+
+  it('leaves Manage out for somebody who is no admin, and shows no number while nobody asks', async () => {
     await page.viewport(1280, 800);
     route.pathname = '/p/m3t8wz2c';
     const t = textsIn('en');
@@ -106,6 +130,7 @@ describe('the main navigation', () => {
     await render(<Navigation ownPools={ownPools} open={undefined} />);
     await expect.element(page.getByRole('link', { name: t('nav.pool') })).toBeVisible();
     await expect.element(members).not.toBeInTheDocument();
+    await expect.element(page.getByText(t('nav.manage'))).not.toBeInTheDocument();
     cleanup();
 
     route.pathname = '/p/k7qp4dxm';

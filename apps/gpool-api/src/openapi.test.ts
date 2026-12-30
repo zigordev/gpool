@@ -58,6 +58,7 @@ describe('the committed OpenAPI file', () => {
       'removeTeam',
       'replaceInvitation',
       'saveMatches',
+      'savePoolRules',
       'saveResult',
       'saveScorePick',
       'updateMatch',

@@ -137,7 +137,16 @@ export const officeMade: PoolChange = {
   kind: 'pool_made',
   by: 'Ada Lovelace',
   about: null,
+  rules: null,
   createdAt: made,
+};
+
+export const officeChanged: PoolChange = {
+  ...officeMade,
+  id: id('82'),
+  kind: 'rules_changed',
+  rules: { before: fourThreeTwo, after: classic },
+  createdAt: '2026-12-29T09:30:00.000Z',
 };
 
 export const askers: readonly PoolRequest[] = ['Gil Navarro', 'Hana Ito'].map((name, index) => ({

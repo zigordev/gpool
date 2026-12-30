@@ -1,6 +1,7 @@
 import { ActivityItem, ActivityList } from '@zigordev/ui';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { PoolChange } from '../../../../lib/pools.ts';
+import { matchScoreLines, useLineTitles } from '../../rule-lines.ts';
 import { useMoments } from './moments.ts';
 
 export interface ChangeListProps {
@@ -9,11 +10,25 @@ export interface ChangeListProps {
 
 export function ChangeList({ changes }: ChangeListProps) {
   const t = useTranslations('history');
+  const format = useFormatter();
   const { momentOf } = useMoments();
+  const titles = useLineTitles();
 
-  function textOf({ kind, by, about }: PoolChange): string {
+  function changesIn({ before, after }: NonNullable<PoolChange['rules']>): string[] {
+    return matchScoreLines
+      .map((line) => ({
+        rule: titles[line],
+        before: before.matchScores[line],
+        after: after.matchScores[line],
+      }))
+      .filter((points) => points.before !== points.after)
+      .map((points) => t('fromTo', points));
+  }
+
+  function textOf({ kind, by, about, rules }: PoolChange): string {
     const name = by ?? t('someone');
     const person = about ?? t('personGone');
+    const changes = rules === null ? [] : changesIn(rules);
     switch (kind) {
       case 'pool_made':
         return t('poolMade', { name });
@@ -39,6 +54,8 @@ export function ChangeList({ changes }: ChangeListProps) {
         return t('adminSteppedDown', { name });
       case 'admin_passed_on':
         return t('adminPassedOn', { name: about ?? t('someone') });
+      case 'rules_changed':
+        return t('rulesChanged', { name, changes: format.list(changes) });
     }
   }
 

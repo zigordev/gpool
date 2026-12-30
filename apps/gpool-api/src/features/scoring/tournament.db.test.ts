@@ -30,13 +30,25 @@ interface Count {
   readonly thisRound: readonly Place[];
 }
 
-const worth = {
+interface Points {
+  readonly exact: number;
+  readonly difference: number;
+  readonly outcome: number;
+}
+
+const points: Record<RuleSetId, Points> = {
   classic: { exact: 10, difference: 0, outcome: 5 },
   simple: { exact: 3, difference: 0, outcome: 1 },
   four_three_two: { exact: 4, difference: 3, outcome: 2 },
-} as const satisfies Record<RuleSetId, object>;
+};
 
-const sets = Object.keys(worth) as RuleSetId[];
+const pointsLater: Record<RuleSetId, Points> = {
+  classic: { exact: 9, difference: 9, outcome: 4 },
+  simple: { exact: 0, difference: 3, outcome: 2 },
+  four_three_two: { exact: 1, difference: 0, outcome: 0 },
+};
+
+const sets = Object.keys(points) as RuleSetId[];
 const groups = Object.fromEntries(
   [...'ABCDEFGHIJKL'].map((letter) => [letter, [1, 2, 3, 4].map((place) => `${letter}${place}`)])
 );
@@ -164,8 +176,11 @@ function placesOf(members: readonly Standing[]): Place[] {
   );
 }
 
-async function countInSql(set: RuleSetId, roundId: string | null): Promise<Place[]> {
-  const { exact, difference, outcome } = worth[set];
+async function countInSql(
+  set: RuleSetId,
+  { exact, difference, outcome }: Points,
+  roundId: string | null
+): Promise<Place[]> {
   const { rows } = await server.app.db.execute<Place & Record<string, unknown>>(sql`
     WITH ended AS (
       SELECT
@@ -181,33 +196,67 @@ async function countInSql(set: RuleSetId, roundId: string | null): Promise<Place
         home_goals - away_goals = home - away AND home <> away AS difference,
         sign(home_goals - away_goals) = sign(home - away) AS outcome
       FROM score_picks JOIN ended USING (match_id)
-    ), counted AS (
+    ), paid AS (
       SELECT
-        name,
-        count(*) FILTER (WHERE exact) AS exact,
-        count(*) FILTER (WHERE difference AND NOT exact) AS near,
-        count(*) FILTER (WHERE outcome) AS outcome
-      FROM pool_members
-      JOIN users ON users.id = user_id
-      LEFT JOIN judged ON member_id = pool_members.id
-      WHERE pool_id = ${pools.get(set)?.id}
-      GROUP BY users.id
+        member_id,
+        exact AND ${exact}::int > 0 AS exact,
+        greatest(
+          exact::int * ${exact}::int,
+          difference::int * ${difference}::int,
+          outcome::int * ${outcome}::int
+        ) AS points
+      FROM judged
     ), summed AS (
       SELECT
-        *,
-        exact * ${exact}::int
-          + near * ${Math.max(difference, outcome)}::int
-          + (outcome - near - exact) * ${outcome}::int AS points
-      FROM counted
+        name,
+        coalesce(sum(points), 0)::int AS points,
+        (count(*) FILTER (WHERE exact))::int AS "exactScores",
+        count(*) FILTER (WHERE points > 0) AS paid
+      FROM pool_members
+      JOIN users ON users.id = user_id
+      LEFT JOIN paid ON member_id = pool_members.id
+      WHERE pool_id = ${pools.get(set)?.id}
+      GROUP BY users.id
     )
     SELECT
       name,
-      rank() OVER (ORDER BY points DESC, exact DESC, outcome DESC)::int AS position,
-      points::int,
-      exact::int AS "exactScores"
+      rank() OVER (ORDER BY points DESC, "exactScores" DESC, paid DESC)::int AS position,
+      points,
+      "exactScores"
     FROM summed
   `);
   return byName(rows);
+}
+
+async function shownIn(set: RuleSetId): Promise<Count> {
+  const url = `/api/v1/pools/${pools.get(set)?.id}/standings`;
+  const { members, latestRound } = await read<Standings>(ada, url);
+  return {
+    roundId: latestRound?.id,
+    overall: placesOf(members),
+    thisRound: placesOf(latestRound?.members ?? []),
+  };
+}
+
+async function countedBy(
+  worth: typeof points,
+  set: RuleSetId,
+  roundId: string | undefined
+): Promise<Count> {
+  return {
+    roundId,
+    overall: await countInSql(set, worth[set], null),
+    thisRound: await countInSql(set, worth[set], roundId ?? null),
+  };
+}
+
+async function changePoints(worth: typeof points): Promise<void> {
+  for (const [set, { exact, difference, outcome }] of Object.entries(worth)) {
+    const url = `/api/v1/pools/${pools.get(set as RuleSetId)?.id}/rules`;
+    const matchScores = { exactScore: exact, goalDifference: difference, outcome };
+    expect((await ada('PUT', url, { matchScores })).statusCode).toBe(200);
+  }
+  await untilCounted();
 }
 
 async function play({ id, knockout }: Round, number: number): Promise<void> {
@@ -218,22 +267,10 @@ async function play({ id, knockout }: Round, number: number): Promise<void> {
   }
   await untilCounted();
   for (const set of sets) {
-    const { members, latestRound } = await read<Standings>(
-      ada,
-      `/api/v1/pools/${pools.get(set)?.id}/standings`
-    );
     compared.push({
       when: `${set} after round ${number}`,
-      shown: {
-        roundId: latestRound?.id,
-        overall: placesOf(members),
-        thisRound: placesOf(latestRound?.members ?? []),
-      },
-      counted: {
-        roundId: id,
-        overall: await countInSql(set, null),
-        thisRound: await countInSql(set, id),
-      },
+      shown: await shownIn(set),
+      counted: await countedBy(points, set, id),
     });
   }
 }
@@ -290,6 +327,19 @@ describe('a whole tournament with made-up scores, played with each set of rules'
       await scoreMatch(db, id);
     }
 
+    expect(await ledger()).toEqual(before);
+  });
+
+  it('gives everyone the points of other rules when an admin changes them, and the first ones when they come back', async () => {
+    const before = await ledger();
+
+    await changePoints(pointsLater);
+
+    const last = rounds.at(-1)?.id;
+    for (const set of sets) {
+      expect(await shownIn(set), set).toEqual(await countedBy(pointsLater, set, last));
+    }
+    await changePoints(points);
     expect(await ledger()).toEqual(before);
   });
 

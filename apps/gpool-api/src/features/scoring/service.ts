@@ -4,18 +4,22 @@ import { pools } from '../../db/schema.ts';
 import { tellPool } from '../pools/live.ts';
 import { lockPool } from '../pools/lock.ts';
 import type { Rules } from '../rules/schemas.ts';
-import { earnedBy, type Score } from './match-scores.ts';
+import { earnedBy } from './match-scores.ts';
 import {
   type LedgerLine,
-  type PoolMatch,
+  type PlayedPick,
   poolsWith,
-  type ScorePick,
   scoringRepository,
+  type ToCount,
 } from './repository.ts';
 
-export interface Scored {
+export interface MatchCount {
   readonly pools: number;
   readonly changed: number;
+}
+
+export interface PoolCount {
+  readonly changed: boolean;
 }
 
 export interface PoolFailure {
@@ -34,31 +38,30 @@ export class PoolsNotScored extends Error {
 }
 
 function linesOf(
-  picks: readonly ScorePick[],
-  score: Score,
+  playedPicks: readonly PlayedPick[],
   { matchScores }: Rules
 ): readonly LedgerLine[] {
-  return picks.flatMap(({ memberId, ...pick }) => {
+  return playedPicks.flatMap(({ memberId, matchId, pick, score }) => {
     const earned = earnedBy(pick, score, matchScores);
-    return earned === undefined ? [] : [{ memberId, ...earned }];
+    return earned === undefined ? [] : [{ memberId, matchId, ...earned }];
   });
 }
 
 function isSame(lines: readonly LedgerLine[], others: readonly LedgerLine[]): boolean {
-  const keyOf = ({ memberId, rule, points }: LedgerLine) => `${memberId} ${rule} ${points}`;
+  const keyOf = ({ memberId, matchId, rule, points }: LedgerLine) =>
+    `${memberId} ${matchId} ${rule} ${points}`;
   const known = new Set(others.map(keyOf));
   return lines.length === known.size && lines.every((line) => known.has(keyOf(line)));
 }
 
-async function scoreInPool(tx: Database, where: PoolMatch): Promise<boolean> {
-  const pool = await lockPool(tx, eq(pools.id, where.poolId));
+async function count(tx: Database, what: ToCount): Promise<boolean> {
+  const pool = await lockPool(tx, eq(pools.id, what.poolId));
   if (pool === undefined) {
     return false;
   }
-  await tellPool(tx, 'standings.updated', where.poolId);
-  const repository = scoringRepository(tx, where);
-  const score = await repository.score();
-  const lines = score === undefined ? [] : linesOf(await repository.picks(), score, pool.rules);
+  await tellPool(tx, 'standings.updated', what.poolId);
+  const repository = scoringRepository(tx, what);
+  const lines = linesOf(await repository.playedPicks(), pool.rules);
   if (isSame(lines, await repository.lines())) {
     return false;
   }
@@ -66,13 +69,13 @@ async function scoreInPool(tx: Database, where: PoolMatch): Promise<boolean> {
   return true;
 }
 
-export async function scoreMatch(db: Database, matchId: string): Promise<Scored> {
+export async function scoreMatch(db: Database, matchId: string): Promise<MatchCount> {
   const poolIds = await poolsWith(db, matchId);
   const failures: PoolFailure[] = [];
   let changed = 0;
   for (const poolId of poolIds) {
     try {
-      if (await db.transaction((tx) => scoreInPool(tx, { poolId, matchId }))) {
+      if (await db.transaction((tx) => count(tx, { poolId, matchId }))) {
         changed += 1;
       }
     } catch (error) {
@@ -83,4 +86,8 @@ export async function scoreMatch(db: Database, matchId: string): Promise<Scored>
     throw new PoolsNotScored(failures, poolIds.length);
   }
   return { pools: poolIds.length, changed };
+}
+
+export async function scorePool(db: Database, poolId: string): Promise<PoolCount> {
+  return { changed: await db.transaction((tx) => count(tx, { poolId })) };
 }

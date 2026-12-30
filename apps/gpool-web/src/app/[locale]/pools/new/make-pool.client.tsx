@@ -12,6 +12,7 @@ import { poolFields, zodResolver } from '../../../../lib/forms.ts';
 import { longestPoolName, type OpenSeason, poolPath, type RuleSet } from '../../../../lib/pools.ts';
 import { titleOf } from '../../../../lib/seasons.ts';
 import styles from '../../forms.module.css';
+import { useRuleSetName } from '../../rule-lines.ts';
 import { RulesInShort } from '../../rules-in-short.tsx';
 
 export interface MakePoolProps {
@@ -21,7 +22,7 @@ export interface MakePoolProps {
 
 export function MakePool({ seasons, ruleSets }: MakePoolProps) {
   const t = useTranslations('poolForm');
-  const inRules = useTranslations('rules');
+  const nameOf = useRuleSetName();
   const locale = useLocale();
   const fieldError = useFieldError();
   const router = useRouter();
@@ -54,17 +55,6 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
       }
     }
   });
-
-  function nameOf(ruleSet: RuleSet['id']): string {
-    switch (ruleSet) {
-      case 'classic':
-        return inRules('classic');
-      case 'simple':
-        return inRules('simple');
-      case 'four_three_two':
-        return inRules('fourThreeTwo');
-    }
-  }
 
   return (
     <form className={styles.form} onSubmit={make} noValidate>

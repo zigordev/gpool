@@ -53,6 +53,11 @@ export function Navigation({ ownPools, open }: NavigationProps) {
     icon: 'user-plus',
     badge,
   };
+  const scoring: Place = {
+    href: poolPath(shortId, '/manage/scoring'),
+    label: t('scoring'),
+    icon: 'sliders-horizontal',
+  };
   return (
     <>
       <AppNav
@@ -67,7 +72,7 @@ export function Navigation({ ownPools, open }: NavigationProps) {
         toggleLabel={t('toggle')}
         groups={[
           { places: [...places, own] },
-          ...(requestCount === null ? [] : [{ label: t('manage'), places: [members] }]),
+          ...(requestCount === null ? [] : [{ label: t('manage'), places: [members, scoring] }]),
         ]}
         pathname={pathname}
         defaultOpen={open}

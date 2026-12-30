@@ -92,6 +92,22 @@ async function earned(page: Page, counts: string): Promise<void> {
   await page.getByRole('row', { name, exact: true }).waitFor();
 }
 
+async function choosePoints(page: Page): Promise<Speed> {
+  const exactScore = t('scoring.pointsFor', { rule: t('rules.exactScore') });
+  const save = page.getByRole('button', { name: t('scoring.save') });
+  await openPlace(page, t('nav.scoring'));
+  await listening(page, async () => page.reload());
+  await page.getByRole('textbox', { name: exactScore }).fill('4');
+  await save.click();
+  await page.getByText(t('scoring.lessThanEasier')).waitFor();
+  await page.getByText(t('rules.fourThreeTwo'), { exact: true }).click();
+  const speed = await speedOf(page);
+  await save.click();
+  await page.getByRole('heading', { level: 1, name: t('rules.title') }).waitFor();
+  await page.getByText(t('rules.points', { points: 4 }), { exact: true }).waitFor();
+  return speed;
+}
+
 async function enter(page: Page, result: Readonly<Record<string, string>>): Promise<void> {
   for (const [team, goals] of Object.entries(result)) {
     await page.getByRole('textbox', { name: t('result.goals', { team }) }).fill(goals);
@@ -120,7 +136,7 @@ afterAll(async () => {
 });
 
 describe('the journey of a pick', () => {
-  it('is saved and hidden from everyone else until the match starts, and open windows show what each result of the match gives', async () => {
+  it('is saved and hidden from everyone else until the match starts, and open windows show what each result of the match gives, also after an admin changes the points', async () => {
     const client = db as pg.Client;
     const { seasonId, matchId } = await addMatch(client, league, ['Spain', 'Croatia']);
     const match = new URL(matchPath(seasonId, matchId), site);
@@ -213,19 +229,33 @@ describe('the journey of a pick', () => {
         await about.getByText('+10', { exact: true }).waitFor();
       });
 
+      speeds['/p/[pool]/manage/scoring'] = await choosePoints(players);
+      await showing(watching, async () => {
+        await showsEveryone(watching, {
+          [player.name]: [playersPick, '+4'],
+          [keeper.name]: [keepersPick, '0'],
+        });
+      });
+      await showing(about, async () => {
+        await about.getByText(t('standings.summary', { place: 1, count: 2, points: 4 })).waitFor();
+        await about.getByText('+4', { exact: true }).waitFor();
+      });
+
+      await openPlace(players, t('nav.standings'));
+      await earned(players, '1 0 0 4');
       await listening(players, async () => players.reload());
       speeds['/p/[pool]/standings'] = await speedOf(players);
       await players.getByRole('link', { name: t('standings.thisRound') }).click();
       await players.getByRole('heading', { level: 2, name: matchday }).waitFor();
-      await earned(players, '1 0 +10');
+      await earned(players, '1 0 0 +4');
 
       await showing(keepers, async () => {
         await keepers.goto(match.href);
         await enter(keepers, { Spain: '3', Croatia: '1' });
       });
-      await earned(players, '0 1 +5');
+      await earned(players, '0 0 1 +2');
       await showing(watching, async () => {
-        await showsEveryone(watching, { [player.name]: [playersPick, '+5'] });
+        await showsEveryone(watching, { [player.name]: [playersPick, '+2'] });
       });
 
       await showing(keepers, async () => {
@@ -242,6 +272,7 @@ describe('the journey of a pick', () => {
       '/p/[pool]/picks',
       '/p/[pool]/matches/[matchId]',
       '/p/[pool]/standings/[memberId]',
+      '/p/[pool]/manage/scoring',
       '/p/[pool]/standings',
     ]);
   });

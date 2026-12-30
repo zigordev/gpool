@@ -146,7 +146,8 @@ describe('the root layout', () => {
     expect(html.indexOf(switcher)).toBeLessThan(html.indexOf('ds-language-selector__trigger'));
     expect(html).toMatch(new RegExp(`<span class="[^"]+">${asHtml(t('app.name'))}</span></a>`));
     const places = ['/matches', '/picks', '/standings', ''].map((place) => `/p/k7qp4dxm${place}`);
-    expect(linksIn(html)).toEqual(['#main', '/', ...places, ...places, '/p/k7qp4dxm/members']);
+    const forAdmins = ['/p/k7qp4dxm/members', '/p/k7qp4dxm/manage/scoring'];
+    expect(linksIn(html)).toEqual(['#main', '/', ...places, ...places, ...forAdmins]);
     expect(html).toContain(
       `<nav aria-label="${asHtml(t('nav.label'))}" class="ds-app-nav" data-rail="false">`
     );
