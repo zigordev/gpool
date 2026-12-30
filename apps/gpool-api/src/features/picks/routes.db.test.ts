@@ -11,7 +11,7 @@ import {
   inHours,
 } from '../../../test/cup.ts';
 import { whileOpen } from '../../../test/locks.ts';
-import { addResult, putInPool, putPick, saveResult } from '../../../test/picks.ts';
+import { addResult, pickScore, putInPool, putPick, saveResult } from '../../../test/picks.ts';
 import { type List, makePool, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, type Method, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, untilQuiet, useStreams } from '../../../test/streams.ts';
@@ -55,6 +55,11 @@ async function roundsFor(person: Call, { id }: Pool = pool): Promise<PoolRound[]
 
 function roundFor(person: Call, roundId: string, { id }: Pool = pool): Promise<PoolRoundDetail> {
   return read<PoolRoundDetail>(person, `/api/v1/pools/${id}/rounds/${roundId}`);
+}
+
+function roundOf(memberId: string, person: Call, roundId: string): Promise<PoolRoundDetail> {
+  const url = `/api/v1/pools/${pool.id}/rounds/${roundId}?memberId=${memberId}`;
+  return read<PoolRoundDetail>(person, url);
 }
 
 function matchFor(person: Call, { id }: Pick<Match, 'id'>, where: Pool = pool): Promise<PoolMatch> {
@@ -135,6 +140,7 @@ describe('who reaches the rounds and the picks of a pool', () => {
   it.each<[Method, string, (match: Match) => string]>([
     ['GET', 'rounds', () => 'rounds'],
     ['GET', 'one round', ({ roundId }) => `rounds/${roundId}`],
+    ['GET', 'the round of one', ({ roundId }) => `rounds/${roundId}?memberId=${pool.memberId}`],
     ['GET', 'one match', ({ id }) => `matches/${id}`],
     ['PUT', 'a pick', ({ id }) => `score-picks/${id}`],
   ])('is its members only: %s %s', async (method, _, pathTo) => {
@@ -371,6 +377,114 @@ describe('GET /api/v1/pools/{poolId}/rounds/{roundId}', () => {
     const after = await clock();
 
     expect([asOf, before, after].sort()).toEqual([before, asOf, after]);
+  });
+
+  it('gives what somebody else picked and earned once a match has locked, whoever asks', async () => {
+    const roundId = cup.round('semi_finals');
+    const graceId = await putInPool(server.app, grace, pool);
+    const mary = await signIn('mary@example.com', 'Mary');
+    await putInPool(server.app, mary, pool);
+    const [played, started] = [
+      await addMatch(cup, inHours(1), roundId, ['Italy', 'Germany']),
+      await addMatch(cup, inHours(2), roundId, ['Spain', 'Hungary']),
+    ];
+    await pick(grace, played, '2-1');
+    await pick(grace, started, '0-3');
+    await pick(mary, played, '1-1');
+    await end(played, '1-0');
+    await move(started, hoursAgo(1));
+
+    for (const person of [ada, mary]) {
+      expect((await roundOf(graceId, person, roundId)).matches).toMatchObject([
+        {
+          id: played.id,
+          result: { afterNinetyMinutes: { home: 1, away: 0 } },
+          pick: { home: 2, away: 1, updatedAt: null },
+          earned: { rule: 'outcome', points: 5 },
+        },
+        { id: started.id, result: null, pick: { home: 0, away: 3, updatedAt: null }, earned: null },
+      ]);
+    }
+    expect((await roundOf(pool.memberId, mary, roundId)).matches).toMatchObject([
+      { id: played.id, pick: null, earned: null },
+      { id: started.id, pick: null, earned: null },
+    ]);
+  });
+
+  it('gives nothing of somebody else for a match that has not locked, also after an old result', async () => {
+    const graceId = await putInPool(server.app, grace, pool);
+    const [open, moved] = [
+      await addMatch(cup, inHours(1)),
+      await addMatch(cup, inHours(2), cup.round('matchday'), ['Italy', 'Albania']),
+    ];
+    await pick(grace, open, '2-1');
+    await pick(grace, moved, '2-0');
+    await end(moved, '2-0');
+    await keeper('DELETE', `/api/v1/matches/${moved.id}/result`);
+    await move(moved, inHours(24));
+
+    const { matches: own, ...ofGrace } = await roundFor(grace, open.roundId);
+    const { matches: shown, ...ofAda } = await roundOf(graceId, ada, open.roundId);
+
+    expect(own).toMatchObject([
+      { id: open.id, open: true, pick: { home: 2, away: 1 }, earned: null },
+      { id: moved.id, open: true, pick: { home: 2, away: 0 }, earned: { points: 10 } },
+    ]);
+    expect(shown).toEqual(own.map((match) => ({ ...match, pick: null, earned: null })));
+    expect([ofGrace.missingPicks, ofAda.missingPicks]).toEqual([0, 2]);
+  });
+
+  it('hides the picks of the others by the clock of the database', async () => {
+    const graceId = await putInPool(server.app, grace, pool);
+    const [started, soon] = [
+      await addMatch(cup, hoursAgo(1)),
+      await addMatch(cup, inHours(1), cup.round('matchday'), ['Italy', 'Albania']),
+    ];
+    for (const { id } of [started, soon]) {
+      await pickScore(server.app, graceId, id, '1-0');
+    }
+
+    for (const wrongBy of [-4 * anHour, 4 * anHour]) {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + wrongBy });
+      const { matches: shown } = await roundOf(graceId, ada, started.roundId);
+      vi.useRealTimers();
+
+      expect(shown.map(({ pick }) => pick?.home)).toEqual([1, undefined]);
+    }
+  });
+
+  it('answers your own id as it answers without one', async () => {
+    const match = await addMatch(cup, inHours(1));
+    await pick(ada, match, '2-1');
+
+    const { asOf, ...round } = await roundFor(ada, match.roundId);
+
+    expect(round.matches[0]?.pick).toMatchObject({
+      home: 2,
+      away: 1,
+      updatedAt: expect.any(String),
+    });
+    for (const memberId of [pool.memberId, pool.memberId.toUpperCase()]) {
+      expect(await roundOf(memberId, ada, match.roundId)).toEqual({
+        ...round,
+        asOf: expect.any(String),
+      });
+    }
+  });
+
+  it('answers 404 to an id that nobody in this pool has, and 400 to none at all', async () => {
+    const family = await makePool(ada, cup.season.id, 'Family');
+    const url = `/api/v1/pools/${pool.id}/rounds/${final.roundId}`;
+
+    for (const memberId of [missing, family.memberId]) {
+      expectProblem(await ada('GET', `${url}?memberId=${memberId}`), {
+        status: 404,
+        code: 'pool_member.not_found',
+      });
+    }
+    for (const query of ['memberId=ada', 'memberId=', 'member=1']) {
+      expectProblem(await ada('GET', `${url}?${query}`), { status: 400, code: 'request.invalid' });
+    }
   });
 
   it('answers 404 to no round, and to one that the pool does not follow', async () => {
@@ -738,9 +852,9 @@ describe('the picks of a match that the keeper changes', () => {
 describe('what the others picked', () => {
   const eitherGoals = /[:,[](73|37)[\],}]/;
 
-  it('is in no answer of the pool until the match starts, and then only in that of the match, for an admin too', async () => {
+  it('is in no answer of the pool until the match starts, and then only in two, for an admin too', async () => {
     const match = await addMatch(cup, inHours(1));
-    await putInPool(server.app, grace, pool);
+    const graceId = await putInPool(server.app, grace, pool);
     const mary = await signIn('mary@example.com', 'Mary');
     await putInPool(server.app, mary, pool);
     await pick(grace, match, '73-37');
@@ -754,10 +868,11 @@ describe('what the others picked', () => {
       '/rules',
     ];
     const ofMatch = `/matches/${match.id}`;
+    const ofGrace = `/rounds/${match.roundId}?memberId=${graceId}`;
 
     async function shownTo(person: Call): Promise<string[]> {
       const shown = [];
-      for (const path of [...paths, ofMatch]) {
+      for (const path of [...paths, ofMatch, ofGrace]) {
         const answer = await read(person, `/api/v1/pools/${pool.id}${path}`);
         if (eitherGoals.test(JSON.stringify(answer))) {
           shown.push(path);
@@ -766,14 +881,14 @@ describe('what the others picked', () => {
       return shown;
     }
 
-    expect(await shownTo(grace)).toEqual([`/rounds/${match.roundId}`, ofMatch]);
+    expect(await shownTo(grace)).toEqual([`/rounds/${match.roundId}`, ofMatch, ofGrace]);
     expect(await shownTo(ada)).toEqual([]);
     expect(await shownTo(mary)).toEqual([]);
 
     await move(match, hoursAgo(1));
 
-    expect(await shownTo(ada)).toEqual([ofMatch]);
-    expect(await shownTo(mary)).toEqual([ofMatch]);
+    expect(await shownTo(ada)).toEqual([ofMatch, ofGrace]);
+    expect(await shownTo(mary)).toEqual([ofMatch, ofGrace]);
   });
 });
 

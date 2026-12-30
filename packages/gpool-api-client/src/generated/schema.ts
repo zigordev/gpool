@@ -4845,7 +4845,9 @@ export interface operations {
     };
     getPoolRound: {
         parameters: {
-            query?: never;
+            query?: {
+                memberId?: string;
+            };
             header?: never;
             path: {
                 poolId: string;
@@ -4910,7 +4912,7 @@ export interface operations {
                             pick: {
                                 home: number;
                                 away: number;
-                                updatedAt: string;
+                                updatedAt: string | null;
                             } | null;
                             earned: {
                                 rule: "exact_score" | "goal_difference" | "outcome";

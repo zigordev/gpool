@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { officeRound, officeRounds, playedMatch } from '../../test/picks.ts';
+import { bensRound, officeRound, officeRounds, playedMatch } from '../../test/picks.ts';
 import {
   askers,
   classic,
@@ -202,6 +202,14 @@ describe('the rounds of a pool', () => {
     await expect(roundOf(office.id, officeRound.id)).rejects.toThrow(
       'the API answered 503 for the round'
     );
+  });
+
+  it('come with the picks and points of one member when the page is about them', async () => {
+    const [, ben] = firstMembers as [PoolMember, PoolMember];
+    answer = { status: 200, body: bensRound };
+
+    expect(await roundOf(office.id, bensRound.id, ben.id)).toEqual(bensRound);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/rounds/${bensRound.id}?memberId=${ben.id}`]);
   });
 });
 

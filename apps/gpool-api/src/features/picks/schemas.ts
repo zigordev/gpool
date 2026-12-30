@@ -60,9 +60,24 @@ export type PickedMatch = z.output<typeof pickedMatchSchema>;
 
 const asOf = z.iso.datetime().describe('When this was read, by the clock that locks the matches');
 
+const matchOfRoundSchema = pickedMatchSchema.extend({
+  pick: pickSchema
+    .extend({
+      updatedAt: pickSchema.shape.updatedAt
+        .nullable()
+        .describe('When it was saved. Null for the pick of somebody else'),
+    })
+    .nullable()
+    .describe(
+      'What that person picked. Null without a pick, and for somebody else until the match has locked'
+    ),
+});
+
+export type MatchOfRound = z.output<typeof matchOfRoundSchema>;
+
 export const poolRoundDetailSchema = poolRoundSchema.extend({
   asOf,
-  matches: z.array(pickedMatchSchema).describe('The matches that Gpool knows, by kick-off'),
+  matches: z.array(matchOfRoundSchema).describe('The matches that Gpool knows, by kick-off'),
 });
 
 export type PoolRoundDetail = z.output<typeof poolRoundDetailSchema>;
@@ -92,6 +107,13 @@ export const listPoolRoundsQuery = z.strictObject({});
 export const poolRoundsPage = pageSchema(poolRoundSchema);
 
 export const poolRoundParams = poolParams.extend(roundParams.shape);
+
+export const getPoolRoundQuery = z.strictObject({
+  memberId: z
+    .uuid()
+    .optional()
+    .describe('Whose picks and points to show. Without it, those of the person who asks'),
+});
 
 export const poolMatchParams = poolParams.extend(matchParams.shape);
 

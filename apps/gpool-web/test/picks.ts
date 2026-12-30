@@ -1,7 +1,6 @@
 import type {
   Earned,
   MemberPick,
-  PickedMatch,
   PoolMatch,
   PoolMember,
   PoolRound,
@@ -11,7 +10,8 @@ import type { Score } from '../src/lib/results.ts';
 import { firstMembers } from './pools.ts';
 import { euro, league, portugal, spain } from './seasons.ts';
 
-type Team = NonNullable<PickedMatch['homeTeam']>;
+type OwnMatch = Omit<PoolMatch, 'asOf' | 'round' | 'picks'>;
+type Team = NonNullable<OwnMatch['homeTeam']>;
 
 function id(last: string): string {
   return `01938c2e-0000-7000-8000-0000000000${last}`;
@@ -28,14 +28,14 @@ function known({ id: teamId, groupId, names }: Team): Team {
 export const croatia = teamOf('a5', 'Croatia', 'Croacia');
 export const hungary = teamOf('a6', 'Hungary', 'Hungría');
 
-type Planned = Pick<PickedMatch, 'open' | 'pick'> & Partial<Pick<PickedMatch, 'result' | 'earned'>>;
+type Planned = Pick<OwnMatch, 'open' | 'pick'> & Partial<Pick<OwnMatch, 'result' | 'earned'>>;
 
 function matchOf(
   last: string,
   kickOff: string,
   [homeTeam, awayTeam]: readonly [Team | null, Team | null],
   { open, pick, result = null, earned = null }: Planned
-): PickedMatch {
+): OwnMatch {
   return {
     id: id(last),
     kickOff,
@@ -53,7 +53,7 @@ function picked(home: number, away: number): Planned['pick'] {
   return { home, away, updatedAt: '2028-06-13T20:00:00.000Z' };
 }
 
-function endedAt(home: number, away: number): PickedMatch['result'] {
+function endedAt(home: number, away: number): OwnMatch['result'] {
   return {
     afterNinetyMinutes: { home, away },
     afterExtraTime: null,
@@ -213,6 +213,28 @@ export const familyRound: PoolRoundDetail = {
   ],
 };
 
+type Seen = readonly [pick: Score, earned?: Earned];
+
+function seenByOthers(
+  round: PoolRoundDetail,
+  picks: readonly (Seen | undefined)[]
+): PoolRoundDetail {
+  const matches = round.matches.map((match, at) => {
+    const [pick, earned = null] = picks[at] ?? [];
+    return { ...match, pick: pick === undefined ? null : { ...pick, updatedAt: null }, earned };
+  });
+  return { ...round, matches };
+}
+
+export const bensFirstRound = seenByOthers(officeFirstRound, [
+  [{ home: 2, away: 1 }],
+  [{ home: 1, away: 0 }, gained('outcome', 5)],
+  undefined,
+  [{ home: 1, away: 0 }, gained('outcome', 5)],
+]);
+
+export const bensRound = seenByOthers(officeRound, [[{ home: 1, away: 0 }]]);
+
 type PickOf = readonly [first: string, pick: Score | null, earned?: Earned];
 
 function picksBy(all: readonly PickOf[]): MemberPick[] {
@@ -226,7 +248,7 @@ function picksBy(all: readonly PickOf[]): MemberPick[] {
 
 function detailOf(
   { id: roundId, kind, position, stage }: PoolRound,
-  match: PickedMatch,
+  match: OwnMatch,
   picks: PoolMatch['picks']
 ): PoolMatch {
   return { ...match, asOf, round: { id: roundId, kind, position, stage }, picks };

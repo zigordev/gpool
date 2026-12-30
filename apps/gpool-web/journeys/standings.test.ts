@@ -127,6 +127,7 @@ describe('the journey of a pick', () => {
     const players = await pageOf(browser);
     const watching = await players.context().newPage();
     const keepers = await pageOf(browser);
+    const about = await keepers.context().newPage();
     const speeds: Record<string, Speed> = {};
     await showing(players, async () => {
       await players.goto(new URL('/sign-in', site).href);
@@ -161,6 +162,16 @@ describe('the journey of a pick', () => {
         await watching.getByText(t('matches.hiddenTitle')).waitFor();
         expect(await watching.getByText(keeper.name).count()).toBe(0);
       });
+      await showing(about, async () => {
+        await about.goto(site.href);
+        await landInPool(about);
+        await openPlace(about, t('nav.pool'));
+        await about.getByRole('link', { name: t('pools.members', { count: 2 }) }).click();
+        await about.getByRole('link', { name: player.name }).click();
+        await about.getByRole('heading', { level: 1, name: player.name }).waitFor();
+        await about.getByText(t('standings.hiddenNote')).waitFor();
+        expect(await about.getByText(playersPick).count()).toBe(0);
+      });
 
       await startMatch(client, matchId);
       await press(players, 'Croatia');
@@ -174,6 +185,11 @@ describe('the journey of a pick', () => {
           [keeper.name]: [keepersPick],
         });
         speeds['/p/[pool]/matches/[matchId]'] = await speedOf(watching);
+      });
+      await showing(about, async () => {
+        await listening(about, async () => about.reload());
+        await about.getByText(`${playersPick} · ${t('matches.started')}`).waitFor();
+        speeds['/p/[pool]/standings/[memberId]'] = await speedOf(about);
       });
 
       await openPlace(players, t('nav.standings'));
@@ -190,6 +206,11 @@ describe('the journey of a pick', () => {
           [player.name]: [playersPick, '+10'],
           [keeper.name]: [keepersPick, '0'],
         });
+      });
+      await showing(about, async () => {
+        await about.getByText(t('standings.summary', { place: 1, count: 2, points: 10 })).waitFor();
+        await about.getByText(`${playersPick} · ${t('rules.exactScore')}`).waitFor();
+        await about.getByText('+10', { exact: true }).waitFor();
       });
 
       await listening(players, async () => players.reload());
@@ -220,6 +241,7 @@ describe('the journey of a pick', () => {
       '/p/[pool]/matches',
       '/p/[pool]/picks',
       '/p/[pool]/matches/[matchId]',
+      '/p/[pool]/standings/[memberId]',
       '/p/[pool]/standings',
     ]);
   });

@@ -3,13 +3,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '../../../../../lib/link.ts';
 import { titleOfMatch } from '../../../../../lib/match-titles.ts';
 import { stateOf } from '../../../../../lib/pool-matches.ts';
-import type { PickedMatch } from '../../../../../lib/pools.ts';
+import type { PoolMatch } from '../../../../../lib/pools.ts';
 import page from '../../../layout.module.css';
 import { useRuleTitle } from '../../../rule-lines.ts';
 import { Points } from './pool-match.tsx';
 
 export interface OwnPickProps {
-  readonly match: PickedMatch;
+  readonly match: PoolMatch;
   readonly picksPath: string;
 }
 

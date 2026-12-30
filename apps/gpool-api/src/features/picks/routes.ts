@@ -6,6 +6,7 @@ import { onlyMembers } from '../pools/membership.ts';
 import { type PoolParams, poolParams } from '../pools/schemas.ts';
 import { type Membership, picksRepository } from './repository.ts';
 import {
+  getPoolRoundQuery,
   listPoolRoundsQuery,
   poolMatchParams,
   poolMatchSchema,
@@ -55,14 +56,20 @@ export const picks: ApiPlugin<PicksOptions> = async (app, { db }) => {
     {
       schema: {
         summary: 'Get one round of a pool',
-        description: `The round with its matches and their results, and what the person who asks picked and earned for each. Nobody sees here what the others picked. ${forMembers}`,
+        description: `The round with its matches and their results, and what one person picked and earned for each: the one who asks, or another member of the pool. The picks of somebody else show once their match has locked, for an admin too. The clock of the database decides. ${forMembers}`,
         tags,
         operationId: 'getPoolRound',
         params: poolRoundParams,
+        querystring: getPoolRoundQuery,
         response: { 200: poolRoundDetailSchema, ...problemResponses(400, 401, 404) },
       },
     },
-    async (request) => service.round(membershipOf(request, request.params), request.params.roundId)
+    async (request) =>
+      service.round(
+        membershipOf(request, request.params),
+        request.params.roundId,
+        request.query.memberId
+      )
   );
 
   app.get(

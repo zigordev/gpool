@@ -1,5 +1,6 @@
 import { conflict, notFound, type Page } from '@zigordev/api';
 import { missingMatch } from '../matches/service.ts';
+import { noMember } from '../pools/membership.ts';
 import { toResult } from '../results/service.ts';
 import { toTeam } from '../teams/service.ts';
 import type {
@@ -8,12 +9,14 @@ import type {
   MemberPickRow,
   Membership,
   PickedMatchRow,
+  Picker,
   PickRow,
   PicksRepository,
   RoundRow,
 } from './repository.ts';
 import type {
   Earned,
+  MatchOfRound,
   MemberPick,
   NewPick,
   Pick,
@@ -53,6 +56,13 @@ function toMatch(row: PickedMatchRow): PickedMatch {
   };
 }
 
+function toMatchOf({ you }: Picker, row: PickedMatchRow): MatchOfRound {
+  const match = toMatch(row);
+  return you || match.pick === null
+    ? match
+    : { ...match, pick: { ...match.pick, updatedAt: null } };
+}
+
 function toMemberPick({ pick, earned, ...member }: MemberPickRow): MemberPick {
   return {
     ...member,
@@ -76,17 +86,37 @@ function checkTakes(pick: NewPick, match: MatchForPick | undefined, matchId: str
 }
 
 export function picksService(repository: PicksRepository) {
+  async function pickerOf(membership: Membership, memberId: string): Promise<Picker> {
+    const picker = await repository.picker(membership, memberId);
+    if (picker === undefined) {
+      throw noMember(memberId);
+    }
+    return picker;
+  }
+
   return {
     async rounds(membership: Membership): Promise<Page<PoolRound>> {
       return { items: (await repository.rounds(membership)).map(toRound) };
     },
-    async round(membership: Membership, roundId: string): Promise<PoolRoundDetail> {
+    async round(
+      membership: Membership,
+      roundId: string,
+      memberId?: string
+    ): Promise<PoolRoundDetail> {
       const row = await repository.round(membership, roundId);
       if (row === undefined) {
         throw notFound('round.not_found', 'No round of this pool has this id.', { roundId });
       }
-      const matches = await repository.matchesOf(roundId, row.memberId);
-      return { ...toRound(row), asOf: row.asOf.toISOString(), matches: matches.map(toMatch) };
+      const picker =
+        memberId === undefined
+          ? { id: row.memberId, you: true }
+          : await pickerOf(membership, memberId);
+      const matches = await repository.matchesOf(roundId, picker);
+      return {
+        ...toRound(row),
+        asOf: row.asOf.toISOString(),
+        matches: matches.map((match) => toMatchOf(picker, match)),
+      };
     },
     async match(membership: Membership, matchId: string): Promise<PoolMatch> {
       const row = await repository.match(membership, matchId);

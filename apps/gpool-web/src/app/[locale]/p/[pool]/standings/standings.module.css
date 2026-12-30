@@ -13,3 +13,9 @@
 .name {
   overflow-wrap: anywhere;
 }
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+}

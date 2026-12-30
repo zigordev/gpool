@@ -9,6 +9,7 @@ import {
   picksPage,
   placeIn,
   type RoundsPage,
+  standingPage,
 } from './round-choice.ts';
 
 const shortId = 'k7qp4dxm';
@@ -101,6 +102,15 @@ describe('the round on the page Matches', () => {
       before: '/p/k7qp4dxm/matches?round=1',
       after: undefined,
     });
+  });
+
+  it('is the same one on the page of a person, at their own address', () => {
+    expect(pathsOn(standingPage('ben'), officeRounds)).toEqual({
+      shown: 2,
+      before: '/p/k7qp4dxm/standings/ben?round=1',
+      after: '/p/k7qp4dxm/standings/ben?round=3',
+    });
+    expect(pathsOn(standingPage('ben'), officeRounds, 1).after).toBe('/p/k7qp4dxm/standings/ben');
   });
 
   it('leads past a round whose teams are all unknown', () => {
