@@ -11,6 +11,7 @@ import {
   TableRow,
 } from '@zigordev/ui';
 import { useFormatter, useTranslations } from 'next-intl';
+import { Link } from '../../../../../lib/link.ts';
 import type { Rules, Standing } from '../../../../../lib/pools.ts';
 import page from '../../../layout.module.css';
 import { useMatchScoreLines } from '../../../rule-lines.ts';
@@ -19,10 +20,11 @@ import styles from './standings.module.css';
 export interface RankingProps {
   readonly members: readonly Standing[];
   readonly rules: Rules;
+  readonly pathOf: (memberId: string) => string;
   readonly gained?: boolean;
 }
 
-export function Ranking({ members, rules, gained = false }: RankingProps) {
+export function Ranking({ members, rules, pathOf, gained = false }: RankingProps) {
   const t = useTranslations('standings');
   const people = useTranslations('members');
   const format = useFormatter();
@@ -40,6 +42,7 @@ export function Ranking({ members, rules, gained = false }: RankingProps) {
           {shown.map(({ id, position, name, who, you, points }) => (
             <ListRow
               key={id}
+              render={<Link href={pathOf(id)} prefetch={false} />}
               current={you}
               position={position}
               lead={<Avatar name={name} />}
@@ -67,7 +70,9 @@ export function Ranking({ members, rules, gained = false }: RankingProps) {
             <TableRow key={id} current={you}>
               <TableCell numeric>{position}</TableCell>
               <TableCell rowHeader className={styles.name}>
-                {who}
+                <Link href={pathOf(id)} prefetch={false}>
+                  {who}
+                </Link>
               </TableCell>
               {lines.map(({ line }) => (
                 <TableCell key={line} numeric>

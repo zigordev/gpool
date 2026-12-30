@@ -1,19 +1,14 @@
 import type { Database } from '@zigordev/events';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { poolChanges, poolMembers } from '../../db/schema.ts';
 import type { QueuePoolEmail } from '../invitations/mail.ts';
 import { type LeftPool, leavePool } from '../pools/leaving.ts';
 import { tellPerson, tellPool } from '../pools/live.ts';
-import { adminsOf, lockAsAdmin } from '../pools/membership.ts';
+import { adminsOf, lockAsAdmin, type MemberKey, theMember } from '../pools/membership.ts';
 import { memberRows, type PoolMemberRow } from '../pools/repository.ts';
 import type { PoolMember } from '../pools/schemas.ts';
 
 type Role = PoolMember['role'];
-
-export interface MemberKey {
-  readonly poolId: string;
-  readonly memberId: string;
-}
 
 export interface NewRole {
   readonly role: Role;
@@ -31,9 +26,6 @@ function historyOf(role: Role, adminId: string, userId: string) {
 }
 
 export function membersRepository(db: Database, queue: QueuePoolEmail) {
-  const theMember = ({ poolId, memberId }: MemberKey) =>
-    and(eq(poolMembers.id, memberId), eq(poolMembers.poolId, poolId));
-
   return {
     async find(key: MemberKey, userId: string): Promise<PoolMemberRow | undefined> {
       const [member] = await memberRows(db, userId).where(theMember(key));

@@ -29,7 +29,7 @@ export function pickKey({ matchId, homeTeamId, awayTeamId }: PickTarget): string
 }
 
 function knowsOf({ asOf, pick }: AnsweredPick, saved: SavedPick): boolean {
-  if (pick !== null && pick.updatedAt >= saved.updatedAt) {
+  if (pick?.updatedAt && pick.updatedAt >= saved.updatedAt) {
     return true;
   }
   return Date.parse(asOf) - Date.parse(saved.updatedAt) > settledAfterMs;

@@ -148,6 +148,7 @@
     "toAccount": "Go to your account"
   },
   "member": {
+    "picksAndPoints": "Picks and points",
     "role": "Role",
     "member": "Member",
     "adminMay": "An admin can do the same as you: let people in, remove them, and choose who is an admin.",
@@ -208,7 +209,11 @@
     "points": "Points",
     "ties": "Ties: more exact scores first, then more right winners or draws.",
     "emptyTitle": "No points yet",
-    "emptyText": "The standings start with the first result."
+    "emptyText": "The standings start with the first result.",
+    "summary": "Place {place} of {count} · {points, plural, one {# point} other {# points}}",
+    "hidden": "Hidden until {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}",
+    "hiddenNote": "Picks stay hidden until each match starts, for admins too.",
+    "manage": "Manage {name}"
   },
   "days": {
     "yesterday": "Yesterday",

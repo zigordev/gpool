@@ -23,13 +23,16 @@ import {
   type Invitation,
   joinPath,
   memberPath,
+  type Pool,
   type PoolMatch,
   type PoolMember,
+  type PoolRound,
   poolHome,
   poolMatchPath,
   poolPath,
 } from '../src/lib/pools.ts';
 import type { Score } from '../src/lib/results.ts';
+import { standingPage } from '../src/lib/round-choice.ts';
 import {
   type MatchesReading,
   matchPath,
@@ -41,6 +44,8 @@ import {
 import { listening } from '../test/listening.ts';
 import {
   alsoTonight,
+  bensFirstRound,
+  bensRound,
   croatia,
   familyRound,
   familyRounds,
@@ -161,6 +166,14 @@ function answersFor({ id }: PoolMatch): string {
   return `/api/v1/pools/${office.id}/matches/${id}`;
 }
 
+function roundOf(pool: Pool, round: PoolRound, member: PoolMember): string {
+  return `/api/v1/pools/${pool.id}/rounds/${round.id}?memberId=${member.id}`;
+}
+
+function pageOf(member: PoolMember, pool = office): string {
+  return poolPath(pool.shortId, standingPage(member.id).at);
+}
+
 const forMembers = new Map<string, unknown>([
   [membersOfOffice, { items: firstMembers }],
   [`${membersOfOffice}/${ada.id}`, ada],
@@ -174,16 +187,21 @@ const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${office.id}/rounds/${officeRound.id}`, officeRound],
   [`/api/v1/pools/${office.id}/rounds/${officeNextRound.id}`, officeNextRound],
   [`/api/v1/pools/${office.id}/rounds/${officeEmptyRound.id}`, officeEmptyRound],
+  [roundOf(office, officeRound, ada), officeRound],
+  [roundOf(office, bensFirstRound, ben), bensFirstRound],
+  [roundOf(office, bensRound, ben), bensRound],
   [answersFor(playedMatch), playedMatch],
   [answersFor(startedMatch), startedMatch],
   [answersFor(openMatch), openMatch],
   [answersFor(missingMatch), missingMatch],
-  [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
+  [`/api/v1/pools/${family.id}/members`, { items: [ada] }],
+  [`/api/v1/pools/${family.id}/members/${ada.id}`, ada],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
   [`/api/v1/pools/${family.id}/rules`, fourThreeTwo],
   [`/api/v1/pools/${family.id}/standings`, noStandings],
   [`/api/v1/pools/${family.id}/rounds`, { items: familyRounds }],
   [`/api/v1/pools/${family.id}/rounds/${familyRound.id}`, familyRound],
+  [roundOf(family, familyRound, ada), familyRound],
 ]);
 
 const onePool = /^\/api\/v1\/pools\/[^/]+$/;
@@ -240,6 +258,10 @@ const visits: readonly Visit[] = [
   { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings?view=round'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/standings'), as: 'person', status: 200 },
+  { path: pageOf(ada), as: 'person', status: 200 },
+  { path: pageOf(ben), as: 'person', status: 200 },
+  { path: `${pageOf(ben)}?round=1`, as: 'person', status: 200 },
+  { path: pageOf(ada, family), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/history'), as: 'person', status: 200 },
   { path: poolPath(office.shortId), as: 'newcomer', status: 404 },
   { path: '/data', as: 'keeper', status: 200 },
@@ -313,6 +335,8 @@ async function savePick(
 function standInApi(): Server {
   return createServer((request, response) => {
     const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stand-in');
+    const about = searchParams.get('memberId');
+    const place = about === null ? path : `${path}?memberId=${about}`;
     const cookies = request.headers.cookie ?? '';
     const signedIn = cookies.includes(`${sessionCookie}=`);
     const newcomer = cookies.includes(`${sessionCookie}=newcomer`);
@@ -356,8 +380,8 @@ function standInApi(): Server {
       forMembers.delete(path);
       response.writeHead(204);
       response.end();
-    } else if (forMembers.has(path) && signedIn && !newcomer) {
-      answer(response, forMembers.get(path));
+    } else if (forMembers.has(place) && signedIn && !newcomer) {
+      answer(response, forMembers.get(place));
     } else if (path === '/api/v1/seasons' && keeper) {
       answer(response, { items: seasons.map(listed), nextCursor: 'older' });
     } else if (forKeepers.has(path) && keeper) {
@@ -813,6 +837,7 @@ describe('an invite link', () => {
           poolPath(office.shortId, '/picks'),
           poolPath(office.shortId, '/standings'),
           poolPath(office.shortId, '/standings?view=round'),
+          pageOf(ben),
           '/pools/new',
           '/account',
           joinPath(office.inviteCode),
@@ -838,9 +863,9 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      const match = `/matches/${playedMatch.id}`;
-      const places = ['', '/picks', '/standings', '/rules', '/members', '/history'];
-      for (const place of ['/matches', match, ...places]) {
+      const single = [`/matches/${playedMatch.id}`, standingPage(ben.id).at];
+      const places = ['', '/matches', '/picks', '/standings', '/rules', '/members', '/history'];
+      for (const place of [...places, ...single]) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
         const response = await page.goto(address, { waitUntil: 'networkidle' });
 
@@ -1132,6 +1157,55 @@ describe('the standings', () => {
           (element) => element.scrollWidth - (element.parentElement?.clientWidth ?? 0)
         )
       ).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the page of one person', () => {
+  it('is reached from the standings on a phone, and hides each pick until its match starts, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      timezoneId: 'UTC',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const matches = page.getByRole('main').locator('.ds-list-row');
+    try {
+      await page.goto(`${base}/es${poolPath(office.shortId, '/standings')}`, {
+        waitUntil: 'networkidle',
+      });
+      await page.getByRole('link', { name: ben.name }).click();
+      await page.waitForURL(`${base}/es${pageOf(ben)}`);
+      await page.getByRole('heading', { level: 1, name: ben.name }).waitFor();
+      expect(await matches.first().innerText()).toContain(
+        t('matches.picked', { home: 1, away: 0 })
+      );
+      expect(await matches.nth(1).innerText()).toContain(
+        t('standings.hidden', { near: 'today', day: '', time: '19:00' })
+      );
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+
+      await page.getByRole('link', { name: t('rounds.matchday', { number: 1 }) }).click();
+      await page.waitForURL(`${base}/es${pageOf(ben)}?round=1`);
+      await page.getByText(t('matches.gained', { points: 10 })).waitFor();
+      await matches.last().click();
+      await page.waitForURL(`${base}/es${poolMatchPath(office.shortId, playedMatch.id)}`);
+
+      await page.getByRole('main').getByRole('link', { name: ben.name }).click();
+      await page.waitForURL(`${base}/es${pageOf(ben)}?round=1`);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       await context.close();

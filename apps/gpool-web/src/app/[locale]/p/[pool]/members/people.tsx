@@ -6,7 +6,9 @@ import {
   type Pool,
   type PoolMember,
   type PoolRequest,
+  poolPath,
 } from '../../../../../lib/pools.ts';
+import { standingPage } from '../../../../../lib/round-choice.ts';
 import page from '../../../layout.module.css';
 import { useMoments } from '../moments.ts';
 import { Decide } from './decide.client.tsx';
@@ -77,7 +79,10 @@ export interface MemberListProps {
 export function MemberList({ pool, members }: MemberListProps) {
   const t = useTranslations('members');
   const pools = useTranslations('pools');
-  const manages = pool.role === 'admin';
+  const pathOf = (id: string) =>
+    pool.role === 'admin'
+      ? memberPath(pool.shortId, id)
+      : poolPath(pool.shortId, standingPage(id).at);
   return (
     <PageSection
       id={listId}
@@ -87,29 +92,21 @@ export function MemberList({ pool, members }: MemberListProps) {
     >
       <Card>
         <List>
-          {members.map(({ id, name, you, role, joinedAt }) => {
-            const pill = role === 'admin' ? <Pill tone="neutral">{pools('admin')}</Pill> : null;
-            const row = {
-              lead: <Avatar name={name} />,
-              title: you ? t('you', { name }) : name,
-              detail: <Joined at={joinedAt} />,
-            };
-            return manages ? (
-              <ListRow
-                key={id}
-                {...row}
-                render={<Link href={memberPath(pool.shortId, id)} />}
-                end={
-                  <>
-                    {pill}
-                    <Icon name="chevron-right" />
-                  </>
-                }
-              />
-            ) : (
-              <ListRow key={id} {...row} end={pill} />
-            );
-          })}
+          {members.map(({ id, name, you, role, joinedAt }) => (
+            <ListRow
+              key={id}
+              render={<Link href={pathOf(id)} prefetch={false} />}
+              lead={<Avatar name={name} />}
+              title={you ? t('you', { name }) : name}
+              detail={<Joined at={joinedAt} />}
+              end={
+                <>
+                  {role === 'admin' ? <Pill tone="neutral">{pools('admin')}</Pill> : null}
+                  <Icon name="chevron-right" />
+                </>
+              }
+            />
+          ))}
         </List>
       </Card>
       <LeaveLink />

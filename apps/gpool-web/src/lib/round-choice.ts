@@ -18,6 +18,10 @@ export const matchesPage: RoundsPage = {
   leadsTo: 'knownMatches',
 };
 
+export function standingPage(memberId: string): RoundsPage {
+  return { ...matchesPage, at: `/standings/${memberId}` };
+}
+
 export interface RoundsOfPool {
   readonly shortId: string;
   readonly rounds: readonly PoolRound[];

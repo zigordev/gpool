@@ -1,14 +1,16 @@
 import { Avatar, Card, EmptyState, Icon, List, ListRow, Meter, Pill } from '@zigordev/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { Link } from '../../../../../lib/link.ts';
 import { spreadOf } from '../../../../../lib/pool-matches.ts';
 import type { MemberPick, PoolMatch } from '../../../../../lib/pools.ts';
 import styles from './matches.module.css';
 
 export interface EveryonesPicksProps {
   readonly match: PoolMatch;
+  readonly pathOf: (memberId: string) => string;
 }
 
-export function EveryonesPicks({ match }: EveryonesPicksProps) {
+export function EveryonesPicks({ match, pathOf }: EveryonesPicksProps) {
   const t = useTranslations('matches');
   const { homeTeam, awayTeam, picks, result } = match;
   if (picks === null) {
@@ -26,7 +28,7 @@ export function EveryonesPicks({ match }: EveryonesPicksProps) {
         <Spread picks={picks} teams={[homeTeam, awayTeam]} />
       )}
       <Card>
-        <People picks={picks} finished={result !== null} />
+        <People picks={picks} finished={result !== null} pathOf={pathOf} />
       </Card>
     </>
   );
@@ -76,12 +78,12 @@ function Spread({ picks, teams: [homeTeam, awayTeam] }: SpreadProps) {
   );
 }
 
-interface PeopleProps {
+interface PeopleProps extends Pick<EveryonesPicksProps, 'pathOf'> {
   readonly picks: readonly MemberPick[];
   readonly finished: boolean;
 }
 
-function People({ picks, finished }: PeopleProps) {
+function People({ picks, finished, pathOf }: PeopleProps) {
   const t = useTranslations('matches');
   const people = useTranslations('members');
   const format = useFormatter();
@@ -90,6 +92,7 @@ function People({ picks, finished }: PeopleProps) {
       {picks.map(({ id, name, you, pick, earned }) => (
         <ListRow
           key={id}
+          render={<Link href={pathOf(id)} prefetch={false} />}
           current={you}
           lead={<Avatar name={name} />}
           title={you ? people('you', { name }) : name}

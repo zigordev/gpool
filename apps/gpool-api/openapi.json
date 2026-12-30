@@ -12193,8 +12193,19 @@
         "operationId": "getPoolRound",
         "summary": "Get one round of a pool",
         "tags": ["picks"],
-        "description": "The round with its matches and their results, and what the person who asks picked and earned for each. Nobody sees here what the others picked. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
+        "description": "The round with its matches and their results, and what one person picked and earned for each: the one who asks, or another member of the pool. The picks of somebody else show once their match has locked, for an admin too. The clock of the database decides. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "memberId",
+            "required": false,
+            "description": "Whose picks and points to show. Without it, those of the person who asks"
+          },
           {
             "schema": {
               "type": "string",
@@ -12516,9 +12527,17 @@
                                     "maximum": 9007199254740991
                                   },
                                   "updatedAt": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "When it was saved. Null for the pick of somebody else"
                                   }
                                 },
                                 "required": ["home", "away", "updatedAt"],
@@ -12528,7 +12547,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "What the person who asks picked, or null"
+                            "description": "What that person picked. Null without a pick, and for somebody else until the match has locked"
                           },
                           "earned": {
                             "anyOf": [

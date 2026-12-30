@@ -148,6 +148,7 @@
     "toAccount": "Ir a tu cuenta"
   },
   "member": {
+    "picksAndPoints": "Pronósticos y puntos",
     "role": "Rol",
     "member": "Miembro",
     "adminMay": "Un admin puede hacer lo mismo que tú: dejar entrar a gente, sacarla y elegir quién es admin.",
@@ -208,7 +209,11 @@
     "points": "Puntos",
     "ties": "Con los mismos puntos: primero más resultados exactos, después más ganadores o empates acertados.",
     "emptyTitle": "Aún no hay puntos",
-    "emptyText": "La clasificación empieza con el primer resultado."
+    "emptyText": "La clasificación empieza con el primer resultado.",
+    "summary": "Puesto {place} de {count} · {points, plural, one {# punto} other {# puntos}}",
+    "hidden": "Oculto hasta {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}",
+    "hiddenNote": "Los pronósticos siguen ocultos hasta que empieza cada partido, también para los admins.",
+    "manage": "Administrar a {name}"
   },
   "days": {
     "yesterday": "Ayer",

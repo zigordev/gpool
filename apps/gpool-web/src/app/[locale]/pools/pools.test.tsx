@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../../test/locale.ts';
+import { officeRounds } from '../../../../test/picks.ts';
 import {
   askers,
   classic,
@@ -22,7 +23,15 @@ import {
 } from '../../../../test/pools.ts';
 import { asHtml, rulesInShort, textsIn } from '../../../../test/texts.ts';
 import { messagesOf } from '../../../i18n/messages.ts';
-import type { Invitation, Pool, PoolChange, PoolMember } from '../../../lib/pools.ts';
+import type {
+  Invitation,
+  Pool,
+  PoolChange,
+  PoolMember,
+  PoolRound,
+  Standing,
+  Standings,
+} from '../../../lib/pools.ts';
 import { Providers } from '../providers.tsx';
 
 const auth = vi.hoisted(() => ({
@@ -55,6 +64,7 @@ const seasonsPath = '/api/v1/open-seasons';
 const setsPath = '/api/v1/rule-sets';
 const rulesPath = `/api/v1/pools/${office.id}/rules`;
 const standingsPath = `/api/v1/pools/${office.id}/standings`;
+const roundsPath = `/api/v1/pools/${office.id}/rounds`;
 const membersPath = `/api/v1/pools/${office.id}/members`;
 const changesPath = `/api/v1/pools/${office.id}/changes`;
 const requestsPath = `/api/v1/pools/${office.id}/requests`;
@@ -75,6 +85,7 @@ beforeEach(async () => {
     [setsPath, { items: ruleSets }],
     [rulesPath, classic],
     [standingsPath, officeStandings],
+    [roundsPath, { items: officeRounds }],
     [membersPath, { items: firstMembers }],
     [changesPath, { items: [officeMade] }],
     [requestsPath, { items: askers }],
@@ -313,6 +324,20 @@ describe('the standings of a pool', () => {
     return textOf(html.match(/<a[^>]* aria-current="page"[^>]*>[^<]*/)?.[0] ?? '');
   }
 
+  function peopleIn(html: string): string[] {
+    const [toOverall, toRound, ...people] = linksIn(html);
+    expect([toOverall, toRound]).toEqual([
+      '/p/k7qp4dxm/standings',
+      '/p/k7qp4dxm/standings?view=round',
+    ]);
+    return people;
+  }
+
+  function pagesOf(members: readonly Standing[], round = ''): string[] {
+    const pages = members.map(({ id }) => `/p/k7qp4dxm/standings/${id}${round}`);
+    return [...pages, ...pages];
+  }
+
   it('count every member over the whole season, and mark your own line', async () => {
     const html = await show();
 
@@ -341,7 +366,11 @@ describe('the standings of a pool', () => {
     );
     expect(html.match(/aria-current="true"/g)).toHaveLength(2);
     expect(textOf(html)).toContain(t('standings.ties'));
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm/standings', '/p/k7qp4dxm/standings?view=round']);
+  });
+
+  it('lead to the page of each member, from the list and from the table', async () => {
+    expect(peopleIn(await show())).toEqual(pagesOf(officeStandings.members));
+    expect(asked).not.toContain(roundsPath);
   });
 
   it('say what the latest round gave to each one, and name that round', async () => {
@@ -361,6 +390,18 @@ describe('the standings of a pool', () => {
       ].join(' ')
     );
     expect(partOf(html, 'table')).toContain('1 Ben Carter 1 2 +20');
+  });
+
+  it('lead to that round of each member, also once the next one is nearer', async () => {
+    const latestRound = officeStandings.latestRound as NonNullable<Standings['latestRound']>;
+    expect(peopleIn(await show('round'))).toEqual(pagesOf(latestRound.members));
+
+    const [firstRound] = officeRounds as [PoolRound];
+    answers.set(standingsPath, {
+      ...officeStandings,
+      latestRound: { ...latestRound, id: firstRound.id, position: firstRound.position },
+    });
+    expect(peopleIn(await show('round'))).toEqual(pagesOf(latestRound.members, '?round=1'));
   });
 
   it('are the overall ones for a view that is not there', async () => {
@@ -450,7 +491,11 @@ describe('the members of a pool', () => {
     const html = await show();
 
     expect(asked).not.toContain(`${requestsPath}?limit=100`);
-    expect(linksIn(html)).toEqual(['/es/p/k7qp4dxm', '/es/account#pools']);
+    expect(linksIn(html)).toEqual([
+      '/es/p/k7qp4dxm',
+      ...firstMembers.map(({ id }) => `/es/p/k7qp4dxm/standings/${id}`),
+      '/es/account#pools',
+    ]);
     expect(html).toContain('value="gpool.example.com/es/join?code=H3KM-7QPA"');
     expect(html).toContain(asHtml(spanish('members.canJoin', { code: 'H3KM-7QPA' })));
     expect(html).toContain(asHtml(spanish('members.copy')));
@@ -477,8 +522,12 @@ describe('the page of one member', () => {
     const html = await open(ben);
 
     expect(auth.requireUser).toHaveBeenCalledWith(`/p/k7qp4dxm/members/${ben.id}`);
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm', '/p/k7qp4dxm/members']);
-    expect(textOf(html)).toContain('Ben Carter Joined Dec 28, 2026');
+    expect(linksIn(html)).toEqual([
+      '/p/k7qp4dxm',
+      '/p/k7qp4dxm/members',
+      `/p/k7qp4dxm/standings/${ben.id}`,
+    ]);
+    expect(textOf(html)).toContain(`Ben Carter Joined Dec 28, 2026 ${t('member.picksAndPoints')}`);
     expect(html).toContain(asHtml(t('member.adminMay')));
     expect(html).toContain(asHtml(t('member.remove')));
     expect(html).not.toContain(asHtml(t('members.wantToLeave')));

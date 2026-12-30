@@ -2,7 +2,8 @@ import { EmptyState, Icon, PageSection, Segment, SegmentedControl } from '@zigor
 import { getTranslations } from 'next-intl/server';
 import { Link } from '../../../../../lib/link.ts';
 import { poolPath } from '../../../../../lib/pools.ts';
-import { requirePool, rulesOf, standingsOf } from '../../../../../lib/pools-api.ts';
+import { requirePool, roundsOf, rulesOf, standingsOf } from '../../../../../lib/pools-api.ts';
+import { pathTo, standingPage } from '../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../lib/round-names.ts';
 import page from '../../../layout.module.css';
 import { poolHeader } from '../pool-header.tsx';
@@ -21,9 +22,11 @@ interface StandingsProps {
 export default async function Standings({ params, searchParams }: StandingsProps) {
   const byRound = (await searchParams).view === 'round';
   const pool = await requirePool((await params).pool, byRound ? thisRound : overall);
-  const [{ members, latestRound }, rules] = await Promise.all([
+  const { shortId } = pool;
+  const [{ members, latestRound }, rules, rounds] = await Promise.all([
     standingsOf(pool.id),
     rulesOf(pool.id),
+    byRound ? roundsOf(pool.id) : [],
   ]);
   const nameOf = await roundNames();
   const nav = await getTranslations('nav');
@@ -40,19 +43,28 @@ export default async function Standings({ params, searchParams }: StandingsProps
       ) : (
         <>
           <SegmentedControl label={t('view')}>
-            <Segment current={!byRound} render={<Link href={poolPath(pool.shortId, overall)} />}>
+            <Segment current={!byRound} render={<Link href={poolPath(shortId, overall)} />}>
               {t('overall')}
             </Segment>
-            <Segment current={byRound} render={<Link href={poolPath(pool.shortId, thisRound)} />}>
+            <Segment current={byRound} render={<Link href={poolPath(shortId, thisRound)} />}>
               {t('thisRound')}
             </Segment>
           </SegmentedControl>
           {byRound ? (
             <PageSection title={nameOf(latestRound)}>
-              <Ranking members={latestRound.members} rules={rules} gained />
+              <Ranking
+                members={latestRound.members}
+                rules={rules}
+                pathOf={(id) => pathTo(standingPage(id), { shortId, rounds }, latestRound)}
+                gained
+              />
             </PageSection>
           ) : (
-            <Ranking members={members} rules={rules} />
+            <Ranking
+              members={members}
+              rules={rules}
+              pathOf={(id) => poolPath(shortId, standingPage(id).at)}
+            />
           )}
           <p className={page.hint}>{t('ties')}</p>
         </>

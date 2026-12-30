@@ -139,6 +139,20 @@ describe('the page of one match', () => {
     expect(everyone.match(/aria-current="true"/g)).toHaveLength(1);
   });
 
+  it('leads from each pick to the round of that person', async () => {
+    const pagesIn = (html: string) =>
+      [...sectionOf(html, t('matches.everyone')).matchAll(/ href="([^"]+)"/g)].map(
+        ([, href]) => href
+      );
+
+    expect(pagesIn(await open(playedMatch))).toEqual(
+      playedMatch.picks?.map(({ id }) => `/p/k7qp4dxm/standings/${id}?round=1`)
+    );
+    expect(pagesIn(await open(startedMatch))).toEqual(
+      startedMatch.picks?.map(({ id }) => `/p/k7qp4dxm/standings/${id}`)
+    );
+  });
+
   it('shows a started one without points, which only the result brings', async () => {
     const html = await open(startedMatch);
 

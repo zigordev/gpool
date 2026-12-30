@@ -1,14 +1,10 @@
-import { conflict, notFound } from '@zigordev/api';
+import { conflict } from '@zigordev/api';
 import type { LeftPool } from '../pools/leaving.ts';
-import { noPool } from '../pools/membership.ts';
+import { type MemberKey, noMember, noPool } from '../pools/membership.ts';
 import type { PoolMember } from '../pools/schemas.ts';
 import { toMember } from '../pools/service.ts';
-import type { MemberKey, MembersRepository } from './repository.ts';
+import type { MembersRepository } from './repository.ts';
 import { mostAdmins } from './schemas.ts';
-
-function noMember(memberId: string): Error {
-  return notFound('pool_member.not_found', 'Nobody in this pool has this id.', { memberId });
-}
 
 function checkAdmins(role: PoolMember['role'], admins: number): void {
   if (role === 'admin' && admins >= mostAdmins) {

@@ -13,7 +13,8 @@ import {
 } from '../../db/schema.ts';
 import { awayTeams, homeTeams } from '../matches/repository.ts';
 import { tellPerson } from '../pools/live.ts';
-import { holdMembership, membershipIn } from '../pools/membership.ts';
+import { holdMembership, membershipIn, theMember } from '../pools/membership.ts';
+import { memberRows } from '../pools/repository.ts';
 import {
   currentRound,
   hasLocked,
@@ -30,6 +31,11 @@ import type { MatchTeams } from './teams.ts';
 export interface Membership {
   readonly poolId: string;
   readonly userId: string;
+}
+
+export interface Picker {
+  readonly id: string;
+  readonly you: boolean;
 }
 
 export interface MatchForPick extends MatchTeams {
@@ -76,7 +82,8 @@ export function picksRepository(db: Database) {
       .orderBy(asc(stages.position), asc(rounds.position));
   }
 
-  function matchRows(memberId: string) {
+  function matchRows({ id: memberId, you }: Picker) {
+    const visible = you ? undefined : hasLocked(matches);
     return db
       .select({
         asOf,
@@ -99,11 +106,11 @@ export function picksRepository(db: Database) {
       .leftJoin(results, eq(results.matchId, matches.id))
       .leftJoin(
         scorePicks,
-        and(eq(scorePicks.matchId, matches.id), eq(scorePicks.memberId, memberId))
+        and(eq(scorePicks.matchId, matches.id), eq(scorePicks.memberId, memberId), visible)
       )
       .leftJoin(
         ledgerLines,
-        and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, memberId))
+        and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, memberId), visible)
       );
   }
 
@@ -113,14 +120,18 @@ export function picksRepository(db: Database) {
       const [round] = await roundRows(membership, roundId);
       return round;
     },
-    async matchesOf(roundId: string, memberId: string) {
-      return matchRows(memberId)
+    async picker({ poolId, userId }: Membership, memberId: string): Promise<Picker | undefined> {
+      const [member] = await memberRows(db, userId).where(theMember({ poolId, memberId }));
+      return member;
+    },
+    async matchesOf(roundId: string, picker: Picker) {
+      return matchRows(picker)
         .where(eq(matches.roundId, roundId))
         .orderBy(asc(matches.kickOff), asc(matches.id));
     },
     async match({ poolId, userId }: Membership, matchId: string) {
       const member = await membershipIn(db, poolId, userId);
-      const [match] = await matchRows(member.id).where(
+      const [match] = await matchRows({ id: member.id, you: true }).where(
         and(eq(matches.id, matchId), eq(stages.seasonId, member.seasonId))
       );
       return match;

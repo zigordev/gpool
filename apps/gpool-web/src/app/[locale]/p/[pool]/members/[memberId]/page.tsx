@@ -1,8 +1,10 @@
-import { PageHeader } from '@zigordev/ui';
+import { LinkButton, PageHeader } from '@zigordev/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../../../../i18n/navigation.ts';
+import { Link } from '../../../../../../lib/link.ts';
 import { type Pool, type PoolMember, poolPath } from '../../../../../../lib/pools.ts';
 import { memberOf, requirePool } from '../../../../../../lib/pools-api.ts';
+import { standingPage } from '../../../../../../lib/round-choice.ts';
 import { crumbs } from '../../../../crumbs.tsx';
 import { Joined, LeaveLink } from '../people.tsx';
 import { ManageMember, StopBeingAdmin } from './manage-member.client.tsx';
@@ -42,6 +44,16 @@ export default async function MemberPage({ params }: MemberPageProps) {
         }
         title={name}
         description={<Joined at={member.joinedAt} />}
+        end={
+          <LinkButton
+            render={<Link href={poolPath(pool.shortId, standingPage(member.id).at)} />}
+            variant="outline"
+            tone="neutral"
+            size="sm"
+          >
+            {t('picksAndPoints')}
+          </LinkButton>
+        }
       />
       {member.you ? (
         <>

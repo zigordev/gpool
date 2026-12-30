@@ -11,8 +11,21 @@ export function noPool(poolId: string): Error {
   return notFound('pool.not_found', 'No pool of yours has this id.', { poolId });
 }
 
+export function noMember(memberId: string): Error {
+  return notFound('pool_member.not_found', 'Nobody in this pool has this id.', { memberId });
+}
+
 export function adminsOf(poolId: string | SQLWrapper): SQL | undefined {
   return and(eq(poolMembers.poolId, poolId), eq(poolMembers.role, 'admin'));
+}
+
+export interface MemberKey {
+  readonly poolId: string;
+  readonly memberId: string;
+}
+
+export function theMember({ poolId, memberId }: MemberKey): SQL | undefined {
+  return and(eq(poolMembers.id, memberId), eq(poolMembers.poolId, poolId));
 }
 
 function poolIn(request: FastifyRequest): string {
