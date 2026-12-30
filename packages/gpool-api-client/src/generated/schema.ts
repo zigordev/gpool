@@ -375,7 +375,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPoolRules"];
-        put?: never;
+        put: operations["savePoolRules"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4322,6 +4322,7 @@ export interface operations {
     listPoolChanges: {
         parameters: {
             query?: {
+                kind?: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed";
                 sort?: "createdAt" | "-createdAt";
                 limit?: number;
                 cursor?: string;
@@ -4342,9 +4343,25 @@ export interface operations {
                     "application/json": {
                         items: {
                             id: string;
-                            kind: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed";
+                            kind: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed";
                             by: string | null;
                             about: string | null;
+                            rules: {
+                                before: {
+                                    matchScores: {
+                                        exactScore: number;
+                                        goalDifference: number;
+                                        outcome: number;
+                                    };
+                                };
+                                after: {
+                                    matchScores: {
+                                        exactScore: number;
+                                        goalDifference: number;
+                                        outcome: number;
+                                    };
+                                };
+                            } | null;
                             createdAt: string;
                         }[];
                         nextCursor?: string;
@@ -4613,6 +4630,115 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    savePoolRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    matchScores: {
+                        exactScore: number;
+                        goalDifference: number;
+                        outcome: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        matchScores: {
+                            exactScore: number;
+                            goalDifference: number;
+                            outcome: number;
+                        };
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

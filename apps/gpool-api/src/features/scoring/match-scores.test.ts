@@ -29,6 +29,15 @@ describe('what the pick of a score earns', () => {
     expect(earned('2-1', '3-2', 'simple')).toBe('1 for outcome');
   });
 
+  it('goes to an easier line where the exact score gives nothing', () => {
+    const winners = { exactScore: 0, goalDifference: 0, outcome: 3 };
+
+    expect(earnedBy(scoreOf('2-1'), scoreOf('2-1'), winners)).toEqual({
+      rule: 'outcome',
+      points: 3,
+    });
+  });
+
   it('is the best line, also in a pool that gives more for a lower one', () => {
     const odd = { exactScore: 1, goalDifference: 5, outcome: 5 };
 

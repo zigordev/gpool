@@ -8,7 +8,9 @@ export const standingSchema = poolMemberSchema.pick({ id: true, name: true, you:
   position: z
     .int()
     .positive()
-    .describe('From 1. Members with the same points, exact scores and right outcomes share it'),
+    .describe(
+      'From 1. Members with the same points, exact scores and picks that earned points share it'
+    ),
   points: z.int(),
   matchScores: z
     .object({

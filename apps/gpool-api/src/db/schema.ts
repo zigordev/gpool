@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { Rules } from '../features/rules/schemas.ts';
+import type { Rules, RulesChange } from '../features/rules/schemas.ts';
 
 export const devicePlatforms = ['android', 'ios'] as const;
 
@@ -318,6 +318,7 @@ export const poolChangeKinds = [
   'admin_stepped_down',
   'member_left',
   'member_removed',
+  'rules_changed',
 ] as const;
 
 export const poolChanges = pgTable(
@@ -330,13 +331,18 @@ export const poolChanges = pgTable(
     kind: text({ enum: poolChangeKinds }).notNull(),
     actorId: uuid().references(() => users.id, { onDelete: 'set null' }),
     subjectId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    rules: jsonb().$type<RulesChange>(),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     check(
       'pool_changes_kind_known',
-      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed')`
+      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed', 'rules_changed')`
+    ),
+    check(
+      'pool_changes_rules_kept',
+      sql`(${table.kind} = 'rules_changed') = (${table.rules} is not null)`
     ),
     index('pool_changes_pool_id_created_at_idx').on(table.poolId, table.createdAt, table.id),
     index('pool_changes_actor_id_idx').on(table.actorId),

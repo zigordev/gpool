@@ -2,7 +2,7 @@ import type { Standing } from './schemas.ts';
 
 export type Tally = Omit<Standing, 'position'>;
 
-function rightOutcomes({ matchScores }: Tally): number {
+function picksWithPoints({ matchScores }: Tally): number {
   return matchScores.exactScore + matchScores.goalDifference + matchScores.outcome;
 }
 
@@ -10,7 +10,7 @@ function compare(one: Tally, other: Tally): number {
   return (
     other.points - one.points ||
     other.matchScores.exactScore - one.matchScores.exactScore ||
-    rightOutcomes(other) - rightOutcomes(one)
+    picksWithPoints(other) - picksWithPoints(one)
   );
 }
 

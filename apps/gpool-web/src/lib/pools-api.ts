@@ -7,6 +7,7 @@ import {
   type Invitation,
   type OpenSeason,
   type Pool,
+  type PoolChange,
   type PoolChangesPage,
   type PoolMatch,
   type PoolMember,
@@ -30,6 +31,10 @@ interface Page<Item> {
 interface PageQuery {
   readonly limit: number;
   readonly cursor?: string;
+}
+
+interface ChangesQuery extends PageQuery {
+  readonly kind?: PoolChange['kind'];
 }
 
 async function everyItem<Item>(read: (query: PageQuery) => Promise<Page<Item>>): Promise<Item[]> {
@@ -154,7 +159,7 @@ export const invitationOf = cache(async (code: string): Promise<Invitation> => {
   return found(answer, 'the invitation').items[0] ?? notFound();
 });
 
-export async function changesOf(poolId: string, query: PageQuery): Promise<PoolChangesPage> {
+export async function changesOf(poolId: string, query: ChangesQuery): Promise<PoolChangesPage> {
   const api = await serverApi();
   const params = { path: { poolId }, query };
   return found(await api.GET('/api/v1/pools/{poolId}/changes', { params }), 'the changes');

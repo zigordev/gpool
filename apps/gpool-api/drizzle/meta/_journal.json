@@ -113,6 +113,13 @@
       "when": 1798556145862,
       "tag": "0015_add_score_picks_and_ledger_lines",
       "breakpoints": false
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798646595831,
+      "tag": "0016_add_rule_changes_to_history",
+      "breakpoints": false
     }
   ]
 }

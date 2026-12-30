@@ -23,7 +23,7 @@ import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
 import { lockPerson } from './lock.ts';
 import { adminsOf, lockAsAdmin } from './membership.ts';
-import type { CreatePool, Pool } from './schemas.ts';
+import type { CreatePool, Pool, PoolChange } from './schemas.ts';
 import { type NewShortId, newShortId } from './short-id.ts';
 
 export interface Listing {
@@ -212,7 +212,11 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         .orderBy(...keysetOrder(columns, direction))
         .limit(limit + 1);
     },
-    async changes(poolId: string, { direction, after, limit }: Listing) {
+    async changes(
+      poolId: string,
+      { direction, after, limit }: Listing,
+      kinds: readonly PoolChange['kind'][] = poolChangeKinds
+    ) {
       const columns = [poolChanges.createdAt, poolChanges.id] as const;
       return db
         .select({
@@ -220,6 +224,7 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
           kind: poolChanges.kind,
           by: actors.name,
           about: subjects.name,
+          rules: poolChanges.rules,
           createdAt: poolChanges.createdAt,
         })
         .from(poolChanges)
@@ -228,7 +233,7 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         .where(
           and(
             eq(poolChanges.poolId, poolId),
-            inArray(poolChanges.kind, poolChangeKinds),
+            inArray(poolChanges.kind, kinds),
             afterCursor(columns, direction, after)
           )
         )

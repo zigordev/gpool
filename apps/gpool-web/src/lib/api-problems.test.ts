@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRefusal, problemCode } from './api-problems.ts';
+import { fieldCode, isRefusal, problemCode } from './api-problems.ts';
 
 describe('the code of a problem', () => {
   it('is what the API answered, and nothing for any other failure', () => {
@@ -8,6 +8,23 @@ describe('the code of a problem', () => {
     expect(problemCode(new Error('offline'))).toBeUndefined();
     expect(problemCode(undefined)).toBeUndefined();
     expect(problemCode(null)).toBeUndefined();
+  });
+});
+
+describe('the code of a field', () => {
+  it('is what the API says of the first one that it refuses', () => {
+    const errors = [
+      { in: 'body', code: 'nothing_given' },
+      { in: 'body', code: 'too_big' },
+    ];
+    expect(fieldCode({ code: 'request.invalid', params: { errors } })).toBe('nothing_given');
+  });
+
+  it('is nothing where the API names no field', () => {
+    for (const params of [{ errors: [] }, { errors: 'none' }, { errors: [null] }, {}, undefined]) {
+      expect(fieldCode({ code: 'pool.too_many', params })).toBeUndefined();
+    }
+    expect(fieldCode(new TypeError('Failed to fetch'))).toBeUndefined();
   });
 });
 

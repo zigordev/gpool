@@ -27,6 +27,10 @@ export interface ListQuery {
   readonly cursor?: string | undefined;
 }
 
+interface ChangesQuery extends ListQuery {
+  readonly kind?: PoolChange['kind'] | undefined;
+}
+
 type SeasonNames = Omit<OpenSeasonRow, 'createdAt' | 'updatedAt'>;
 
 export function seasonOf(row: SeasonNames): Pool['season'] {
@@ -156,10 +160,10 @@ export function poolsService(repository: PoolsRepository) {
         (member) => member.joinedAt
       );
     },
-    async changes(query: ListQuery, poolId: string): Promise<Page<PoolChange>> {
+    async changes({ kind, ...query }: ChangesQuery, poolId: string): Promise<Page<PoolChange>> {
       return pageFrom(
         query,
-        (listing) => repository.changes(poolId, listing),
+        (listing) => repository.changes(poolId, listing, kind && [kind]),
         toChange,
         (change) => change.createdAt
       );

@@ -1,7 +1,7 @@
 import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { poolChangeKinds, poolJoining, poolRoles } from '../../db/schema.ts';
-import { ruleSetSchema } from '../rules/schemas.ts';
+import { ruleSetSchema, rulesChangeSchema } from '../rules/schemas.ts';
 import { seasonSchema } from '../seasons/schemas.ts';
 
 export const mostPools = 50;
@@ -69,6 +69,9 @@ export const poolChangeSchema = z.object({
     .string()
     .nullable()
     .describe('The name of the other person in it, or null without one and once it is gone'),
+  rules: rulesChangeSchema
+    .nullable()
+    .describe('The rules before and after a change of them, or null for any other change'),
   createdAt: z.iso.datetime(),
 });
 
@@ -122,7 +125,9 @@ export const listPoolMembersQuery = listQuery({
 });
 
 export const listPoolChangesQuery = listQuery({
-  filters: {},
+  filters: {
+    kind: poolChangeSchema.shape.kind.optional().describe('Leaves out every other kind'),
+  },
   sort: ['createdAt'],
   defaultSort: '-createdAt',
 });

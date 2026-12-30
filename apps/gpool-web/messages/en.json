@@ -19,6 +19,7 @@
     "pool": "Pool",
     "manage": "Manage",
     "members": "Members",
+    "scoring": "Scoring",
     "breadcrumbs": "Breadcrumb"
   },
   "accountMenu": {
@@ -86,7 +87,26 @@
     "inShort": "Points: {list}.",
     "bestLine": "A pick earns only the best of these lines. The score after extra time counts, and a match decided on penalties counts as a draw.",
     "ties": "Ties",
-    "tiesText": "More exact scores first, then more right winners or draws. After that, members share the place."
+    "tiesText": "More exact scores first, then more picks that earned points. After that, members share the place.",
+    "tiesWithoutExact": "More picks that earned points first. After that, members share the place.",
+    "edit": "Edit",
+    "lastChanged": "Last changed {when} by {name}."
+  },
+  "scoring": {
+    "what": "What a pick earns in this pool.",
+    "everyRound": "Changes count for every round",
+    "everyRoundText": "Saving works out every point again, from the first match on. History shows what changed.",
+    "startFrom": "Start from a ready-made set",
+    "pointsFor": "Points for {rule}",
+    "more": "One point more for {rule}",
+    "fewer": "One point fewer for {rule}",
+    "preview": "How members will read it",
+    "example": "A pick of 2–1 earns:",
+    "ifItEnds": "if it ends {score}",
+    "save": "Save changes",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "nothingGiven": "Give points for at least one of these lines.",
+    "lessThanEasier": "Give each line at least as many points as the lines below it, or 0 to leave it out."
   },
   "join": {
     "code": "Code or link",
@@ -114,7 +134,8 @@
     "history": "History",
     "allChanges": "All changes",
     "invite": "Invite",
-    "manageNote": "Every change you make shows in History."
+    "manageNote": "Every change you make shows in History.",
+    "scoring": "What a pick earns"
   },
   "members": {
     "title": "Members",
@@ -196,6 +217,8 @@
     "adminRevoked": "{name} took the admin role from {person}.",
     "adminSteppedDown": "{name} stopped being an admin.",
     "adminPassedOn": "{name} became an admin, because the last one left the pool.",
+    "rulesChanged": "{name} changed {changes}, for every round.",
+    "fromTo": "{rule} from {before} to {after}",
     "someone": "Someone who has left Gpool",
     "personGone": "someone who has since left Gpool"
   },
@@ -207,7 +230,8 @@
     "place": "Place",
     "member": "Member",
     "points": "Points",
-    "ties": "Ties: more exact scores first, then more right winners or draws.",
+    "ties": "Ties: more exact scores first, then more picks that earned points.",
+    "tiesWithoutExact": "Ties: more picks that earned points first.",
     "emptyTitle": "No points yet",
     "emptyText": "The standings start with the first result.",
     "summary": "Place {place} of {count} · {points, plural, one {# point} other {# points}}",

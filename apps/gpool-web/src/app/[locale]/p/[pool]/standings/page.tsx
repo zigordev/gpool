@@ -66,7 +66,9 @@ export default async function Standings({ params, searchParams }: StandingsProps
               pathOf={(id) => poolPath(shortId, standingPage(id).at)}
             />
           )}
-          <p className={page.hint}>{t('ties')}</p>
+          <p className={page.hint}>
+            {rules.matchScores.exactScore > 0 ? t('ties') : t('tiesWithoutExact')}
+          </p>
         </>
       )}
     </>

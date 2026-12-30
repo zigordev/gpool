@@ -152,6 +152,7 @@ describe('POST /api/v1/pools', () => {
           kind: 'pool_made',
           by: 'Ada Lovelace',
           about: null,
+          rules: null,
           createdAt: pool.createdAt,
         },
       ],
@@ -336,6 +337,34 @@ describe('GET /api/v1/pools/{poolId}/members', () => {
 });
 
 describe('GET /api/v1/pools/{poolId}/changes', () => {
+  it('lists one kind of change on request, the newest first, a page at a time', async () => {
+    const pool = await makePool(ada);
+    const url = `/api/v1/pools/${pool.id}/changes`;
+    for (const joining of ['after_approval', 'at_once', 'after_approval']) {
+      expect((await ada('PATCH', `/api/v1/pools/${pool.id}`, { joining })).statusCode).toBe(200);
+    }
+    const { items } = await read<List<PoolChange>>(ada, url);
+    const query = 'kind=joining_after_approval&limit=1';
+
+    const page = await read<List<PoolChange>>(ada, `${url}?${query}`);
+    const rest = await read<List<PoolChange>>(ada, `${url}?${query}&cursor=${page.nextCursor}`);
+    const none = await read<List<PoolChange>>(ada, `${url}?kind=link_replaced`);
+
+    expect(items).toHaveLength(4);
+    expect(page.items).toEqual([items[0]]);
+    expect(rest).toEqual({ items: [items[2]] });
+    expect(none).toEqual({ items: [] });
+  });
+
+  it('answers 400 to a kind that is not there', async () => {
+    const pool = await makePool(ada);
+
+    const answer = await ada('GET', `/api/v1/pools/${pool.id}/changes?kind=goal`);
+
+    const problem = expectProblem(answer, { status: 400, code: 'request.invalid' });
+    expect(pointersOf(problem)).toEqual(['/kind']);
+  });
+
   it('leaves out a line that only a newer version of the app knows', async () => {
     const { db } = server.app;
     const pool = await makePool(ada);
