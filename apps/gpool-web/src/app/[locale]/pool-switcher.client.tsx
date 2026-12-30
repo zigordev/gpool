@@ -4,7 +4,7 @@ import { GroupSwitcher, type PageLink } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname } from '../../i18n/navigation.ts';
 import { Link } from '../../lib/link.ts';
-import { poolPath, shortIdIn } from '../../lib/pools.ts';
+import { poolHome, shortIdIn } from '../../lib/pools.ts';
 
 export interface ListedPool {
   readonly shortId: string;
@@ -32,7 +32,7 @@ export function PoolSwitcher({ pools }: PoolSwitcherProps) {
       title={t('title')}
       closeLabel={t('close')}
       groups={pools.map(({ shortId, name, competition, admin, missingPicks }) => ({
-        href: poolPath(shortId),
+        href: poolHome(shortId),
         label: name,
         detail:
           missingPicks === 0
@@ -40,7 +40,7 @@ export function PoolSwitcher({ pools }: PoolSwitcherProps) {
             : `${competition} · ${picks('missing', { count: missingPicks })}`,
         ...(admin ? { status: { label: t('admin') } } : {}),
       }))}
-      current={current === undefined ? '' : poolPath(current)}
+      current={current === undefined ? '' : poolHome(current)}
       actions={[
         { href: '/pools/join', label: t('join'), icon: 'link' },
         { href: '/pools/new', label: t('make'), icon: 'plus' },

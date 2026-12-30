@@ -49,8 +49,8 @@ describe('the pool switcher', () => {
     await expect.element(menu).toBeVisible();
     const items = menu.getByRole('menuitem').elements();
     expect(items.map((item) => `${item.textContent} ${item.getAttribute('href')}`)).toEqual([
-      `Office poolEurocopa 2028 · ${t('picks.missing', { count: 3 })}${t('pools.admin')} /p/k7qp4dxm`,
-      'La familia del domingoPrimera 2028-29 /p/m3t8wz2c',
+      `Office poolEurocopa 2028 · ${t('picks.missing', { count: 3 })}${t('pools.admin')} /p/k7qp4dxm/matches`,
+      'La familia del domingoPrimera 2028-29 /p/m3t8wz2c/matches',
       `${t('pools.join')} /pools/join`,
       `${t('pools.make')} /pools/new`,
     ]);
@@ -76,7 +76,7 @@ describe('the pool switcher', () => {
     await expect.element(sheet).toBeVisible();
     await expect
       .element(sheet.getByRole('link', { name: 'La familia del domingo Primera 2028-29' }))
-      .toHaveAttribute('href', '/p/m3t8wz2c');
+      .toHaveAttribute('href', '/p/m3t8wz2c/matches');
     await expect
       .element(sheet.getByRole('link', { name: t('pools.join') }))
       .toHaveAttribute('href', '/pools/join');

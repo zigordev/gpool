@@ -210,12 +210,45 @@
     "emptyTitle": "Aún no hay puntos",
     "emptyText": "La clasificación empieza con el primer resultado."
   },
+  "days": {
+    "yesterday": "Ayer",
+    "today": "Hoy",
+    "tomorrow": "Mañana"
+  },
+  "matches": {
+    "rounds": "Otras rondas",
+    "gained": "{points, plural, =0 {Sin puntos en esta ronda} one {+# punto en esta ronda} other {+# puntos en esta ronda}}",
+    "placeOf": "{place} de {count}",
+    "missing": "Pronósticos que faltan",
+    "firstLock": "{count, plural, one {Se cierra} other {El primero se cierra}} {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
+    "toPicks": "Hacer tus pronósticos",
+    "how": "Cada partido se cierra cuando empieza.",
+    "finished": "Finalizado",
+    "started": "Empezado",
+    "yourPick": "Tu pronóstico {home}–{away}",
+    "noPick": "Sin pronóstico",
+    "pick": "Pronosticar",
+    "pickMatch": "Pronosticar {match}",
+    "emptyTitle": "Aún sin partidos",
+    "emptyText": "Salen aquí en cuanto se conocen, con tus pronósticos y tus puntos.",
+    "yours": "Tu pronóstico",
+    "change": "Cambiar",
+    "changeMatch": "Cambiar tu pronóstico de {match}",
+    "untilKickOff": "Puedes cambiarlo hasta que empiece el partido.",
+    "pickUntil": "Puedes pronosticar hasta que empiece el partido.",
+    "teamsFirst": "Podrás pronosticar cuando se conozcan los dos equipos.",
+    "everyone": "Los pronósticos de todos",
+    "wins": "Gana {team}",
+    "draw": "Empate",
+    "pickedBy": "{count} pusieron {home}–{away}",
+    "picked": "Puso {home}–{away}",
+    "hiddenTitle": "Ocultos hasta que empiece",
+    "hiddenText": "Desde entonces salen aquí los pronósticos de todos. Antes no los ve nadie, tampoco un admin."
+  },
   "picks": {
     "missing": "{count, plural, one {Falta un pronóstico} other {Faltan # pronósticos}}",
     "complete": "Todos hechos",
     "how": "Cada partido se cierra cuando empieza. Tus pronósticos se guardan solos.",
-    "today": "Hoy",
-    "tomorrow": "Mañana",
     "none": "Sin pronóstico",
     "saving": "Guardando",
     "saved": "Guardado",
@@ -227,10 +260,6 @@
     "rounds": "Otras rondas",
     "emptyTitle": "Ahora no hay nada que pronosticar",
     "emptyText": "Un partido sale aquí cuando se conocen sus dos equipos, y hasta que empieza."
-  },
-  "places": {
-    "emptyTitle": "Aún no hay nada aquí",
-    "matches": "Aquí saldrá cada ronda, con tus pronósticos y tus puntos."
   },
   "problems": {
     "wrongCredentials": "El correo o la contraseña no son correctos.",
@@ -341,9 +370,9 @@
     "edit": "Editar",
     "open": "por decidir",
     "bothOpen": "Equipos por decidir",
-    "score": "{home} – {away}",
+    "score": "{home}–{away}",
     "afterExtraTime": "tras la prórroga",
-    "onPenalties": "{home} – {away} en los penaltis",
+    "onPenalties": "{home}–{away} en los penaltis",
     "teamsFirst": "El resultado espera a que se conozcan los dos equipos. Elígelos en Editar.",
     "notStarted": "Podrás poner el resultado cuando el partido haya empezado."
   },

@@ -1,7 +1,8 @@
 import type pg from 'pg';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
+import { listening } from '../test/listening.ts';
 import { textsIn } from '../test/texts.ts';
-import { site } from './support.ts';
+import { type Person, signIn, site } from './support.ts';
 
 const t = textsIn('en');
 
@@ -91,10 +92,31 @@ export async function makePool(
   await page.getByRole('heading', { name: t('pools.members', { count: 1 }) }).waitFor();
 }
 
-export async function openMembers(page: Page): Promise<URL> {
+export function placeIn(page: Page, name: string, description?: string): Locator {
   const places = page.getByRole('navigation', { name: t('nav.label') });
-  await places.getByRole('link', { name: t('nav.members') }).click();
-  await page.getByRole('heading', { level: 1, name: t('members.title') }).waitFor();
+  return places.getByRole('link', { name, description });
+}
+
+export async function openPlace(page: Page, name: string): Promise<void> {
+  await placeIn(page, name).click();
+  await page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+}
+
+export async function openMembers(page: Page): Promise<URL> {
+  await openPlace(page, t('nav.members'));
   const link = await page.getByRole('textbox', { name: t('members.link') }).inputValue();
   return new URL(link.slice(link.indexOf('/')), site);
+}
+
+export async function landInPool(page: Page): Promise<void> {
+  await page.waitForURL((url) => /^\/p\/[a-z0-9]{8}\/matches$/.test(url.pathname));
+  await page.getByRole('heading', { level: 1, name: t('nav.matches') }).waitFor();
+}
+
+export async function joinPool(page: Page, person: Person, pool: string, link: URL): Promise<void> {
+  const next = encodeURIComponent(`${link.pathname}${link.search}`);
+  await page.goto(new URL(`/sign-in?next=${next}`, site).href);
+  await signIn(page, person);
+  await page.getByRole('button', { name: t('invitation.join', { pool }) }).click();
+  await listening(page, async () => landInPool(page));
 }

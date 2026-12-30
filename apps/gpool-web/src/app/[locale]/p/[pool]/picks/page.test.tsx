@@ -88,8 +88,8 @@ describe('the page of the picks', () => {
     expect(headingsIn(html)).toEqual([
       t('nav.picks'),
       t('rounds.matchday', { number: 2 }),
-      t('picks.today'),
-      t('picks.tomorrow'),
+      t('days.today'),
+      t('days.tomorrow'),
       'Saturday, June 17',
       t('rules.title'),
     ]);
@@ -117,7 +117,7 @@ describe('the page of the picks', () => {
     const html = await open();
 
     expect(headingsIn(html).slice(2, 5)).toEqual([
-      t('picks.tomorrow'),
+      t('days.tomorrow'),
       'Viernes, 16 de junio',
       'Sábado, 17 de junio',
     ]);

@@ -1,0 +1,13 @@
+.arrows {
+  display: grid;
+  grid-template-columns: repeat(2, var(--ds-size-control-md));
+  gap: var(--ds-space-2);
+}
+
+.arrows > [rel="prev"] {
+  grid-column: 1;
+}
+
+.arrows > [rel="next"] {
+  grid-column: 2;
+}

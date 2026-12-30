@@ -45,13 +45,26 @@ export async function lockAsAdmin(tx: Database, poolId: string, adminId: string)
   return pool;
 }
 
-export async function holdMembership(tx: Database, poolId: string, userId: string) {
-  const [membership] = await tx
+function membershipRows(db: Database, poolId: string, userId: string) {
+  return db
     .select({ id: poolMembers.id, seasonId: pools.seasonId })
     .from(poolMembers)
     .innerJoin(pools, eq(pools.id, poolMembers.poolId))
-    .where(and(eq(poolMembers.poolId, poolId), eq(poolMembers.userId, userId)))
-    .for('key share', { of: poolMembers });
+    .where(and(eq(poolMembers.poolId, poolId), eq(poolMembers.userId, userId)));
+}
+
+export async function membershipIn(db: Database, poolId: string, userId: string) {
+  const [membership] = await membershipRows(db, poolId, userId);
+  if (membership === undefined) {
+    throw noPool(poolId);
+  }
+  return membership;
+}
+
+export async function holdMembership(tx: Database, poolId: string, userId: string) {
+  const [membership] = await membershipRows(tx, poolId, userId).for('key share', {
+    of: poolMembers,
+  });
   if (membership === undefined) {
     throw noPool(poolId);
   }

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { officeRound, officeRounds } from '../../test/picks.ts';
+import { officeRound, officeRounds, playedMatch } from '../../test/picks.ts';
 import {
   askers,
   classic,
@@ -16,6 +16,7 @@ import type { Pool, PoolMember } from './pools.ts';
 import {
   everyMemberOf,
   invitationOf,
+  matchOf,
   memberOf,
   membersOf,
   nextAdminOf,
@@ -201,6 +202,27 @@ describe('the rounds of a pool', () => {
     await expect(roundOf(office.id, officeRound.id)).rejects.toThrow(
       'the API answered 503 for the round'
     );
+  });
+});
+
+describe('one match of a pool', () => {
+  it('comes with the picks of everyone', async () => {
+    answer = { status: 200, body: playedMatch };
+
+    expect(await matchOf(office.id, playedMatch.id)).toEqual(playedMatch);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/matches/${playedMatch.id}`]);
+  });
+
+  it.each([404, 400])('is none when the API answers %i', async (status) => {
+    answer = { status, body: {} };
+
+    expect(await matchOf(office.id, 'none')).toBeUndefined();
+  });
+
+  it('is never taken for none while the API cannot say', async () => {
+    answer = { status: 503, body: {} };
+
+    await expect(matchOf(office.id, playedMatch.id)).rejects.toThrow('the API answered 503');
   });
 });
 

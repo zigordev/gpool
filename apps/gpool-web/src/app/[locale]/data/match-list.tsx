@@ -6,6 +6,7 @@ import { Link } from '../../../lib/link.ts';
 import { type Meeting, titleOfMatch } from '../../../lib/match-titles.ts';
 import { finalScoreOf } from '../../../lib/results.ts';
 import type { Result } from '../../../lib/seasons.ts';
+import { useMatchEnding } from '../match-endings.ts';
 
 export interface ListedMatch extends Meeting {
   readonly id: string;
@@ -25,17 +26,8 @@ export function MatchList<Listed extends ListedMatch>(props: MatchListProps<List
   const t = useTranslations('match');
   const format = useFormatter();
   const locale = useLocale();
+  const endingOf = useMatchEnding();
   const open = { one: t('open'), both: t('bothOpen') };
-
-  function endingOfMatch({ result }: Listed): string | null {
-    if (!result) {
-      return null;
-    }
-    if (result.shootOut !== null) {
-      return t('onPenalties', { home: result.shootOut.home, away: result.shootOut.away });
-    }
-    return result.afterExtraTime === null ? null : t('afterExtraTime');
-  }
 
   function rowOf(match: Listed) {
     const kickOff = format.dateTime(
@@ -43,9 +35,10 @@ export function MatchList<Listed extends ListedMatch>(props: MatchListProps<List
       withYear ? kickOffWithYear : kickOffFormat
     );
     const score = match.result ? finalScoreOf(match.result) : null;
+    const ending = match.result ? endingOf(match.result) : null;
     const parts = {
       title: titleOfMatch(match, locale, open),
-      detail: [kickOff, endingOfMatch(match)].filter((part) => part !== null).join(' · '),
+      detail: [kickOff, ending].filter((part) => part !== null).join(' · '),
       value: score === null ? null : t('score', { home: score.home, away: score.away }),
       end: endOf?.(match),
     };

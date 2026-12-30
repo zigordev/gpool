@@ -158,12 +158,6 @@ export async function pageOf(browser: Browser | undefined): Promise<Page> {
   return context.newPage();
 }
 
-export async function listening(page: Page, open: () => Promise<unknown>): Promise<void> {
-  const live = page.waitForResponse((answer) => answer.url().endsWith('/api/v1/live'));
-  await open();
-  await live;
-}
-
 export async function speedOf(page: Page): Promise<Speed> {
   return page.evaluate(() => ({ ...window.speed }));
 }

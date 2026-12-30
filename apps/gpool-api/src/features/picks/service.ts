@@ -1,8 +1,11 @@
 import { conflict, notFound, type Page } from '@zigordev/api';
 import { missingMatch } from '../matches/service.ts';
+import { toResult } from '../results/service.ts';
 import { toTeam } from '../teams/service.ts';
 import type {
+  LedgerRow,
   MatchForPick,
+  MemberPickRow,
   Membership,
   PickedMatchRow,
   PickRow,
@@ -10,32 +13,51 @@ import type {
   RoundRow,
 } from './repository.ts';
 import type {
+  Earned,
+  MemberPick,
   NewPick,
   Pick,
   PickedMatch,
+  PoolMatch,
   PoolRound,
   PoolRoundDetail,
   SavedPick,
 } from './schemas.ts';
 import { isSamePair } from './teams.ts';
 
-function toRound({ round, current, openMatches, missingPicks }: RoundRow): PoolRound {
-  return { ...round, current, openMatches, missingPicks };
+function toRound(row: RoundRow): PoolRound {
+  const { round, current, nearest, knownMatches, openMatches, missingPicks } = row;
+  return { ...round, current, nearest, knownMatches, openMatches, missingPicks };
 }
 
 function toPick({ homeGoals, awayGoals, updatedAt }: PickRow): Pick {
   return { home: homeGoals, away: awayGoals, updatedAt: updatedAt.toISOString() };
 }
 
-function toMatch({ id, kickOff, home, away, locksAt, open, pick }: PickedMatchRow): PickedMatch {
+function toEarned(line: LedgerRow | null): Earned {
+  return line === null ? null : { rule: line.rule, points: line.points };
+}
+
+function toMatch(row: PickedMatchRow): PickedMatch {
+  const { id, kickOff, home, away, result, locksAt, open, pick, earned } = row;
   return {
     id,
     kickOff: kickOff.toISOString(),
     homeTeam: home === null ? null : toTeam(home),
     awayTeam: away === null ? null : toTeam(away),
+    result: result === null ? null : toResult(result),
     locksAt: locksAt.toISOString(),
     open,
     pick: pick === null ? null : toPick(pick),
+    earned: toEarned(earned),
+  };
+}
+
+function toMemberPick({ pick, earned, ...member }: MemberPickRow): MemberPick {
+  return {
+    ...member,
+    pick: pick === null ? null : { home: pick.homeGoals, away: pick.awayGoals },
+    earned: toEarned(earned),
   };
 }
 
@@ -65,6 +87,19 @@ export function picksService(repository: PicksRepository) {
       }
       const matches = await repository.matchesOf(roundId, row.memberId);
       return { ...toRound(row), asOf: row.asOf.toISOString(), matches: matches.map(toMatch) };
+    },
+    async match(membership: Membership, matchId: string): Promise<PoolMatch> {
+      const row = await repository.match(membership, matchId);
+      if (row === undefined) {
+        throw missingMatch(matchId);
+      }
+      const picks = await repository.lockedPicks(membership, matchId);
+      return {
+        ...toMatch(row),
+        asOf: row.asOf.toISOString(),
+        round: row.round,
+        picks: picks.length === 0 ? null : picks.map(toMemberPick),
+      };
     },
     async save(membership: Membership, matchId: string, pick: NewPick): Promise<SavedPick> {
       const saved = await repository.save(pick, {

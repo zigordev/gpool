@@ -6,7 +6,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from '../../../i18n/navigation.ts';
 import { problemCode } from '../../../lib/api-problems.ts';
 import { browserApi } from '../../../lib/browser-api.ts';
-import { poolPath } from '../../../lib/pools.ts';
+import { poolHome } from '../../../lib/pools.ts';
 
 export interface JoinPoolProps {
   readonly code: string;
@@ -42,7 +42,7 @@ export function JoinPool({ code, pool, atOnce }: JoinPoolProps) {
       const { shortId } = await accept.mutateAsync({ body: { code } });
       setFailure(null);
       if (shortId !== null) {
-        router.push(poolPath(shortId));
+        router.push(poolHome(shortId));
       }
       router.refresh();
     } catch (error) {

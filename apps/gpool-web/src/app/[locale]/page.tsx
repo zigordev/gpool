@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../i18n/navigation.ts';
 import { signedInUser } from '../../lib/auth.ts';
 import { Link } from '../../lib/link.ts';
-import { lastPoolCookie, poolPath } from '../../lib/pools.ts';
+import { lastPoolCookie, poolHome } from '../../lib/pools.ts';
 import { signedInPools } from '../../lib/pools-api.ts';
 import styles from './layout.module.css';
 
@@ -14,7 +14,7 @@ async function ownPages(): Promise<string> {
   const pools = await signedInPools();
   const last = (await cookies()).get(lastPoolCookie)?.value;
   const pool = pools.find(({ shortId }) => shortId === last) ?? pools[0];
-  return pool === undefined ? '/pools' : poolPath(pool.shortId);
+  return pool === undefined ? '/pools' : poolHome(pool.shortId);
 }
 
 export default async function Home() {

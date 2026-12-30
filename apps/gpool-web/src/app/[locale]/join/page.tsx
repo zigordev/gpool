@@ -5,7 +5,7 @@ import { redirect } from '../../../i18n/navigation.ts';
 import { signedInUser } from '../../../lib/auth.ts';
 import { Link } from '../../../lib/link.ts';
 import { withNext } from '../../../lib/paths.ts';
-import { codeIn, type Invitation, joinPath, poolPath } from '../../../lib/pools.ts';
+import { codeIn, type Invitation, joinPath, poolHome } from '../../../lib/pools.ts';
 import { invitationOf } from '../../../lib/pools-api.ts';
 import { titleOf } from '../../../lib/seasons.ts';
 import { LivePage } from '../live-page.client.tsx';
@@ -92,7 +92,7 @@ export default async function Invited(props: InvitedProps) {
   const code = await codeOf(props);
   const invitation = await invitationOf(code);
   if (invitation.shortId !== null) {
-    redirect({ href: poolPath(invitation.shortId), locale: await getLocale() });
+    redirect({ href: poolHome(invitation.shortId), locale: await getLocale() });
   }
   const t = await getTranslations('invitation');
   const format = await getFormatter();

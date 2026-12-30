@@ -431,6 +431,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pools/{poolId}/matches/{matchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPoolMatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pools/{poolId}/score-picks/{matchId}": {
         parameters: {
             query?: never;
@@ -4762,6 +4778,8 @@ export interface operations {
                             position: number;
                             stage: "table" | "knockout";
                             current: boolean;
+                            nearest: boolean;
+                            knownMatches: number;
                             openMatches: number;
                             missingPicks: number;
                         }[];
@@ -4848,6 +4866,8 @@ export interface operations {
                         position: number;
                         stage: "table" | "knockout";
                         current: boolean;
+                        nearest: boolean;
+                        knownMatches: number;
                         openMatches: number;
                         missingPicks: number;
                         asOf: string;
@@ -4870,6 +4890,21 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            result: {
+                                afterNinetyMinutes: {
+                                    home: number;
+                                    away: number;
+                                };
+                                afterExtraTime: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                shootOut: {
+                                    home: number;
+                                    away: number;
+                                } | null;
+                                bestPlayerId: string | null;
+                            } | null;
                             locksAt: string;
                             open: boolean;
                             pick: {
@@ -4877,7 +4912,152 @@ export interface operations {
                                 away: number;
                                 updatedAt: string;
                             } | null;
+                            earned: {
+                                rule: "exact_score" | "goal_difference" | "outcome";
+                                points: number;
+                            } | null;
                         }[];
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getPoolMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        kickOff: string;
+                        homeTeam: {
+                            id: string;
+                            groupId: string | null;
+                            names: {
+                                en: string;
+                                es: string;
+                            };
+                        } | null;
+                        awayTeam: {
+                            id: string;
+                            groupId: string | null;
+                            names: {
+                                en: string;
+                                es: string;
+                            };
+                        } | null;
+                        result: {
+                            afterNinetyMinutes: {
+                                home: number;
+                                away: number;
+                            };
+                            afterExtraTime: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            shootOut: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            bestPlayerId: string | null;
+                        } | null;
+                        locksAt: string;
+                        open: boolean;
+                        pick: {
+                            home: number;
+                            away: number;
+                            updatedAt: string;
+                        } | null;
+                        earned: {
+                            rule: "exact_score" | "goal_difference" | "outcome";
+                            points: number;
+                        } | null;
+                        asOf: string;
+                        round: {
+                            id: string;
+                            kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                            position: number;
+                            stage: "table" | "knockout";
+                        };
+                        picks: {
+                            id: string;
+                            name: string;
+                            you: boolean;
+                            pick: {
+                                home: number;
+                                away: number;
+                            } | null;
+                            earned: {
+                                rule: "exact_score" | "goal_difference" | "outcome";
+                                points: number;
+                            } | null;
+                        }[] | null;
                     };
                 };
             };

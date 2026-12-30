@@ -30,7 +30,7 @@ describe('joining a pool', () => {
 
     await userEvent.click(join);
 
-    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/p/k7qp4dxm'));
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/p/k7qp4dxm/matches'));
     expect(router.refresh).toHaveBeenCalledOnce();
     expect(api.accept).toHaveBeenCalledWith({ body: { code: 'K7QP4DXM' } });
   });

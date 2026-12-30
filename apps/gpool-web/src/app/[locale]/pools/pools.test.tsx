@@ -129,7 +129,12 @@ describe('your pools', () => {
 
     expect(auth.requireUser).toHaveBeenCalledWith('/pools');
     expect(asked).toEqual(['/api/v1/pools?limit=100']);
-    expect(linksIn(html)).toEqual(['/pools/join', '/pools/new', '/p/k7qp4dxm', '/p/m3t8wz2c']);
+    expect(linksIn(html)).toEqual([
+      '/pools/join',
+      '/pools/new',
+      '/p/k7qp4dxm/matches',
+      '/p/m3t8wz2c/matches',
+    ]);
     expect(textOf(html)).toContain('Office pool European Championship 2028 · 8 members Admin');
     expect(textOf(html)).toContain('La familia del domingo First Division 2028-29 · One member');
     expect(html.match(/ds-pill/g)).toHaveLength(1);
@@ -652,7 +657,7 @@ describe('an invitation', () => {
     invite({ standing: 'member', shortId: office.shortId });
 
     await expect(open()).rejects.toMatchObject({
-      digest: expect.stringContaining(';/p/k7qp4dxm;'),
+      digest: expect.stringContaining(';/p/k7qp4dxm/matches;'),
     });
   });
 
@@ -791,21 +796,14 @@ describe('a pool that is not yours', () => {
 });
 
 describe('the places of a pool', () => {
-  it('say what will come to the matches, and in which pool', async () => {
-    const { default: Matches } = await import('../p/[pool]/matches/page.tsx');
-
-    const html = render(await Matches(params));
-
-    expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/matches');
-    expect(html).toContain(`>${asHtml(t('nav.matches'))}</h1>`);
-    expect(textOf(html)).toContain('Office pool · European Championship 2028');
-    expect(html).toContain(asHtml(t('places.matches')));
-  });
-
   it('answer 404 to someone who is not in the pool', async () => {
     const { default: Matches } = await import('../p/[pool]/matches/page.tsx');
     answers.set(poolsPath, { items: [family] });
+    const searchParams = Promise.resolve({});
 
-    await expect(Matches(params)).rejects.toHaveProperty('digest', 'NEXT_HTTP_ERROR_FALLBACK;404');
+    await expect(Matches({ ...params, searchParams })).rejects.toHaveProperty(
+      'digest',
+      'NEXT_HTTP_ERROR_FALLBACK;404'
+    );
   });
 });

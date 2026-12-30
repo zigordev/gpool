@@ -1,10 +1,12 @@
 import { Icon, LinkButton } from '@zigordev/ui';
 import { getFormatter, getLocale, getTimeZone, getTranslations } from 'next-intl/server';
-import { dayFormat, dayWithYear, timeFormat } from '../../../../../lib/kick-offs.ts';
+import { dayNames } from '../../../../../lib/day-names.ts';
+import { timeFormat } from '../../../../../lib/kick-offs.ts';
 import { Link } from '../../../../../lib/link.ts';
-import { chooseRound, daysOf, picksPath, placeIn } from '../../../../../lib/picks.ts';
+import { matchDays } from '../../../../../lib/match-days.ts';
 import type { PoolRoundDetail } from '../../../../../lib/pools.ts';
 import { requirePool, roundOf, roundsOf, rulesOf } from '../../../../../lib/pools-api.ts';
+import { chooseRound, pathAt, picksPage, placeIn } from '../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../lib/round-names.ts';
 import page from '../../../layout.module.css';
 import { poolHeader } from '../pool-header.tsx';
@@ -23,35 +25,30 @@ async function daysToPick({ asOf, matches }: PoolRoundDetail): Promise<DayOfPick
   const locale = await getLocale();
   const timeZone = await getTimeZone();
   const format = await getFormatter();
-  const t = await getTranslations('picks');
-  const nearName = { today: t('today'), tomorrow: t('tomorrow') };
+  const dayNameOf = await dayNames(asOf);
   const known = matches.flatMap(({ homeTeam, awayTeam, ...match }) =>
     homeTeam === null || awayTeam === null ? [] : [{ ...match, homeTeam, awayTeam }]
   );
-  return daysOf(known, { asOf, timeZone }).map(({ near, thisYear, matches: ofDay }) => {
-    const [{ kickOff }] = ofDay;
-    const date = format.dateTime(new Date(kickOff), thisYear ? dayFormat : dayWithYear);
-    return {
-      name:
-        near === null ? date.charAt(0).toLocaleUpperCase(locale) + date.slice(1) : nearName[near],
-      matches: ofDay.map((match) => ({
-        id: match.id,
-        time: format.dateTime(new Date(match.kickOff), timeFormat),
-        locksAt: match.locksAt,
-        open: match.open,
-        pick: match.pick,
-        home: { id: match.homeTeam.id, name: match.homeTeam.names[locale] },
-        away: { id: match.awayTeam.id, name: match.awayTeam.names[locale] },
-      })),
-    };
-  });
+  return matchDays(known, timeZone).map((ofDay) => ({
+    name: dayNameOf(ofDay[0].kickOff).title,
+    matches: ofDay.map((match) => ({
+      id: match.id,
+      time: format.dateTime(new Date(match.kickOff), timeFormat),
+      locksAt: match.locksAt,
+      open: match.open,
+      pick: match.pick,
+      home: { id: match.homeTeam.id, name: match.homeTeam.names[locale] },
+      away: { id: match.awayTeam.id, name: match.awayTeam.names[locale] },
+    })),
+  }));
 }
 
 export default async function Picks({ params, searchParams }: PicksProps) {
   const place = placeIn((await searchParams).round);
-  const pool = await requirePool((await params).pool, picksPath(place));
+  const pool = await requirePool((await params).pool, pathAt(picksPage, place));
   const [rounds, rules] = await Promise.all([roundsOf(pool.id), rulesOf(pool.id)]);
-  const { round, before, after } = chooseRound(rounds, place, pool.shortId);
+  const { shortId } = pool;
+  const { round, before, after } = chooseRound(picksPage, { shortId, rounds }, place);
   const shown = round === undefined ? undefined : await roundOf(pool.id, round.id);
   const nameOf = await roundNames();
   const menu = await getTranslations('nav');
@@ -97,7 +94,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
           )}
         </div>
         <div className={page.column}>
-          <RulesCard shortId={pool.shortId} rules={rules} />
+          <RulesCard shortId={shortId} rules={rules} />
         </div>
       </div>
     </>

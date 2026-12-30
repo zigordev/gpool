@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { textsIn } from '../test/texts.ts';
-import { addLeague, forgetLeague, makePool } from './pools.ts';
+import { addLeague, forgetLeague, landInPool, makePool, openPlace } from './pools.ts';
 import {
   expectWithinBudget,
   fillSignIn,
@@ -36,17 +36,15 @@ async function openYourPools(page: Page): Promise<void> {
 }
 
 async function walkPlaces(page: Page): Promise<void> {
-  const places = page.getByRole('navigation', { name: t('nav.label') });
   for (const place of ['nav.matches', 'nav.picks', 'nav.standings', 'nav.pool'] as const) {
-    await places.getByRole('link', { name: t(place) }).click();
-    await page.getByRole('heading', { level: 1, name: t(place), exact: true }).waitFor();
+    await openPlace(page, t(place));
   }
   await page.getByRole('link', { name: t('rules.all') }).click();
   await page.getByRole('heading', { level: 1, name: t('rules.title') }).waitFor();
   for (const points of [4, 3, 2]) {
     await page.getByText(t('rules.points', { points }), { exact: true }).waitFor();
   }
-  await places.getByRole('link', { name: t('nav.pool') }).click();
+  await openPlace(page, t('nav.pool'));
   await page.getByRole('link', { name: t('pool.allChanges') }).click();
   await page.getByRole('heading', { level: 1, name: t('history.title') }).waitFor();
   await page.getByText(made).waitFor();
@@ -95,7 +93,9 @@ describe("a pool's journey", () => {
         await walkPlaces(page);
 
         await page.goto(site.href);
-        await page.waitForURL(address);
+        await landInPool(page);
+        expect(page.url()).toBe(`${address}/matches`);
+        await page.goto(address);
         await page.getByText(made).waitFor();
         speeds['/p/[pool]'] = await speedOf(page);
 

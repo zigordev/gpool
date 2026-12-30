@@ -224,7 +224,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
           to: asker,
           key: `let-in/${requestId}`,
           names: { name: admin.name, pool: pool.name },
-          path: `/p/${pool.shortId}`,
+          path: `/p/${pool.shortId}/matches`,
         });
         return member === undefined ? undefined : { ...member, name: asker.name, email };
       });

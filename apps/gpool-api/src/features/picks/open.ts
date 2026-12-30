@@ -12,7 +12,7 @@ interface Pair {
   readonly awayTeamId: SQLWrapper;
 }
 
-const soonest = alias(matches, 'soonest');
+const candidate = alias(matches, 'candidate');
 
 export function locksAt<Column extends SQLWrapper>({ kickOff }: Moment<Column>): Column {
   return kickOff;
@@ -26,16 +26,37 @@ export function isOpen(match: Moment & Pair): SQL<boolean> {
   return sql<boolean>`(${locksAt(match)} > now() and ${hasTeams(match)})`;
 }
 
-export function currentRound(db: Database, seasonId: SQLWrapper): SQL<string | null> {
-  const next = db
-    .select({ id: soonest.roundId })
-    .from(soonest)
-    .innerJoin(rounds, eq(rounds.id, soonest.roundId))
+export function hasLocked(match: Moment): SQL<boolean> {
+  return sql<boolean>`${locksAt(match)} <= now()`;
+}
+
+function roundOfFirst(
+  db: Database,
+  seasonId: SQLWrapper,
+  { by, among }: { readonly by: SQLWrapper; readonly among?: SQL }
+): SQL<string | null> {
+  const first = db
+    .select({ id: candidate.roundId })
+    .from(candidate)
+    .innerJoin(rounds, eq(rounds.id, candidate.roundId))
     .innerJoin(stages, eq(stages.id, rounds.stageId))
-    .where(and(eq(stages.seasonId, seasonId), isOpen(soonest)))
-    .orderBy(asc(locksAt(soonest)), asc(stages.position), asc(rounds.position))
+    .where(and(eq(stages.seasonId, seasonId), among))
+    .orderBy(asc(by), asc(stages.position), asc(rounds.position))
     .limit(1);
-  return sql`${next}`;
+  return sql`${first}`;
+}
+
+export function currentRound(db: Database, seasonId: SQLWrapper): SQL<string | null> {
+  return roundOfFirst(db, seasonId, { by: locksAt(candidate), among: isOpen(candidate) });
+}
+
+export function nearestRound(db: Database, seasonId: SQLWrapper): SQL<string | null> {
+  const distance = sql`abs(extract(epoch from ${candidate.kickOff} - now()))`;
+  return roundOfFirst(db, seasonId, { by: distance });
+}
+
+export function knownMatches(db: Database, roundId: SQLWrapper) {
+  return db.$count(matches, eq(matches.roundId, roundId));
 }
 
 export function openMatches(db: Database, roundId: SQLWrapper) {

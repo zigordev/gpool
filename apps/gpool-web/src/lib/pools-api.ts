@@ -8,6 +8,7 @@ import {
   type OpenSeason,
   type Pool,
   type PoolChangesPage,
+  type PoolMatch,
   type PoolMember,
   type PoolRequest,
   type PoolRound,
@@ -99,6 +100,13 @@ export async function roundOf(poolId: string, roundId: string): Promise<PoolRoun
   const api = await serverApi();
   const params = { path: { poolId, roundId } };
   return found(await api.GET('/api/v1/pools/{poolId}/rounds/{roundId}', { params }), 'the round');
+}
+
+export async function matchOf(poolId: string, matchId: string): Promise<PoolMatch | undefined> {
+  const api = await serverApi();
+  const params = { path: { poolId, matchId } };
+  const answer = await api.GET('/api/v1/pools/{poolId}/matches/{matchId}', { params });
+  return isMissing(answer) ? undefined : found(answer, 'the match');
 }
 
 async function pageOfMembers(poolId: string, query: PageQuery) {

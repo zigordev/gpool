@@ -1,12 +1,12 @@
 import type pg from 'pg';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { listening } from '../test/listening.ts';
 import { textsIn } from '../test/texts.ts';
-import { addLeague, forgetLeague, makePool, openMembers } from './pools.ts';
+import { addLeague, forgetLeague, landInPool, makePool, openMembers, openPlace } from './pools.ts';
 import {
   expectWithinBudget,
   forget,
-  listening,
   openDatabase,
   pageOf,
   personOf,
@@ -45,6 +45,8 @@ async function becomeMember(page: Page): Promise<void> {
     .click();
   await signIn(page, guest);
   await page.getByRole('button', { name: join }).click();
+  await landInPool(page);
+  await openPlace(page, t('nav.pool'));
   await page.getByText(t('history.joined', { name: guest.name })).waitFor();
 }
 
@@ -102,9 +104,10 @@ describe('the journey of an invite link', () => {
       await hosts.getByRole('button', { name: t('members.letIn') }).click();
       await hosts.getByText(t('members.isIn', { name: asker.name })).waitFor();
       await showing(askers, async () => {
-        const person = asker.name;
-        await askers.getByText(t('history.letIn', { name: host.name, person })).waitFor();
-        expect(new URL(askers.url()).pathname).toMatch(/^\/p\/[a-z0-9]{8}$/);
+        const [name, person] = [host.name, asker.name];
+        await landInPool(askers);
+        await openPlace(askers, t('nav.pool'));
+        await askers.getByText(t('history.letIn', { name, person })).waitFor();
       });
 
       await hosts.getByRole('button', { name: t('members.newLink') }).click();
