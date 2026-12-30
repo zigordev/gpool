@@ -66,9 +66,7 @@ function linksIn(html: string): string[] {
 }
 
 function headingsIn(html: string): string[] {
-  return [...html.matchAll(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/g)].map(([, text]) =>
-    (text ?? '').replaceAll(/<[^>]+>/g, '')
-  );
+  return [...html.matchAll(/<h[1-6][^>]*>([^<]*)<\/h[1-6]>/g)].map(([, text]) => text ?? '');
 }
 
 function cardsIn(html: string): string[] {

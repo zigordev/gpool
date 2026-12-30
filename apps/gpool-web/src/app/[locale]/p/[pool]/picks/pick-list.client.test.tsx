@@ -70,8 +70,18 @@ const goalsOf = (team: string) =>
   page.getByRole('textbox', { name: t('result.goals', { team }), exact: true });
 const said = (words: string) => page.getByRole('status').filter({ hasText: words });
 
+function states(): (string | null)[] {
+  const all = page.getByRole('status').elements();
+  return all.map((state) => state.textContent).filter(Boolean);
+}
+
 async function press(name: string): Promise<void> {
   await userEvent.click(page.getByRole('button', { name, exact: true }));
+}
+
+async function pressWithoutTime(name: string): Promise<void> {
+  const button = page.getByRole('button', { name, exact: true }).element();
+  await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
 }
 
 function bodies(): string[] {
@@ -119,13 +129,7 @@ describe('the picks of a round', () => {
     await expect.element(goalsOf('Spain')).toHaveValue('2');
     await expect.element(goalsOf('Portugal')).toHaveValue('1');
     await expect.element(goalsOf('Croatia').first()).toHaveValue('');
-    expect(
-      page
-        .getByRole('status')
-        .elements()
-        .map((state) => state.textContent)
-        .filter(Boolean)
-    ).toEqual([t('picks.saved'), t('picks.none'), t('picks.none')]);
+    expect(states()).toEqual([t('picks.saved'), t('picks.none'), t('picks.none')]);
     await expect.element(page.getByText('18:00')).toBeVisible();
   });
 
@@ -201,19 +205,18 @@ describe('making a pick', () => {
     await show(daysWith(missing));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    await press(t('result.moreGoals', { team: 'Croatia' }));
-    await expect.element(goalsOf('Croatia')).toHaveValue('0');
+    await pressWithoutTime(t('result.moreGoals', { team: 'Croatia' }));
     await act(async () => vi.advanceTimersByTimeAsync(399));
-    await expect.element(said(t('picks.none'))).toBeVisible();
+    expect(states()).toEqual([t('picks.none')]);
     await act(async () => vi.advanceTimersByTimeAsync(1));
-    await expect.element(said(t('picks.saving'))).toBeVisible();
+    expect(states()).toEqual([t('picks.saving')]);
 
     await act(async () => resolve({ home: 0, away: 0, updatedAt: secondsLater(1) }));
-    await expect.element(said(t('picks.saved'))).toBeVisible();
-    await press(t('result.moreGoals', { team: 'Croatia' }));
-    await expect.element(goalsOf('Croatia')).toHaveValue('1');
+    expect(states()).toEqual([t('picks.saved')]);
+    await pressWithoutTime(t('result.moreGoals', { team: 'Croatia' }));
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
-    await expect.element(said(t('picks.saved'))).toBeVisible();
+    expect(states()).toEqual([t('picks.saved')]);
+    expect(bodies()).toEqual(['0-0', '1-0']);
   });
 
   it('does not count as made until it is saved, and says that it is tried again', async () => {
