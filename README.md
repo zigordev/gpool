@@ -424,6 +424,8 @@ A new queue is one more name in `src/queues.ts`. The migrate job makes every que
 
 pg-boss sends the metrics of its queues too, among them `pgboss.queue.jobs`, the number of jobs by state. Platform's alert [Jobs are waiting](https://github.com/zigordev/platform/blob/main/docs/runbooks/jobs-are-waiting.md) reads that one for every app.
 
+A whole tournament checks all of this. `tournament.db.test.ts`, next to the queue, plays one with 48 teams and 104 matches in nine rounds. Dice make up its scores and its picks, and they always start from the same number, so every run plays the same tournament. The results go in as the keeper would send them, and the queue counts them. After each round, the test compares the standings of 25 people, in one pool for each ready-made set, with a second count that it writes in SQL. Then it counts every match once more, counts them all in another order, and removes every result. After a change to how points are counted, another number in `diceFrom()` plays another tournament.
+
 ### The invite link
 
 Every pool has one, such as `/join?code=K7QP-4DXM`, as [record 0006](docs/adr/0006-a-pool-has-one-invite-link-that-shows-the-pool.md) says. Every member sees it on the page Members, and may pass it on.

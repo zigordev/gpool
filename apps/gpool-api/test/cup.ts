@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { App } from '../src/app.ts';
 import { seasons } from '../src/db/schema.ts';
 import type { Match } from '../src/features/matches/schemas.ts';
-import type { RoundKind } from '../src/features/seasons/formats.ts';
+import type { RoundKind, Tournament } from '../src/features/seasons/formats.ts';
 import { lockSeason } from '../src/features/seasons/lock.ts';
 import type { SeasonDetail } from '../src/features/seasons/schemas.ts';
 import type { Team } from '../src/features/teams/schemas.ts';
@@ -25,16 +25,22 @@ export interface NewMatch {
   readonly awayTeamId: string | null;
 }
 
-export interface Cup {
+export interface Cup<Name extends string = CupTeam> {
   readonly season: SeasonDetail;
-  readonly team: (name: CupTeam) => Team;
+  readonly team: (name: Name) => Team;
   readonly round: (kind: RoundKind, position?: number) => string;
   readonly planned: (
     roundId: string,
-    teams: readonly [CupTeam | null, CupTeam | null],
+    teams: readonly [Name | null, Name | null],
     kickOff: string
   ) => NewMatch;
   readonly save: (...matches: NewMatch[]) => Promise<Match[]>;
+}
+
+export interface NewCup<Name extends string> {
+  readonly name: string;
+  readonly size: Tournament['teams'];
+  readonly groups: Readonly<Record<string, readonly Name[]>>;
 }
 
 interface Pair {
@@ -63,12 +69,15 @@ async function answer<T>(calling: ReturnType<Call>, status: number): Promise<T> 
   return response.json() as T;
 }
 
-export async function addCup(keeper: Call, name = '2028'): Promise<Cup> {
+export async function addCupWith<Name extends string>(
+  keeper: Call,
+  { name, size, groups }: NewCup<Name>
+): Promise<Cup<Name>> {
   const season = await answer<SeasonDetail>(
     keeper('POST', '/api/v1/seasons', {
       competitionNames: { en: `Test Cup ${name}`, es: `Copa de prueba ${name}` },
       name,
-      format: { teams: 16, thirdPlace: true },
+      format: { teams: size, thirdPlace: true },
     }),
     201
   );
@@ -85,7 +94,7 @@ export async function addCup(keeper: Call, name = '2028'): Promise<Cup> {
     201
   );
 
-  function team(name: CupTeam): Team {
+  function team(name: Name): Team {
     return items.find(({ names }) => names.en === name) as Team;
   }
 
@@ -111,6 +120,10 @@ export async function addCup(keeper: Call, name = '2028'): Promise<Cup> {
         )
       ).items,
   };
+}
+
+export function addCup(keeper: Call, name = '2028'): Promise<Cup> {
+  return addCupWith(keeper, { name, size: 16, groups });
 }
 
 export async function whileSeasonChanges(
