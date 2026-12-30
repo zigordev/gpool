@@ -124,6 +124,7 @@ describe('POST /api/v1/pools', () => {
       inviteCode: expect.stringMatching(/^[2-9b-z]{8}$/),
       joining: 'at_once',
       requestCount: 0,
+      missingPicks: 0,
       memberId: expect.any(String),
       role: 'admin',
       joinedAt: pool.createdAt,

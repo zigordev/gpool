@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { officeRound, officeRounds } from '../../test/picks.ts';
 import {
   askers,
   classic,
@@ -20,6 +21,8 @@ import {
   nextAdminOf,
   requestsOf,
   requirePool,
+  roundOf,
+  roundsOf,
   ruleSets,
   rulesOf,
   signedInPools,
@@ -176,6 +179,28 @@ describe('the standings', () => {
 
     answer = { status: 503, body: {} };
     await expect(standingsOf(office.id)).rejects.toThrow('the API answered 503 for the standings');
+  });
+});
+
+describe('the rounds of a pool', () => {
+  it('are all that the API lists, and never none while it cannot say', async () => {
+    answer = { status: 200, body: { items: officeRounds } };
+    expect(await roundsOf(office.id)).toEqual(officeRounds);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/rounds`]);
+
+    answer = { status: 503, body: {} };
+    await expect(roundsOf(office.id)).rejects.toThrow('the API answered 503 for the rounds');
+  });
+
+  it('come one by one with their matches', async () => {
+    answer = { status: 200, body: officeRound };
+    expect(await roundOf(office.id, officeRound.id)).toEqual(officeRound);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/rounds/${officeRound.id}`]);
+
+    answer = { status: 503, body: {} };
+    await expect(roundOf(office.id, officeRound.id)).rejects.toThrow(
+      'the API answered 503 for the round'
+    );
   });
 });
 

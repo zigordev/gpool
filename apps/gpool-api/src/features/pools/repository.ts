@@ -17,6 +17,7 @@ import {
 } from '../../db/schema.ts';
 import { rememberLanguage } from '../account/email-settings.ts';
 import { roundsOfSeason } from '../matches/repository.ts';
+import { currentRound, missingPicks } from '../picks/open.ts';
 import { readyMade } from '../rules/ready-made.ts';
 import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
@@ -69,6 +70,7 @@ function poolRows(db: Database) {
       inviteCode: pools.inviteCode,
       joining: pools.joining,
       requestCount: db.$count(poolRequests, eq(poolRequests.poolId, pools.id)),
+      missingPicks: missingPicks(db, currentRound(db, pools.seasonId)),
       memberId: poolMembers.id,
       role: poolMembers.role,
       joinedAt: poolMembers.createdAt,

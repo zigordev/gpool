@@ -152,15 +152,21 @@ describe('the points of a match', () => {
     const stream = await openStream(headers);
 
     await saveResult(keeper, matchId, '2-1');
-    const [news] = await heard(stream, 1);
+    const news = await heard(stream, 2);
 
-    expect(JSON.parse(news as string)).toEqual({
-      channel: `pool:${pool.id}`,
-      changes: [{ type: 'standings.updated', id: pool.id }],
-    });
+    expect(news.map((text) => JSON.parse(text) as unknown)).toEqual([
+      {
+        channel: `season:${cup.season.id}`,
+        changes: [{ type: 'season.updated', id: cup.season.id }],
+      },
+      {
+        channel: `pool:${pool.id}`,
+        changes: [{ type: 'standings.updated', id: pool.id }],
+      },
+    ]);
     expect(await runsOf(matchId, 1)).toEqual([expect.objectContaining({ pools: 1, changed: 0 })]);
     await untilQuiet();
-    expect(stream.news()).toHaveLength(1);
+    expect(stream.news()).toHaveLength(2);
   });
 
   it('come to a pool that fails with a later try, hold no other pool back, and only the last failure is an error', async () => {

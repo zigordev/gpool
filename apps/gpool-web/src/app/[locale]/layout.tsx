@@ -87,11 +87,12 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
                     </LinkButton>
                     {inPools ? (
                       <PoolSwitcher
-                        pools={pools.map(({ shortId, name, season, role }) => ({
+                        pools={pools.map(({ shortId, name, season, role, missingPicks }) => ({
                           shortId,
                           name,
                           competition: titleOf(season, locale),
                           admin: role === 'admin',
+                          missingPicks,
                         }))}
                       />
                     ) : null}
@@ -131,9 +132,10 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             nav={
               inPools ? (
                 <Navigation
-                  ownPools={pools.map(({ shortId, requestCount }) => ({
+                  ownPools={pools.map(({ shortId, requestCount, missingPicks }) => ({
                     shortId,
                     requestCount,
+                    missingPicks,
                   }))}
                   open={sideNavOpen(jar.get(sideNavCookie)?.value)}
                 />

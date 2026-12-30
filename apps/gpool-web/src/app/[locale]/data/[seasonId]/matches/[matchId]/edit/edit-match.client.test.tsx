@@ -154,6 +154,44 @@ describe('editing a match', () => {
     );
   });
 
+  it('warns that other teams delete the picks, and not when the two only swap sides', async () => {
+    const [italy, malta] = [
+      { id: 'italy', name: 'Italy' },
+      { id: 'malta', name: 'Malta' },
+    ] as const;
+    const picked = { ...openerDetail, pickCount: 12 };
+    await render(<EditMatch seasonId={euro.id} match={picked} teams={[...teams, italy, malta]} />);
+    const warning = page.getByText(t('matchForm.picksGo', { count: 12 }));
+    await expect.element(home).toHaveTextContent('Spain');
+    await expect.element(warning).not.toBeInTheDocument();
+
+    await choose(away, 'Italy');
+    await expect.element(warning).toBeVisible();
+    await choose(home, 'Malta');
+    await expect.element(warning).toBeVisible();
+
+    await choose(home, 'Portugal');
+    await choose(away, 'Spain');
+    await expect.element(warning).not.toBeInTheDocument();
+  });
+
+  it('warns of nothing while nobody has picked', async () => {
+    await render(
+      <EditMatch
+        seasonId={euro.id}
+        match={openerDetail}
+        teams={[...teams, { id: 'italy', name: 'Italy' }]}
+      />
+    );
+
+    await choose(away, 'Italy');
+
+    await expect.element(away).toHaveTextContent('Italy');
+    await expect
+      .element(page.getByText(t('matchForm.picksGo', { count: 0 })))
+      .not.toBeInTheDocument();
+  });
+
   it('asks for two different teams, and for a group match for both', async () => {
     await render(opener);
     await userEvent.click(home);
@@ -197,23 +235,34 @@ describe('editing a match', () => {
 });
 
 describe('removing a match', () => {
-  const remove = (
-    <RemoveMatch
-      seasonId={euro.id}
-      roundId={matchday.id}
-      matchId={openerDetail.id}
-      title="Spain – Portugal"
-    />
-  );
+  const match = 'Spain – Portugal';
 
-  it('names it, removes it and goes back to its round', async () => {
-    api.remove.mockResolvedValue(undefined);
-    await render(remove);
+  function removeWith(pickCount: number) {
+    return (
+      <RemoveMatch
+        seasonId={euro.id}
+        roundId={matchday.id}
+        matchId={openerDetail.id}
+        title={match}
+        pickCount={pickCount}
+      />
+    );
+  }
+
+  it.each([0, 1, 12])('names it with its %i picks', async (count) => {
+    await render(removeWith(count));
 
     await userEvent.click(page.getByRole('button', { name: t('matchForm.remove') }));
-    await expect
-      .element(page.getByText(t('matchForm.removeQuestion', { match: 'Spain – Portugal' })))
-      .toBeVisible();
+
+    const question = t('matchForm.removeQuestion', { match, count });
+    await expect.element(page.getByText(question, { exact: true })).toBeVisible();
+  });
+
+  it('removes it and goes back to its round', async () => {
+    api.remove.mockResolvedValue(undefined);
+    await render(removeWith(0));
+
+    await userEvent.click(page.getByRole('button', { name: t('matchForm.remove') }));
     await userEvent.click(page.getByRole('button', { name: t('matchForm.removeForGood') }));
 
     await vi.waitFor(() =>
@@ -228,7 +277,7 @@ describe('removing a match', () => {
     [new Error('offline'), 'matchForm.removeFailed'],
   ] as const)('says why the match stays: %o', async (error, text) => {
     api.remove.mockRejectedValueOnce(error);
-    await render(remove);
+    await render(removeWith(0));
 
     await userEvent.click(page.getByRole('button', { name: t('matchForm.remove') }));
     await userEvent.click(page.getByRole('button', { name: t('matchForm.removeForGood') }));

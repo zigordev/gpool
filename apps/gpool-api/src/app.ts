@@ -13,6 +13,7 @@ import { poolEmailQueue } from './features/invitations/mail.ts';
 import { invitations } from './features/invitations/routes.ts';
 import { matches } from './features/matches/routes.ts';
 import { members } from './features/members/routes.ts';
+import { picks } from './features/picks/routes.ts';
 import { players } from './features/players/routes.ts';
 import { leaveEveryPool, logLeaving } from './features/pools/leaving.ts';
 import { pools } from './features/pools/routes.ts';
@@ -71,6 +72,7 @@ export async function buildApp(options: AppOptions) {
         },
         { name: 'results', description: 'The result of each match, for the keeper' },
         { name: 'pools', description: 'The pools of the person who is signed in' },
+        { name: 'picks', description: 'What the person who is signed in picks in a pool' },
         { name: 'invitations', description: 'The invite links of the pools' },
       ],
     },
@@ -144,6 +146,7 @@ export async function buildApp(options: AppOptions) {
   await app.register(pools, { prefix: '/api/v1', db });
   await app.register(rules, { prefix: '/api/v1', db });
   await app.register(standings, { prefix: '/api/v1/pools/:poolId', db });
+  await app.register(picks, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(members, { prefix: '/api/v1', db, queue });
   await app.register(invitations, {
     prefix: '/api/v1',

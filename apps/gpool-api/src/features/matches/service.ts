@@ -111,7 +111,13 @@ export function matchesService(repository: MatchesRepository) {
       throw missingMatch(matchId);
     }
     const { id, kind, position, seasonId, stage } = place;
-    return { ...toMatch(row), seasonId, stage, round: { id, kind, position } };
+    return {
+      ...toMatch(row),
+      seasonId,
+      stage,
+      round: { id, kind, position },
+      pickCount: await repository.picksOf(matchId),
+    };
   }
 
   return {

@@ -1,0 +1,20 @@
+.teams {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.teams legend {
+  padding: 0;
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding-block-start: var(--ds-space-2);
+  overflow-wrap: anywhere;
+}

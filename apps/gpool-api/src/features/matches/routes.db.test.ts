@@ -308,6 +308,7 @@ describe('PATCH /api/v1/matches/{matchId}', () => {
       seasonId: cup.season.id,
       stage: 'knockout',
       round: { id: final, kind: 'final', position: 4 },
+      pickCount: 0,
     });
     expect([home, away, emptied].map((answer) => teamsOf(answer.json() as Match))).toEqual([
       'Spain - ?',

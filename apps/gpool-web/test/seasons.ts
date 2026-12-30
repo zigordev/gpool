@@ -188,6 +188,7 @@ function detailOf(match: Match, { kind, position, stage }: Omit<RoundDetail, 'ma
     seasonId: euro.id,
     stage,
     round: { id: match.roundId, kind, position },
+    pickCount: 0,
   } satisfies MatchDetail;
 }
 

@@ -1,7 +1,7 @@
 import type { Database } from '@zigordev/events';
 import { notifyChange, type SqlExecutor } from '@zigordev/live/server';
 import { eq } from 'drizzle-orm';
-import { poolMembers } from '../../db/schema.ts';
+import { poolMembers, pools } from '../../db/schema.ts';
 import { adminsOf } from './membership.ts';
 
 export type PoolNews =
@@ -15,22 +15,23 @@ export type PoolNews =
   | 'member.left'
   | 'request.created'
   | 'request.gone'
+  | 'picks.updated'
   | 'standings.updated';
 
 export function personChannel(userId: string): string {
   return `person:${userId}`;
 }
 
-function poolChannel(poolId: string): string {
+export function poolChannel(poolId: string): string {
   return `pool:${poolId}`;
 }
 
-export async function poolChannelsOf(db: Database, userId: string): Promise<string[]> {
-  const memberships = await db
-    .select({ poolId: poolMembers.poolId })
+export async function followedBy(db: Database, userId: string) {
+  return db
+    .select({ poolId: pools.id, seasonId: pools.seasonId })
     .from(poolMembers)
+    .innerJoin(pools, eq(pools.id, poolMembers.poolId))
     .where(eq(poolMembers.userId, userId));
-  return memberships.map(({ poolId }) => poolChannel(poolId));
 }
 
 export async function tellPerson(

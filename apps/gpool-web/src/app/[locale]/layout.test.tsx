@@ -153,6 +153,7 @@ describe('the root layout', () => {
     expect(html).toMatch(/<nav [^>]*class="ds-side-nav" data-state="closed">/);
     expect(html.match(/aria-current="page"[^>]* href="\/p\/k7qp4dxm"/g)).toHaveLength(2);
     expect(html.match(/<span class="ds-badge [^>]+>2<\/span>/g)).toHaveLength(2);
+    expect(html.match(/<span class="ds-badge [^>]+>3<\/span>/g)).toHaveLength(2);
   });
 
   it('leaves the places out on a page of no pool', async () => {

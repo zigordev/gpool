@@ -52,13 +52,25 @@ export function hoursAgo(hours: number): string {
   return new Date(Date.now() - hours * 3_600_000).toISOString();
 }
 
-export async function addPlayedMatch(
+export function inHours(hours: number): string {
+  return hoursAgo(-hours);
+}
+
+export async function addMatch(
   cup: Cup,
+  kickOff: string,
   roundId = cup.round('matchday'),
   teams: readonly [CupTeam, CupTeam] = ['Spain', 'Croatia']
+): Promise<Match> {
+  const [match] = await cup.save(cup.planned(roundId, teams, kickOff));
+  return match as Match;
+}
+
+export async function addPlayedMatch(
+  cup: Cup,
+  ...where: [roundId?: string, teams?: readonly [CupTeam, CupTeam]]
 ): Promise<string> {
-  const [match] = await cup.save(cup.planned(roundId, teams, hoursAgo(3)));
-  return match?.id as string;
+  return (await addMatch(cup, hoursAgo(3), ...where)).id;
 }
 
 async function answer<T>(calling: ReturnType<Call>, status: number): Promise<T> {

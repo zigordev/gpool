@@ -27,6 +27,10 @@ export const matchDetailSchema = matchSchema.extend({
     kind: z.enum(roundKinds),
     position: z.int().positive().describe('Its place in the stage, from 1'),
   }),
+  pickCount: z
+    .int()
+    .nonnegative()
+    .describe('How many picks of its score the pools hold, whoever made them'),
 });
 
 export type MatchDetail = z.output<typeof matchDetailSchema>;
