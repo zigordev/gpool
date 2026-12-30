@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
 import { existsSync } from 'node:fs';
-import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import {
   type AddressInfo,
@@ -9,6 +9,7 @@ import {
   type Server as TcpServer,
 } from 'node:net';
 import { join } from 'node:path';
+import { json } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import {
@@ -25,6 +26,7 @@ import {
   type PoolMember,
   poolPath,
 } from '../src/lib/pools.ts';
+import type { Score } from '../src/lib/results.ts';
 import {
   type MatchesReading,
   matchPath,
@@ -33,6 +35,15 @@ import {
   type TeamsReading,
   teamPath,
 } from '../src/lib/seasons.ts';
+import {
+  alsoTonight,
+  croatia,
+  familyRounds,
+  hungary,
+  officeNextRound,
+  officeRound,
+  officeRounds,
+} from '../test/picks.ts';
 import {
   askers,
   classic,
@@ -143,13 +154,18 @@ const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${office.id}/requests`, { items: askers }],
   [`/api/v1/pools/${office.id}/rules`, classic],
   [`/api/v1/pools/${office.id}/standings`, officeStandings],
+  [`/api/v1/pools/${office.id}/rounds`, { items: officeRounds }],
+  [`/api/v1/pools/${office.id}/rounds/${officeRound.id}`, officeRound],
+  [`/api/v1/pools/${office.id}/rounds/${officeNextRound.id}`, officeNextRound],
   [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
   [`/api/v1/pools/${family.id}/rules`, fourThreeTwo],
   [`/api/v1/pools/${family.id}/standings`, noStandings],
+  [`/api/v1/pools/${family.id}/rounds`, { items: familyRounds }],
 ]);
 
 const onePool = /^\/api\/v1\/pools\/[^/]+$/;
+const picksOfOffice = `/api/v1/pools/${office.id}/score-picks/`;
 
 const invitations = new Map<string, Invitation>([
   [office.inviteCode, toOffice],
@@ -190,6 +206,8 @@ const visits: readonly Visit[] = [
   { path: memberPath(office.shortId, ben.id), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/matches'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/picks'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/picks?round=3'), as: 'person', status: 200 },
+  { path: poolPath(family.shortId, '/picks'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings?view=round'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/standings'), as: 'person', status: 200 },
@@ -224,6 +242,7 @@ function addressIn(locale: (typeof locales)[number], path: string): string {
 const schemes = ['light', 'dark'] as const;
 
 const streams = new Set<ServerResponse>();
+const savedPicks: string[] = [];
 let seasons = [euro, league];
 let pools = [office, family];
 
@@ -253,6 +272,17 @@ function closeStreams(): void {
 function answer(response: ServerResponse, body: unknown, status = 200): void {
   response.writeHead(status, { 'content-type': 'application/json' });
   response.end(JSON.stringify(body));
+}
+
+async function savePick(
+  request: IncomingMessage,
+  response: ServerResponse,
+  matchId: string
+): Promise<void> {
+  const body = (await json(request)) as Score;
+  savedPicks.push(JSON.stringify({ matchId, ...body }));
+  const updatedAt = new Date(Date.parse(officeRound.asOf) + savedPicks.length).toISOString();
+  answer(response, { matchId, home: body.home, away: body.away, updatedAt });
 }
 
 function standInApi(): Server {
@@ -295,6 +325,8 @@ function standInApi(): Server {
       answer(response, { items: newcomer ? [] : openSeasons });
     } else if (path === '/api/v1/rule-sets' && signedIn) {
       answer(response, { items: ruleSets });
+    } else if (path.startsWith(picksOfOffice) && request.method === 'PUT' && signedIn) {
+      void savePick(request, response, path.slice(picksOfOffice.length));
     } else if (forMembers.has(path) && request.method === 'DELETE' && signedIn) {
       forMembers.delete(path);
       response.writeHead(204);
@@ -750,6 +782,7 @@ describe('an invite link', () => {
           poolPath(office.shortId, '/members'),
           memberPath(office.shortId, ben.id),
           poolPath(family.shortId, '/rules'),
+          poolPath(office.shortId, '/picks'),
           poolPath(office.shortId, '/standings'),
           poolPath(office.shortId, '/standings?view=round'),
           '/pools/new',
@@ -777,7 +810,8 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      for (const place of ['', '/rules', '/members', '/history', '/standings'] as const) {
+      const places = ['', '/matches', '/picks', '/standings', '/rules', '/members', '/history'];
+      for (const place of places) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
         const response = await page.goto(address, { waitUntil: 'networkidle' });
 
@@ -882,6 +916,69 @@ describe('the members', () => {
       ).toEqual([]);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the picks', () => {
+  it('are saved with each press on a phone, and wait while there is no network, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const missing = (count: number) =>
+      page.getByRole('main').getByText(t('picks.missing', { count }));
+    const more = (team: string) =>
+      page.getByRole('button', { name: t('result.moreGoals', { team }), exact: true });
+    const said = (words: string) => page.getByRole('status').filter({ hasText: words });
+    async function check(): Promise<void> {
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+    }
+    try {
+      await page.goto(`${base}/es${poolPath(office.shortId, '/picks')}`, {
+        waitUntil: 'networkidle',
+      });
+      await missing(3).waitFor();
+
+      await more(hungary.names.es).click();
+      await missing(2).waitFor();
+      expect(await said(t('picks.saved')).count()).toBe(2);
+      expect(savedPicks.map((pick) => JSON.parse(pick))).toEqual([
+        {
+          matchId: alsoTonight.id,
+          homeTeamId: croatia.id,
+          awayTeamId: hungary.id,
+          home: 0,
+          away: 0,
+        },
+      ]);
+      await check();
+
+      await context.setOffline(true);
+      await more(hungary.names.es).click();
+      await said(t('picks.unsaved')).waitFor();
+      expect(savedPicks).toHaveLength(1);
+      await check();
+
+      await context.setOffline(false);
+      await said(t('picks.unsaved')).waitFor({ state: 'detached' });
+      await expect.poll(() => savedPicks.length).toBe(2);
+      expect(JSON.parse(savedPicks[1] ?? '')).toMatchObject({ home: 0, away: 1 });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      savedPicks.length = 0;
       await context.close();
     }
   });

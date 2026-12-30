@@ -34,6 +34,12 @@ export const poolSchema = z.object({
     .nonnegative()
     .nullable()
     .describe('How many people ask to join, for an admin of the pool only'),
+  missingPicks: z
+    .int()
+    .nonnegative()
+    .describe(
+      'How many matches of the current round take a pick that the person who asks has not made yet'
+    ),
   memberId: z
     .uuid()
     .describe('Names the person who asks in this pool, as in the list of its members'),

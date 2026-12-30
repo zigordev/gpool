@@ -1,7 +1,8 @@
 import type { Database } from '@zigordev/events';
 import { and, asc, eq, exists, inArray, lt, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { matches, results, rounds, seasons, stages, teams } from '../../db/schema.ts';
+import { matches, results, rounds, scorePicks, seasons, stages, teams } from '../../db/schema.ts';
+import { fitPicksToTeams } from '../picks/teams.ts';
 import { announceSeason } from '../seasons/live.ts';
 import { lockSeason } from '../seasons/lock.ts';
 import { toTeam } from '../teams/service.ts';
@@ -10,8 +11,8 @@ import type { PlannedMatch } from './rules.ts';
 
 export const hoursUntilResult = 2;
 
-const home = alias(teams, 'home_team');
-const away = alias(teams, 'away_team');
+export const homeTeams = alias(teams, 'home_team');
+export const awayTeams = alias(teams, 'away_team');
 
 function resultOf(db: Database) {
   return db.select({ id: results.id }).from(results).where(eq(results.matchId, matches.id));
@@ -34,10 +35,10 @@ export function lacksResult(db: Database) {
 
 export function matchRows(db: Database) {
   return db
-    .select({ match: matches, home, away, result: results })
+    .select({ match: matches, home: homeTeams, away: awayTeams, result: results })
     .from(matches)
-    .leftJoin(home, eq(home.id, matches.homeTeamId))
-    .leftJoin(away, eq(away.id, matches.awayTeamId))
+    .leftJoin(homeTeams, eq(homeTeams.id, matches.homeTeamId))
+    .leftJoin(awayTeams, eq(awayTeams.id, matches.awayTeamId))
     .leftJoin(results, eq(results.matchId, matches.id));
 }
 
@@ -102,6 +103,9 @@ export function matchesRepository(db: Database) {
       const [match] = await matchRows(db).where(eq(matches.id, matchId));
       return match;
     },
+    async picksOf(matchId: string): Promise<number> {
+      return db.$count(scorePicks, eq(scorePicks.matchId, matchId));
+    },
     async write(
       seasonId: string,
       decide: (season: SeasonSoFar) => readonly PlannedMatch[]
@@ -112,11 +116,13 @@ export function matchesRepository(db: Database) {
         if (season === undefined) {
           return undefined;
         }
+        const teamsBefore = new Map(season.matches.map((match) => [match.id, match]));
         const ids: string[] = [];
         const added: (typeof matches.$inferInsert)[] = [];
         for (const { id, roundId, homeTeamId, awayTeamId, kickOff } of decide(season)) {
           const values = { roundId, homeTeamId, awayTeamId, kickOff: new Date(kickOff) };
-          if (id === null) {
+          const before = id === null ? undefined : teamsBefore.get(id);
+          if (id === null || before === undefined) {
             added.push(values);
           } else {
             ids.push(id);
@@ -124,6 +130,7 @@ export function matchesRepository(db: Database) {
               .update(matches)
               .set({ ...values, updatedAt: sql`now()` })
               .where(eq(matches.id, id));
+            await fitPicksToTeams(tx, { matchId: id, before, after: values });
           }
         }
         if (added.length > 0) {

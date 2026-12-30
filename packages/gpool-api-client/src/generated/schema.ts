@@ -399,6 +399,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pools/{poolId}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPoolRounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pools/{poolId}/rounds/{roundId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPoolRound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pools/{poolId}/score-picks/{matchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveScorePick"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pools/{poolId}/members/{memberId}": {
         parameters: {
             query?: never;
@@ -2981,6 +3029,7 @@ export interface operations {
                             kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
                             position: number;
                         };
+                        pickCount: number;
                     };
                 };
             };
@@ -3234,6 +3283,7 @@ export interface operations {
                             kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
                             position: number;
                         };
+                        pickCount: number;
                     };
                 };
             };
@@ -3676,6 +3726,7 @@ export interface operations {
                             inviteCode: string;
                             joining: "at_once" | "after_approval";
                             requestCount: number | null;
+                            missingPicks: number;
                             memberId: string;
                             role: "admin" | "member";
                             joinedAt: string;
@@ -3768,6 +3819,7 @@ export interface operations {
                         inviteCode: string;
                         joining: "at_once" | "after_approval";
                         requestCount: number | null;
+                        missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
                         joinedAt: string;
@@ -3868,6 +3920,7 @@ export interface operations {
                         inviteCode: string;
                         joining: "at_once" | "after_approval";
                         requestCount: number | null;
+                        missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
                         joinedAt: string;
@@ -3974,6 +4027,7 @@ export interface operations {
                         inviteCode: string;
                         joining: "at_once" | "after_approval";
                         requestCount: number | null;
+                        missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
                         joinedAt: string;
@@ -4666,6 +4720,312 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listPoolRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                            position: number;
+                            stage: "table" | "knockout";
+                            current: boolean;
+                            openMatches: number;
+                            missingPicks: number;
+                        }[];
+                        nextCursor?: string;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getPoolRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        kind: "matchday" | "round_of_32" | "round_of_16" | "quarter_finals" | "semi_finals" | "third_place" | "final";
+                        position: number;
+                        stage: "table" | "knockout";
+                        current: boolean;
+                        openMatches: number;
+                        missingPicks: number;
+                        asOf: string;
+                        matches: {
+                            id: string;
+                            kickOff: string;
+                            homeTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            awayTeam: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            } | null;
+                            locksAt: string;
+                            open: boolean;
+                            pick: {
+                                home: number;
+                                away: number;
+                                updatedAt: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    saveScorePick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    home: number;
+                    away: number;
+                    homeTeamId: string;
+                    awayTeamId: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        home: number;
+                        away: number;
+                        updatedAt: string;
+                        matchId: string;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

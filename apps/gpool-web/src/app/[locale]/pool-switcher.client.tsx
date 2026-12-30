@@ -11,6 +11,7 @@ export interface ListedPool {
   readonly name: string;
   readonly competition: string;
   readonly admin: boolean;
+  readonly missingPicks: number;
 }
 
 export interface PoolSwitcherProps {
@@ -23,16 +24,20 @@ function link({ href }: PageLink) {
 
 export function PoolSwitcher({ pools }: PoolSwitcherProps) {
   const t = useTranslations('pools');
+  const picks = useTranslations('picks');
   const current = shortIdIn(usePathname());
   return (
     <GroupSwitcher
       label={t('switch')}
       title={t('title')}
       closeLabel={t('close')}
-      groups={pools.map(({ shortId, name, competition, admin }) => ({
+      groups={pools.map(({ shortId, name, competition, admin, missingPicks }) => ({
         href: poolPath(shortId),
         label: name,
-        detail: competition,
+        detail:
+          missingPicks === 0
+            ? competition
+            : `${competition} · ${picks('missing', { count: missingPicks })}`,
         ...(admin ? { status: { label: t('admin') } } : {}),
       }))}
       current={current === undefined ? '' : poolPath(current)}

@@ -10,6 +10,8 @@ import {
   type PoolChangesPage,
   type PoolMember,
   type PoolRequest,
+  type PoolRound,
+  type PoolRoundDetail,
   poolPath,
   type RuleSet,
   type Rules,
@@ -85,6 +87,18 @@ export async function standingsOf(poolId: string): Promise<Standings> {
   const api = await serverApi();
   const params = { path: { poolId } };
   return found(await api.GET('/api/v1/pools/{poolId}/standings', { params }), 'the standings');
+}
+
+export async function roundsOf(poolId: string): Promise<PoolRound[]> {
+  const api = await serverApi();
+  const params = { path: { poolId } };
+  return found(await api.GET('/api/v1/pools/{poolId}/rounds', { params }), 'the rounds').items;
+}
+
+export async function roundOf(poolId: string, roundId: string): Promise<PoolRoundDetail> {
+  const api = await serverApi();
+  const params = { path: { poolId, roundId } };
+  return found(await api.GET('/api/v1/pools/{poolId}/rounds/{roundId}', { params }), 'the round');
 }
 
 async function pageOfMembers(poolId: string, query: PageQuery) {

@@ -9,6 +9,7 @@ import { poolPath, shortIdIn } from '../../lib/pools.ts';
 export interface OwnPool {
   readonly shortId: string;
   readonly requestCount: number | null;
+  readonly missingPicks: number;
 }
 
 export interface NavigationProps {
@@ -23,13 +24,14 @@ function link(place: Place) {
 export function Navigation({ ownPools, open }: NavigationProps) {
   const t = useTranslations('nav');
   const pools = useTranslations('pools');
+  const picks = useTranslations('picks');
   const pathname = usePathname();
   const current = shortIdIn(pathname);
   const pool = ownPools.find(({ shortId }) => shortId === current);
   if (pool === undefined) {
     return null;
   }
-  const { shortId, requestCount } = pool;
+  const { shortId, requestCount, missingPicks } = pool;
   const badge =
     requestCount === null
       ? undefined
@@ -37,7 +39,12 @@ export function Navigation({ ownPools, open }: NavigationProps) {
   const own: Place = { href: poolPath(shortId), label: t('pool'), icon: 'users' };
   const places: readonly Place[] = [
     { href: poolPath(shortId, '/matches'), label: t('matches'), icon: 'calendar-days' },
-    { href: poolPath(shortId, '/picks'), label: t('picks'), icon: 'list-checks' },
+    {
+      href: poolPath(shortId, '/picks'),
+      label: t('picks'),
+      icon: 'list-checks',
+      badge: { count: missingPicks, label: picks('missing', { count: missingPicks }) },
+    },
     { href: poolPath(shortId, '/standings'), label: t('standings'), icon: 'trophy' },
   ];
   const members: Place = {

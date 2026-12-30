@@ -59,6 +59,7 @@ function toPool(row: PoolRow): Pool {
     inviteCode: row.inviteCode,
     joining: row.joining,
     requestCount: row.role === 'admin' ? row.requestCount : null,
+    missingPicks: row.missingPicks,
     memberId: row.memberId,
     role: row.role,
     joinedAt: row.joinedAt.toISOString(),

@@ -1,9 +1,10 @@
 'use client';
 
+import type { ChangeMessage } from '@zigordev/live';
 import { useLiveUpdates } from '@zigordev/live/react';
 import { useToast } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef } from 'react';
 import { useRouter } from '../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../lib/browser-api.ts';
@@ -11,14 +12,27 @@ import type { Pool } from '../../../../lib/pools.ts';
 
 export interface LivePoolProps {
   readonly pool: Pick<Pool, 'id' | 'name'>;
+  readonly children?: ReactNode;
 }
 
-export function LivePool({ pool }: LivePoolProps) {
+type Refresh = () => void;
+
+const PoolRefresh = createContext<Refresh>(() => undefined);
+const calmMs = 1_500;
+
+export function usePoolRefresh(): Refresh {
+  return useContext(PoolRefresh);
+}
+
+export function LivePool({ pool, children }: LivePoolProps) {
   const t = useTranslations('leaving');
   const router = useRouter();
   const toast = useToast();
   const read = browserApi.useMutation('get', '/api/v1/pools/{poolId}');
   const out = useRef(false);
+  const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(calm.current), []);
 
   function leadOut() {
     if (!out.current) {
@@ -29,6 +43,7 @@ export function LivePool({ pool }: LivePoolProps) {
   }
 
   async function follow() {
+    clearTimeout(calm.current);
     try {
       await read.mutateAsync({ params: { path: { poolId: pool.id } } });
     } catch (error) {
@@ -43,6 +58,15 @@ export function LivePool({ pool }: LivePoolProps) {
     router.refresh();
   }
 
-  useLiveUpdates({ onChange: follow, onResync: follow });
-  return null;
+  function hear({ changes }: ChangeMessage) {
+    if (changes.every(({ type }) => type === 'picks.updated')) {
+      clearTimeout(calm.current);
+      calm.current = setTimeout(follow, calmMs);
+    } else {
+      void follow();
+    }
+  }
+
+  useLiveUpdates({ onChange: hear, onResync: follow });
+  return <PoolRefresh value={follow}>{children}</PoolRefresh>;
 }

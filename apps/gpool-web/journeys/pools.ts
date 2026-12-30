@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { Page } from 'playwright';
 import { textsIn } from '../test/texts.ts';
-import { type Person, site } from './support.ts';
+import { site } from './support.ts';
 
 const t = textsIn('en');
 
@@ -40,17 +40,17 @@ export async function addLeague(db: pg.Client, league: string): Promise<void> {
   );
 }
 
-export interface PlayedMatch {
+export interface AddedMatch {
   readonly seasonId: string;
   readonly matchId: string;
 }
 
-export async function addPlayedMatch(
+export async function addMatch(
   db: pg.Client,
   league: string,
   [home, away]: readonly [string, string]
-): Promise<PlayedMatch> {
-  const { rows } = await db.query<PlayedMatch>(
+): Promise<AddedMatch> {
+  const { rows } = await db.query<AddedMatch>(
     `WITH season AS (
       SELECT seasons.id FROM seasons JOIN competitions ON competitions.id = competition_id
       WHERE competitions.name_en = $1
@@ -60,26 +60,18 @@ export async function addPlayedMatch(
       INSERT INTO teams (season_id, name_en, name_es) SELECT id, $3, $3 FROM season RETURNING id
     )
     INSERT INTO matches (round_id, home_team_id, away_team_id, kick_off)
-    SELECT rounds.id, home.id, away.id, now() - interval '3 hours'
+    SELECT rounds.id, home.id, away.id, now() + interval '3 hours'
     FROM season JOIN stages ON season_id = season.id JOIN rounds ON stage_id = stages.id, home, away
     RETURNING id AS "matchId", (SELECT id FROM season) AS "seasonId"`,
     [league, home, away]
   );
-  return rows[0] as PlayedMatch;
+  return rows[0] as AddedMatch;
 }
 
-export async function pickScore(
-  db: pg.Client,
-  person: Person,
-  matchId: string,
-  [home, away]: readonly [number, number]
-): Promise<void> {
-  await db.query(
-    `INSERT INTO score_picks (member_id, match_id, home_goals, away_goals)
-    SELECT pool_members.id, $2, $3, $4
-    FROM pool_members JOIN users ON users.id = user_id WHERE email = $1`,
-    [person.email, matchId, home, away]
-  );
+export async function startMatch(db: pg.Client, matchId: string): Promise<void> {
+  await db.query("UPDATE matches SET kick_off = now() - interval '3 hours' WHERE id = $1", [
+    matchId,
+  ]);
 }
 
 export async function makePool(

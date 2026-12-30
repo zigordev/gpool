@@ -17,7 +17,10 @@ import styles from '../../../../../forms.module.css';
 
 export interface EditMatchProps {
   readonly seasonId: string;
-  readonly match: Pick<MatchDetail, 'id' | 'stage' | 'kickOff' | 'homeTeam' | 'awayTeam'>;
+  readonly match: Pick<
+    MatchDetail,
+    'id' | 'stage' | 'kickOff' | 'homeTeam' | 'awayTeam' | 'pickCount'
+  >;
   readonly teams: readonly { readonly id: string; readonly name: string }[];
 }
 
@@ -38,6 +41,8 @@ function EditMatchIn(props: EditMatchProps & { readonly timeZone: string }) {
   const [homeTeamId, setHomeTeamId] = useState(match.homeTeam?.id ?? open);
   const [awayTeamId, setAwayTeamId] = useState(match.awayTeam?.id ?? open);
   const [failure, setFailure] = useState<string | null>(null);
+  const teamsBefore = [match.homeTeam?.id, match.awayTeam?.id];
+  const hasOthers = [homeTeamId, awayTeamId].some((id) => !teamsBefore.includes(id));
   const starting = { kickOff: wallClockOf(match.kickOff, timeZone) };
   const {
     register,
@@ -102,6 +107,9 @@ function EditMatchIn(props: EditMatchProps & { readonly timeZone: string }) {
         value={awayTeamId}
         onValueChange={(chosen) => setAwayTeamId(chosen ?? open)}
       />
+      {hasOthers && match.pickCount > 0 ? (
+        <Alert tone="warning">{t('picksGo', { count: match.pickCount })}</Alert>
+      ) : null}
       <TextField
         label={t('kickOff')}
         description={t('kickOffHint', { zone: zoneName(timeZone, locale) })}
@@ -123,9 +131,10 @@ export interface RemoveMatchProps {
   readonly roundId: string;
   readonly matchId: string;
   readonly title: string;
+  readonly pickCount: number;
 }
 
-export function RemoveMatch({ seasonId, roundId, matchId, title }: RemoveMatchProps) {
+export function RemoveMatch({ seasonId, roundId, matchId, title, pickCount }: RemoveMatchProps) {
   const t = useTranslations('matchForm');
   const router = useRouter();
   const remove = browserApi.useMutation('delete', '/api/v1/matches/{matchId}');
@@ -140,7 +149,7 @@ export function RemoveMatch({ seasonId, roundId, matchId, title }: RemoveMatchPr
     <AskFirst
       texts={{
         start: t('remove'),
-        question: t('removeQuestion', { match: title }),
+        question: t('removeQuestion', { match: title, count: pickCount }),
         confirm: t('removeForGood'),
         keep: t('keep'),
         failed: t('removeFailed'),

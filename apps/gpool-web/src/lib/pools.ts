@@ -11,6 +11,11 @@ export type Invitation = AnswerOf<operations['listInvitations']>['items'][number
 export type RuleSet = AnswerOf<operations['listRuleSets']>['items'][number];
 export type Standings = AnswerOf<operations['getPoolStandings']>;
 export type Standing = Standings['members'][number];
+export type PoolRound = AnswerOf<operations['listPoolRounds']>['items'][number];
+export type PoolRoundDetail = AnswerOf<operations['getPoolRound']>;
+export type PickedMatch = PoolRoundDetail['matches'][number];
+export type ScorePick = NonNullable<PickedMatch['pick']>;
+export type SavedPick = AnswerOf<operations['saveScorePick']>;
 export type Rules = RuleSet['rules'];
 
 export const longestPoolName = 50;

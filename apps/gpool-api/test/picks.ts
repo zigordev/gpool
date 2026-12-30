@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import type { App } from '../src/app.ts';
 import { poolMembers, results, scorePicks } from '../src/db/schema.ts';
+import type { Match } from '../src/features/matches/schemas.ts';
 import type { Pool } from '../src/features/pools/schemas.ts';
 import type { Score } from '../src/features/scoring/match-scores.ts';
 import { idOf } from './pools.ts';
@@ -36,6 +37,19 @@ export async function pickScore(
 ): Promise<void> {
   const { home, away } = scoreOf(text);
   await db.insert(scorePicks).values({ memberId, matchId, homeGoals: home, awayGoals: away });
+}
+
+export function putPick(
+  person: Call,
+  { id }: Pick<Pool, 'id'>,
+  match: Pick<Match, 'id' | 'homeTeam' | 'awayTeam'>,
+  text: string
+): ReturnType<Call> {
+  return person('PUT', `/api/v1/pools/${id}/score-picks/${match.id}`, {
+    homeTeamId: match.homeTeam?.id,
+    awayTeamId: match.awayTeam?.id,
+    ...scoreOf(text),
+  });
 }
 
 export async function addResult(

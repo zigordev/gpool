@@ -153,8 +153,8 @@
     "adminMay": "Un admin puede hacer lo mismo que tú: dejar entrar a gente, sacarla y elegir quién es admin.",
     "tooManyAdmins": "Esta porra ya tiene todos los admins que puede tener.",
     "remove": "Sacar de la porra",
-    "removeQuestion": "¿Sacar a {name} de la porra? Podrá volver a pedir entrar.",
-    "removeQuestionAtOnce": "¿Sacar a {name} de la porra? El enlace de invitación le sigue sirviendo para entrar. Crea uno nuevo para que no vuelva.",
+    "removeQuestion": "¿Sacar a {name} de la porra? Se borran sus pronósticos y sus puntos. Podrá volver a pedir entrar.",
+    "removeQuestionAtOnce": "¿Sacar a {name} de la porra? Se borran sus pronósticos y sus puntos. El enlace de invitación le sigue sirviendo para entrar. Crea uno nuevo para que no vuelva.",
     "removeConfirm": "Sacar",
     "removeKeep": "Dejar en la porra",
     "gone": "{name} ya no está en la porra.",
@@ -168,9 +168,9 @@
   "leaving": {
     "none": "Ahora no estás en ninguna porra.",
     "start": "Salir de la porra",
-    "question": "¿Salir de {pool}? Para volver necesitas su enlace de invitación y que un admin te deje entrar.",
-    "questionAtOnce": "¿Salir de {pool}? Para volver necesitas su enlace de invitación.",
-    "passesOn": "¿Salir de {pool}? No hay más admins que tú, así que {name} pasa a serlo.",
+    "question": "¿Salir de {pool}? Se borran tus pronósticos y tus puntos de esta porra. Para volver necesitas su enlace de invitación y que un admin te deje entrar.",
+    "questionAtOnce": "¿Salir de {pool}? Se borran tus pronósticos y tus puntos de esta porra. Para volver necesitas su enlace de invitación.",
+    "passesOn": "¿Salir de {pool}? Se borran tus pronósticos y tus puntos de esta porra. No hay más admins que tú, así que {name} pasa a serlo.",
     "closes": "¿Salir de {pool}? No queda nadie más, así que se borra para siempre.",
     "closesAsked": "¿Salir de {pool}? No queda nadie más, así que se borra para siempre, y quien pidió entrar recibe un correo que dice que no.",
     "confirm": "Salir",
@@ -210,10 +210,27 @@
     "emptyTitle": "Aún no hay puntos",
     "emptyText": "La clasificación empieza con el primer resultado."
   },
+  "picks": {
+    "missing": "{count, plural, one {Falta un pronóstico} other {Faltan # pronósticos}}",
+    "complete": "Todos hechos",
+    "how": "Cada partido se cierra cuando empieza. Tus pronósticos se guardan solos.",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "none": "Sin pronóstico",
+    "saving": "Guardando",
+    "saved": "Guardado",
+    "unsaved": "Aún sin guardar. Se vuelve a intentar.",
+    "locked": "Cerrado",
+    "isLocked": "{match} ya está cerrado, así que tu último cambio no se ha guardado.",
+    "hasChanged": "{match} ha cambiado, así que tu último pronóstico no se ha guardado.",
+    "isLost": "Tu último pronóstico de {match} no se ha guardado. Vuelve a ponerlo.",
+    "rounds": "Otras rondas",
+    "emptyTitle": "Ahora no hay nada que pronosticar",
+    "emptyText": "Un partido sale aquí cuando se conocen sus dos equipos, y hasta que empieza."
+  },
   "places": {
     "emptyTitle": "Aún no hay nada aquí",
-    "matches": "Aquí saldrá cada ronda, con tus pronósticos y tus puntos.",
-    "picks": "Aquí irán tus pronósticos, con la hora a la que se cierra cada uno."
+    "matches": "Aquí saldrá cada ronda, con tus pronósticos y tus puntos."
   },
   "problems": {
     "wrongCredentials": "El correo o la contraseña no son correctos.",
@@ -273,7 +290,7 @@
     "leave": "Salir de Gpool",
     "signOut": "Cerrar la sesión",
     "delete": "Borrar mi cuenta",
-    "deleteAsked": "Revisa tu bandeja de entrada: un enlace borra tu cuenta.",
+    "deleteAsked": "Revisa tu bandeja de entrada: un enlace borra tu cuenta, con tus pronósticos y tus puntos de todas las porras.",
     "deleteFailed": "La petición ha fallado."
   },
   "data": {
@@ -377,8 +394,9 @@
     "teamsMet": "Estos equipos ya se han enfrentado en su grupo.",
     "teamBusy": "Uno de estos equipos ya tiene otro partido en esta ronda.",
     "sameTeam": "Elige dos equipos distintos.",
+    "picksGo": "{count, plural, one {Si guardas otros equipos, se borra el pronóstico de este partido.} other {Si guardas otros equipos, se borran los # pronósticos de este partido.}}",
     "remove": "Quitar este partido",
-    "removeQuestion": "¿Quitar {match} de esta temporada?",
+    "removeQuestion": "{count, plural, =0 {¿Quitar {match} de esta temporada?} one {¿Quitar {match} de esta temporada? Su pronóstico también se borra.} other {¿Quitar {match} de esta temporada? Sus # pronósticos también se borran.}}",
     "removeForGood": "Quitarlo",
     "keep": "Dejarlo",
     "removeFailed": "No se ha quitado nada. Vuelve a intentarlo en un momento."

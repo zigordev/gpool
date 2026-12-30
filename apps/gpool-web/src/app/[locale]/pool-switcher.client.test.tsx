@@ -20,12 +20,24 @@ afterEach(async () => {
 });
 
 const pools = [
-  { shortId: office.shortId, name: office.name, competition: 'Eurocopa 2028', admin: true },
-  { shortId: family.shortId, name: family.name, competition: 'Primera 2028-29', admin: false },
+  {
+    shortId: office.shortId,
+    name: office.name,
+    competition: 'Eurocopa 2028',
+    admin: true,
+    missingPicks: 3,
+  },
+  {
+    shortId: family.shortId,
+    name: family.name,
+    competition: 'Primera 2028-29',
+    admin: false,
+    missingPicks: 0,
+  },
 ];
 
 describe('the pool switcher', () => {
-  it('names the pool on show, and opens the others and the ways into a new one in a menu', async () => {
+  it('names the pool on show, and opens the others with their missing picks and the ways into a new one', async () => {
     await page.viewport(1280, 800);
     route.pathname = '/p/k7qp4dxm/picks';
     const t = textsIn('en');
@@ -37,7 +49,7 @@ describe('the pool switcher', () => {
     await expect.element(menu).toBeVisible();
     const items = menu.getByRole('menuitem').elements();
     expect(items.map((item) => `${item.textContent} ${item.getAttribute('href')}`)).toEqual([
-      `Office poolEurocopa 2028${t('pools.admin')} /p/k7qp4dxm`,
+      `Office poolEurocopa 2028 · ${t('picks.missing', { count: 3 })}${t('pools.admin')} /p/k7qp4dxm`,
       'La familia del domingoPrimera 2028-29 /p/m3t8wz2c',
       `${t('pools.join')} /pools/join`,
       `${t('pools.make')} /pools/new`,

@@ -22,7 +22,7 @@ afterEach(async () => {
 const ownPools = [office, family];
 
 describe('the main navigation', () => {
-  it("shows the pool's four places as a bar on a phone, with links of the router", async () => {
+  it("shows the pool's four places as a bar on a phone, with what waits in each and links of the router", async () => {
     await page.viewport(390, 844);
     route.pathname = '/p/k7qp4dxm/standings';
     const t = textsIn('en');
@@ -34,7 +34,7 @@ describe('the main navigation', () => {
     const links = nav.getByRole('link').elements();
     expect(links.map((link) => `${link.textContent} ${link.getAttribute('href')}`)).toEqual([
       `${t('nav.matches')} /p/k7qp4dxm/matches`,
-      `${t('nav.picks')} /p/k7qp4dxm/picks`,
+      `3${t('nav.picks')}${t('picks.missing', { count: 3 })} /p/k7qp4dxm/picks`,
       `${t('nav.standings')} /p/k7qp4dxm/standings`,
       `2${t('nav.pool')}${t('pools.asking', { count: 2 })} /p/k7qp4dxm`,
     ]);
@@ -61,6 +61,23 @@ describe('the main navigation', () => {
     await expect
       .element(nav.getByRole('link', { name: t('nav.matches') }))
       .not.toHaveAttribute('aria-current');
+  });
+
+  it('says how many picks are missing beside the page too, and shows no number once all are made', async () => {
+    await page.viewport(1280, 800);
+    route.pathname = '/p/k7qp4dxm';
+    const t = textsIn('en');
+    const picks = page.getByRole('link', { name: t('nav.picks') });
+
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
+    await expect.element(picks).toHaveAttribute('href', '/p/k7qp4dxm/picks');
+    await expect.element(picks).toHaveAccessibleDescription(t('picks.missing', { count: 3 }));
+    cleanup();
+
+    route.pathname = '/p/m3t8wz2c';
+    await render(<Navigation ownPools={ownPools} open={undefined} />);
+    await expect.element(picks).toBeVisible();
+    await expect.element(picks).not.toHaveAccessibleDescription();
   });
 
   it('gives an admin the members beside the page, with the number of people who ask to join', async () => {

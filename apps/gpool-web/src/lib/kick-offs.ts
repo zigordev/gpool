@@ -14,6 +14,23 @@ export const kickOffWithYear = {
   year: 'numeric',
 } as const satisfies DateTimeFormatOptions;
 
+export const timeFormat = {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+} as const satisfies DateTimeFormatOptions;
+
+export const dayFormat = {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+} as const satisfies DateTimeFormatOptions;
+
+export const dayWithYear = {
+  ...dayFormat,
+  year: 'numeric',
+} as const satisfies DateTimeFormatOptions;
+
 export function wallClockOf(moment: string | number, timeZone: string): string {
   const clock = new Intl.DateTimeFormat('sv-SE', {
     timeZone,

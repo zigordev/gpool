@@ -45,6 +45,7 @@ export default async function EditMatchPage({ params }: EditMatchPageProps) {
             roundId={match.round.id}
             matchId={match.id}
             title={title}
+            pickCount={match.pickCount}
           />
         </>
       ) : (

@@ -153,8 +153,8 @@
     "adminMay": "An admin can do the same as you: let people in, remove them, and choose who is an admin.",
     "tooManyAdmins": "This pool has as many admins as it can have.",
     "remove": "Remove from the pool",
-    "removeQuestion": "Remove {name} from the pool? They can ask to join again.",
-    "removeQuestionAtOnce": "Remove {name} from the pool? The invite link still lets them in. Make a new one to keep them out.",
+    "removeQuestion": "Remove {name} from the pool? Their picks and points are deleted. They can ask to join again.",
+    "removeQuestionAtOnce": "Remove {name} from the pool? Their picks and points are deleted. The invite link still lets them in. Make a new one to keep them out.",
     "removeConfirm": "Remove",
     "removeKeep": "Keep in the pool",
     "gone": "{name} is not in the pool any more.",
@@ -168,9 +168,9 @@
   "leaving": {
     "none": "You are in no pool right now.",
     "start": "Leave the pool",
-    "question": "Leave {pool}? To come back, you need its invite link, and an admin has to let you in.",
-    "questionAtOnce": "Leave {pool}? To come back, you need its invite link.",
-    "passesOn": "Leave {pool}? You are its only admin, so {name} becomes one.",
+    "question": "Leave {pool}? Your picks and points in it are deleted. To come back, you need its invite link, and an admin has to let you in.",
+    "questionAtOnce": "Leave {pool}? Your picks and points in it are deleted. To come back, you need its invite link.",
+    "passesOn": "Leave {pool}? Your picks and points in it are deleted. You are its only admin, so {name} becomes one.",
     "closes": "Leave {pool}? Nobody else is in it, so it is deleted for good.",
     "closesAsked": "Leave {pool}? Nobody else is in it, so it is deleted for good, and whoever asks to join gets an email that says no.",
     "confirm": "Leave",
@@ -210,10 +210,27 @@
     "emptyTitle": "No points yet",
     "emptyText": "The standings start with the first result."
   },
+  "picks": {
+    "missing": "{count, plural, one {One pick missing} other {# picks missing}}",
+    "complete": "All picks made",
+    "how": "Each match locks at its kick-off. Your picks are saved as you go.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "none": "No pick yet",
+    "saving": "Saving",
+    "saved": "Saved",
+    "unsaved": "Not saved yet. Trying again.",
+    "locked": "Locked",
+    "isLocked": "{match} is locked, so your last change is not saved.",
+    "hasChanged": "{match} has changed, so your last pick for it is not saved.",
+    "isLost": "Your last pick for {match} is not saved. Enter it again.",
+    "rounds": "Other rounds",
+    "emptyTitle": "Nothing to pick right now",
+    "emptyText": "A match shows here once both of its teams are known, until it starts."
+  },
   "places": {
     "emptyTitle": "Nothing here yet",
-    "matches": "Each round will show here, with your picks and your points.",
-    "picks": "Your picks will go here, with the time when each one locks."
+    "matches": "Each round will show here, with your picks and your points."
   },
   "problems": {
     "wrongCredentials": "The email or the password is wrong.",
@@ -273,7 +290,7 @@
     "leave": "Leave Gpool",
     "signOut": "Sign out",
     "delete": "Delete my account",
-    "deleteAsked": "Check your inbox: a link there deletes your account.",
+    "deleteAsked": "Check your inbox: a link there deletes your account, with your picks and points in every pool.",
     "deleteFailed": "The request failed."
   },
   "data": {
@@ -377,8 +394,9 @@
     "teamsMet": "These teams have met in their group already.",
     "teamBusy": "One of these teams has another match in this round.",
     "sameTeam": "Choose two different teams.",
+    "picksGo": "{count, plural, one {Saving other teams deletes the pick for this match.} other {Saving other teams deletes the # picks for this match.}}",
     "remove": "Remove this match",
-    "removeQuestion": "Remove {match} from this season?",
+    "removeQuestion": "{count, plural, =0 {Remove {match} from this season?} one {Remove {match} from this season? Its pick is deleted too.} other {Remove {match} from this season? Its # picks are deleted too.}}",
     "removeForGood": "Remove it",
     "keep": "Keep it",
     "removeFailed": "Nothing was removed. Try again in a moment."

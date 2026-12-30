@@ -1,20 +1,15 @@
 'use client';
 
-import { Alert, Button, Card, NumberStepper, Select } from '@zigordev/ui';
+import { Alert, Button, Card, Select } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useRouter } from '../../../../../../i18n/navigation.ts';
 import { browserApi } from '../../../../../../lib/browser-api.ts';
-import {
-  draftOf,
-  endings,
-  type Goals,
-  playedOf,
-  type ResultFlaw,
-} from '../../../../../../lib/results.ts';
+import { draftOf, endings, playedOf, type ResultFlaw } from '../../../../../../lib/results.ts';
 import { type Player, type Result, roundPath, type Stage } from '../../../../../../lib/seasons.ts';
 import { AskFirst } from '../../../../ask-first.client.tsx';
 import forms from '../../../../forms.module.css';
+import { TeamGoals } from '../../../../team-goals.client.tsx';
 import styles from '../../../data.module.css';
 
 interface Side {
@@ -107,7 +102,7 @@ export function EnterResult(props: EnterResultProps) {
     <form className={forms.form} onSubmit={save} noValidate>
       <Card title={<h2>{t('title')}</h2>}>
         <div className={forms.form}>
-          <Pair
+          <TeamGoals
             names={names}
             goals={afterNinetyMinutes}
             onChange={(goals) => change({ afterNinetyMinutes: goals })}
@@ -122,7 +117,7 @@ export function EnterResult(props: EnterResultProps) {
             />
           ) : null}
           {isKnockout && ending !== 'ninety_minutes' ? (
-            <Pair
+            <TeamGoals
               title={t('afterExtra')}
               hint={ending === 'extra_time' ? t('afterExtraHint') : t('beforeKicksHint')}
               names={names}
@@ -131,7 +126,7 @@ export function EnterResult(props: EnterResultProps) {
             />
           ) : null}
           {isKnockout && ending === 'shoot_out' ? (
-            <Pair
+            <TeamGoals
               title={t('onPenalties')}
               names={names}
               goals={shootOut}
@@ -156,48 +151,6 @@ export function EnterResult(props: EnterResultProps) {
       </Button>
       {problem === null ? null : <Alert tone="danger">{wordsOf(problem)}</Alert>}
     </form>
-  );
-}
-
-interface PairProps {
-  readonly title?: string;
-  readonly hint?: string;
-  readonly names: { readonly home: string; readonly away: string };
-  readonly goals: Goals;
-  readonly onChange: (goals: Goals) => void;
-  readonly areKicks?: boolean;
-}
-
-function Pair({ title, hint, names, goals, onChange, areKicks = false }: PairProps) {
-  const t = useTranslations('result');
-  const hintId = useId();
-  return (
-    <fieldset className={styles.pair} aria-describedby={hint === undefined ? undefined : hintId}>
-      {title === undefined ? null : <legend>{title}</legend>}
-      {hint === undefined ? null : (
-        <p id={hintId} className={styles.hint}>
-          {hint}
-        </p>
-      )}
-      {(['home', 'away'] as const).map((side) => {
-        const team = names[side];
-        return (
-          <div key={side} className={styles.side}>
-            <span>{team}</span>
-            <NumberStepper
-              label={areKicks ? t('kicks', { team }) : t('goals', { team })}
-              incrementLabel={areKicks ? t('moreKicks', { team }) : t('moreGoals', { team })}
-              decrementLabel={areKicks ? t('fewerKicks', { team }) : t('fewerGoals', { team })}
-              placeholder="–"
-              min={0}
-              max={99}
-              value={goals[side]}
-              onValueChange={(count) => onChange({ ...goals, [side]: count })}
-            />
-          </div>
-        );
-      })}
-    </fieldset>
   );
 }
 

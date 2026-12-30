@@ -791,19 +791,16 @@ describe('a pool that is not yours', () => {
 });
 
 describe('the places of a pool', () => {
-  it.each(['matches', 'picks'] as const)(
-    'say what will come to %s, and in which pool',
-    async (place) => {
-      const { default: Place } = await import(`../p/[pool]/${place}/page.tsx`);
+  it('say what will come to the matches, and in which pool', async () => {
+    const { default: Matches } = await import('../p/[pool]/matches/page.tsx');
 
-      const html = render(await Place(params));
+    const html = render(await Matches(params));
 
-      expect(auth.requireUser).toHaveBeenCalledWith(`/p/k7qp4dxm/${place}`);
-      expect(html).toContain(`>${asHtml(t(`nav.${place}`))}</h1>`);
-      expect(textOf(html)).toContain('Office pool · European Championship 2028');
-      expect(html).toContain(asHtml(t(`places.${place}`)));
-    }
-  );
+    expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/matches');
+    expect(html).toContain(`>${asHtml(t('nav.matches'))}</h1>`);
+    expect(textOf(html)).toContain('Office pool · European Championship 2028');
+    expect(html).toContain(asHtml(t('places.matches')));
+  });
 
   it('answer 404 to someone who is not in the pool', async () => {
     const { default: Matches } = await import('../p/[pool]/matches/page.tsx');

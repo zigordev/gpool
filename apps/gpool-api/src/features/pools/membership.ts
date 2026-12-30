@@ -45,6 +45,19 @@ export async function lockAsAdmin(tx: Database, poolId: string, adminId: string)
   return pool;
 }
 
+export async function holdMembership(tx: Database, poolId: string, userId: string) {
+  const [membership] = await tx
+    .select({ id: poolMembers.id, seasonId: pools.seasonId })
+    .from(poolMembers)
+    .innerJoin(pools, eq(pools.id, poolMembers.poolId))
+    .where(and(eq(poolMembers.poolId, poolId), eq(poolMembers.userId, userId)))
+    .for('key share', { of: poolMembers });
+  if (membership === undefined) {
+    throw noPool(poolId);
+  }
+  return membership;
+}
+
 export function onlyMembers(db: Database): preHandlerAsyncHookHandler {
   return async (request) => {
     await roleIn(db, poolIn(request), userOf(request).id);

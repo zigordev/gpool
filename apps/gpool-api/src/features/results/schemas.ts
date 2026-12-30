@@ -1,7 +1,7 @@
 import * as z from 'zod';
 
 const goals = z.int().min(0).max(99);
-const score = z.strictObject({ home: goals, away: goals });
+export const scoreBody = z.strictObject({ home: goals, away: goals });
 const whole = z.object({ home: z.int(), away: z.int() });
 
 export const resultSchema = z.object({
@@ -18,8 +18,8 @@ export const resultSchema = z.object({
 export type Result = z.output<typeof resultSchema>;
 
 export const saveResultBody = z.strictObject({
-  afterNinetyMinutes: score,
-  afterExtraTime: score.nullable(),
-  shootOut: score.nullable(),
+  afterNinetyMinutes: scoreBody,
+  afterExtraTime: scoreBody.nullable(),
+  shootOut: scoreBody.nullable(),
   bestPlayerId: z.uuid().nullable(),
 });
