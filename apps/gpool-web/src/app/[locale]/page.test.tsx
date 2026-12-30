@@ -83,20 +83,20 @@ describe('the start page', () => {
     ]);
   });
 
-  it('opens the pool that someone signed in had open last', async () => {
+  it('opens the matches of the pool that someone signed in had open last', async () => {
     signedInWith([office, family], family.shortId);
-    await expectToOpen('/p/m3t8wz2c');
+    await expectToOpen('/p/m3t8wz2c/matches');
 
     testLocale.current = 'es';
-    await expectToOpen('/es/p/m3t8wz2c');
+    await expectToOpen('/es/p/m3t8wz2c/matches');
   });
 
   it('opens their newest pool when that one is not theirs, or when there is none', async () => {
     signedInWith([office, family], 'zzzzzzzz');
-    await expectToOpen('/p/k7qp4dxm');
+    await expectToOpen('/p/k7qp4dxm/matches');
 
     signedInWith([family, office]);
-    await expectToOpen('/p/m3t8wz2c');
+    await expectToOpen('/p/m3t8wz2c/matches');
   });
 
   it('leads someone without a pool to the page where they make one', async () => {

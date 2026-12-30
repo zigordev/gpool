@@ -460,9 +460,7 @@ describe('one round', () => {
   it('shows the score of a match and how it ended', async () => {
     const html = await one(finals);
 
-    expect(textOf(html)).toContain(
-      'Portugal – Spain Sun, Jul 12, 18:00 · 3 – 4 on penalties 2 – 2'
-    );
+    expect(textOf(html)).toContain('Portugal – Spain Sun, Jul 12, 18:00 · 3–4 on penalties 2–2');
     expect(html).not.toContain(asHtml(t('season.addMatches')));
 
     const { result } = final;
@@ -473,8 +471,8 @@ describe('one round', () => {
     const late = { ...final, id: 'late', result: { ...result, shootOut: null } };
     const text = textOf(await one({ ...finals, matches: [early, late] }));
 
-    expect(text).toContain('Sun, Jul 12, 18:00 1 – 1');
-    expect(text).toContain('Sun, Jul 12, 18:00 · after extra time 2 – 2');
+    expect(text).toContain('Sun, Jul 12, 18:00 1–1');
+    expect(text).toContain('Sun, Jul 12, 18:00 · after extra time 2–2');
   });
 
   it('says it in Spanish, and when a team is not known yet', async () => {

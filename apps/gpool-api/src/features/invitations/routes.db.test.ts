@@ -447,7 +447,7 @@ describe('letting somebody in', () => {
       tags: { template: 'let-in', locale: 'es' },
     });
     expect(email?.text).toContain('Ane L. te ha dejado entrar');
-    expect(email?.text).toContain(`http://gpool.localhost/es/p/${pool.shortId}`);
+    expect(email?.text).toContain(`http://gpool.localhost/es/p/${pool.shortId}/matches`);
     expect(linesOf('pool.member_let_in')).toEqual([
       expect.objectContaining({ memberId: member.id }),
     ]);

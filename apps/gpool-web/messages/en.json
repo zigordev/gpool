@@ -210,12 +210,45 @@
     "emptyTitle": "No points yet",
     "emptyText": "The standings start with the first result."
   },
+  "days": {
+    "yesterday": "Yesterday",
+    "today": "Today",
+    "tomorrow": "Tomorrow"
+  },
+  "matches": {
+    "rounds": "Other rounds",
+    "gained": "{points, plural, =0 {No points in this round} one {+# point in this round} other {+# points in this round}}",
+    "placeOf": "{place} of {count}",
+    "missing": "Picks missing",
+    "firstLock": "{count, plural, one {It locks} other {The first one locks}} {near, select, today {today} tomorrow {tomorrow} other {on {day}}} at {time}.",
+    "toPicks": "Make your picks",
+    "how": "Each match locks at its kick-off.",
+    "finished": "Finished",
+    "started": "Started",
+    "yourPick": "Your pick {home}–{away}",
+    "noPick": "No pick",
+    "pick": "Pick",
+    "pickMatch": "Pick {match}",
+    "emptyTitle": "No matches yet",
+    "emptyText": "They show here once they are planned, with your picks and your points.",
+    "yours": "Your pick",
+    "change": "Change",
+    "changeMatch": "Change your pick for {match}",
+    "untilKickOff": "You can change it until the kick-off.",
+    "pickUntil": "You can pick until the kick-off.",
+    "teamsFirst": "You can pick once both teams are known.",
+    "everyone": "Everyone's picks",
+    "wins": "{team} wins",
+    "draw": "Draw",
+    "pickedBy": "{count} picked {home}–{away}",
+    "picked": "Picked {home}–{away}",
+    "hiddenTitle": "Hidden until the kick-off",
+    "hiddenText": "Everyone's picks show here from then on. Before that nobody sees them, not even an admin."
+  },
   "picks": {
     "missing": "{count, plural, one {One pick missing} other {# picks missing}}",
     "complete": "All picks made",
     "how": "Each match locks at its kick-off. Your picks are saved as you go.",
-    "today": "Today",
-    "tomorrow": "Tomorrow",
     "none": "No pick yet",
     "saving": "Saving",
     "saved": "Saved",
@@ -227,10 +260,6 @@
     "rounds": "Other rounds",
     "emptyTitle": "Nothing to pick right now",
     "emptyText": "A match shows here once both of its teams are known, until it starts."
-  },
-  "places": {
-    "emptyTitle": "Nothing here yet",
-    "matches": "Each round will show here, with your picks and your points."
   },
   "problems": {
     "wrongCredentials": "The email or the password is wrong.",
@@ -341,9 +370,9 @@
     "edit": "Edit",
     "open": "to be decided",
     "bothOpen": "Teams to be decided",
-    "score": "{home} – {away}",
+    "score": "{home}–{away}",
     "afterExtraTime": "after extra time",
-    "onPenalties": "{home} – {away} on penalties",
+    "onPenalties": "{home}–{away} on penalties",
     "teamsFirst": "The result can wait until both teams are known. Choose them under Edit.",
     "notStarted": "You can enter the result once the match has started."
   },

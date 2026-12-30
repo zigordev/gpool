@@ -23,7 +23,10 @@ import {
   type Invitation,
   joinPath,
   memberPath,
+  type PoolMatch,
   type PoolMember,
+  poolHome,
+  poolMatchPath,
   poolPath,
 } from '../src/lib/pools.ts';
 import type { Score } from '../src/lib/results.ts';
@@ -35,14 +38,22 @@ import {
   type TeamsReading,
   teamPath,
 } from '../src/lib/seasons.ts';
+import { listening } from '../test/listening.ts';
 import {
   alsoTonight,
   croatia,
+  familyRound,
   familyRounds,
   hungary,
+  missingMatch,
+  officeEmptyRound,
+  officeFirstRound,
   officeNextRound,
   officeRound,
   officeRounds,
+  openMatch,
+  playedMatch,
+  startedMatch,
 } from '../test/picks.ts';
 import {
   askers,
@@ -146,6 +157,10 @@ const forKeepers = new Map<string, unknown>([
 const [ada, ben] = firstMembers as [PoolMember, PoolMember];
 const membersOfOffice = `/api/v1/pools/${office.id}/members`;
 
+function answersFor({ id }: PoolMatch): string {
+  return `/api/v1/pools/${office.id}/matches/${id}`;
+}
+
 const forMembers = new Map<string, unknown>([
   [membersOfOffice, { items: firstMembers }],
   [`${membersOfOffice}/${ada.id}`, ada],
@@ -155,13 +170,20 @@ const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${office.id}/rules`, classic],
   [`/api/v1/pools/${office.id}/standings`, officeStandings],
   [`/api/v1/pools/${office.id}/rounds`, { items: officeRounds }],
+  [`/api/v1/pools/${office.id}/rounds/${officeFirstRound.id}`, officeFirstRound],
   [`/api/v1/pools/${office.id}/rounds/${officeRound.id}`, officeRound],
   [`/api/v1/pools/${office.id}/rounds/${officeNextRound.id}`, officeNextRound],
+  [`/api/v1/pools/${office.id}/rounds/${officeEmptyRound.id}`, officeEmptyRound],
+  [answersFor(playedMatch), playedMatch],
+  [answersFor(startedMatch), startedMatch],
+  [answersFor(openMatch), openMatch],
+  [answersFor(missingMatch), missingMatch],
   [`/api/v1/pools/${family.id}/members`, { items: firstMembers.slice(0, 1) }],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
   [`/api/v1/pools/${family.id}/rules`, fourThreeTwo],
   [`/api/v1/pools/${family.id}/standings`, noStandings],
   [`/api/v1/pools/${family.id}/rounds`, { items: familyRounds }],
+  [`/api/v1/pools/${family.id}/rounds/${familyRound.id}`, familyRound],
 ]);
 
 const onePool = /^\/api\/v1\/pools\/[^/]+$/;
@@ -204,7 +226,14 @@ const visits: readonly Visit[] = [
   { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
   { path: memberPath(office.shortId, ada.id), as: 'person', status: 200 },
   { path: memberPath(office.shortId, ben.id), as: 'person', status: 200 },
-  { path: poolPath(office.shortId, '/matches'), as: 'person', status: 200 },
+  { path: poolHome(office.shortId), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/matches?round=1'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/matches?round=4'), as: 'person', status: 200 },
+  { path: poolHome(family.shortId), as: 'person', status: 200 },
+  { path: poolMatchPath(office.shortId, playedMatch.id), as: 'person', status: 200 },
+  { path: poolMatchPath(office.shortId, startedMatch.id), as: 'person', status: 200 },
+  { path: poolMatchPath(office.shortId, openMatch.id), as: 'person', status: 200 },
+  { path: poolMatchPath(office.shortId, missingMatch.id), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/picks'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/picks?round=3'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/picks'), as: 'person', status: 200 },
@@ -251,10 +280,6 @@ let app: ChildProcess;
 let output = '';
 let base = '';
 let browser: Browser;
-
-async function streamOpened(): Promise<void> {
-  await expect.poll(() => streams.size, { timeout: 10_000, interval: 50 }).toBe(1);
-}
 
 function announce(channel: string, type: string, id: string): void {
   const change = { channel, changes: [{ type, id }] };
@@ -577,8 +602,7 @@ describe('the main navigation', () => {
     await context.addCookies([{ name: sessionCookie, value: 'stand-in', url: base }]);
     const page = await context.newPage();
     try {
-      const matches = `${base}${poolPath(office.shortId, '/matches')}`;
-      await page.goto(matches, { waitUntil: 'networkidle' });
+      await page.goto(`${base}${poolHome(office.shortId)}`, { waitUntil: 'networkidle' });
 
       const t = textsIn('en');
       const nav = page.getByRole('navigation', { name: t('nav.label') });
@@ -619,7 +643,7 @@ describe('the pool switcher', () => {
     const page = await context.newPage();
     try {
       await page.goto(`${base}/es`, { waitUntil: 'networkidle' });
-      expect(page.url()).toBe(`${base}/es${poolPath(office.shortId)}`);
+      expect(page.url()).toBe(`${base}/es${poolHome(office.shortId)}`);
 
       const t = textsIn('es');
       await page.getByRole('button', { name: `${t('pools.switch')}: ${office.name}` }).click();
@@ -636,13 +660,13 @@ describe('the pool switcher', () => {
 
       await sheet.getByRole('link', { name: family.name }).click();
       await page.getByRole('button', { name: `${t('pools.switch')}: ${family.name}` }).waitFor();
-      expect(page.url()).toBe(`${base}/es${poolPath(family.shortId)}`);
+      expect(page.url()).toBe(`${base}/es${poolHome(family.shortId)}`);
       await expect
         .poll(async () => (await context.cookies()).find((c) => c.name === 'gpool.last-pool'))
         .toMatchObject({ value: family.shortId, sameSite: 'Lax' });
 
       await page.goto(`${base}/es`, { waitUntil: 'networkidle' });
-      expect(page.url()).toBe(`${base}/es${poolPath(family.shortId)}`);
+      expect(page.url()).toBe(`${base}/es${poolHome(family.shortId)}`);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       await context.close();
@@ -782,6 +806,10 @@ describe('an invite link', () => {
           poolPath(office.shortId, '/members'),
           memberPath(office.shortId, ben.id),
           poolPath(family.shortId, '/rules'),
+          poolHome(office.shortId),
+          poolPath(office.shortId, '/matches?round=1'),
+          poolMatchPath(office.shortId, playedMatch.id),
+          poolMatchPath(office.shortId, openMatch.id),
           poolPath(office.shortId, '/picks'),
           poolPath(office.shortId, '/standings'),
           poolPath(office.shortId, '/standings?view=round'),
@@ -810,8 +838,9 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      const places = ['', '/matches', '/picks', '/standings', '/rules', '/members', '/history'];
-      for (const place of places) {
+      const match = `/matches/${playedMatch.id}`;
+      const places = ['', '/picks', '/standings', '/rules', '/members', '/history'];
+      for (const place of ['/matches', match, ...places]) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
         const response = await page.goto(address, { waitUntil: 'networkidle' });
 
@@ -916,6 +945,88 @@ describe('the members', () => {
       ).toEqual([]);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the matches of a pool', () => {
+  it('lead on a phone from a round to one match with the picks of everyone, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const roundOne = t('rounds.matchday', { number: 1 });
+    const inRound = page.getByText(t('matches.gained', { points: 15 }));
+    const tiles = page.locator('.ds-tiles');
+    try {
+      await page.goto(`${base}/es${poolHome(office.shortId)}`, { waitUntil: 'networkidle' });
+      await page.getByRole('link', { name: roundOne }).click();
+      await page.waitForURL(`${base}/es${poolPath(office.shortId, '/matches?round=1')}`);
+      await inRound.waitFor();
+      expect(await tiles.isVisible()).toBe(false);
+
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await tiles.getByText('+15').waitFor();
+      expect(await inRound.isVisible()).toBe(false);
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      const { es: home } = spain.names;
+      const { es: away } = portugal.names;
+      await page
+        .locator('.ds-card')
+        .filter({ hasText: `${home} 2–1 ${away}` })
+        .click();
+      await page.waitForURL(`${base}/es${poolMatchPath(office.shortId, playedMatch.id)}`);
+      await page.getByRole('heading', { level: 1, name: `${home} 2–1 ${away}` }).waitFor();
+      await page.getByText(t('matches.wins', { team: home })).waitFor();
+      expect(await page.getByRole('main').getByRole('listitem').last().innerText()).toContain(
+        t('matches.noPick')
+      );
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+
+      await page.getByRole('link', { name: roundOne }).click();
+      await inRound.waitFor();
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('show the picks of everyone in an open window as soon as the match starts', async () => {
+    const { asOf } = openMatch;
+    const locksAt = new Date(Date.parse(asOf) + 1_000).toISOString();
+    forMembers.set(answersFor(openMatch), { ...openMatch, locksAt });
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('en');
+    try {
+      await page.goto(`${base}${poolMatchPath(office.shortId, openMatch.id)}`, {
+        waitUntil: 'load',
+      });
+      await page.getByText(t('matches.hiddenTitle')).waitFor();
+      expect(await page.content()).not.toContain(ben.name);
+
+      const { picks } = startedMatch;
+      forMembers.set(answersFor(openMatch), { ...openMatch, open: false, picks });
+
+      await page.getByText(ben.name).waitFor({ timeout: 10_000 });
+      expect(await page.getByText(t('matches.hiddenTitle')).count()).toBe(0);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      forMembers.set(answersFor(openMatch), openMatch);
       await context.close();
     }
   });
@@ -1215,25 +1326,26 @@ describe('the matches', () => {
 });
 
 describe('live updates', () => {
+  const whereTheServerIs = { locale: 'en', timezoneId: 'UTC' };
+
   it('show a pool that the person made in another window, and follow it from then on, through the proxy', async () => {
     pools = [office];
-    const context = await watchedContext({ locale: 'en' });
+    const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
     const page = await context.newPage();
     try {
-      await page.goto(`${base}/pools`, { waitUntil: 'domcontentloaded' });
-      await streamOpened();
-      const [first] = streams;
+      await listening(page, async () =>
+        page.goto(`${base}/pools`, { waitUntil: 'domcontentloaded' })
+      );
       expect(await page.getByText(family.name).count()).toBe(0);
 
       pools = [family, office];
-      announce(`person:${session.user.id}`, 'pool.created', family.id);
+      await listening(page, async () =>
+        announce(`person:${session.user.id}`, 'pool.created', family.id)
+      );
 
       await page.getByText(family.name).waitFor({ timeout: 10_000 });
-      await expect
-        .poll(() => streams.has(first as ServerResponse), { timeout: 10_000, interval: 50 })
-        .toBe(false);
-      await streamOpened();
+      await expect.poll(() => streams.size, { timeout: 10_000, interval: 50 }).toBe(1);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       pools = [office, family];
@@ -1244,12 +1356,13 @@ describe('live updates', () => {
 
   it('take a person from the invite link into the pool as soon as an admin lets them in', async () => {
     invitations.set(office.inviteCode, { ...toOffice, standing: 'asked' });
-    const context = await watchedContext({ locale: 'en' });
+    const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
     const page = await context.newPage();
     try {
-      await page.goto(`${base}${joinPath(office.inviteCode)}`, { waitUntil: 'domcontentloaded' });
-      await streamOpened();
+      await listening(page, async () =>
+        page.goto(`${base}${joinPath(office.inviteCode)}`, { waitUntil: 'domcontentloaded' })
+      );
       await page.getByText(textsIn('en')('invitation.asked')).waitFor();
 
       invitations.set(office.inviteCode, {
@@ -1259,7 +1372,7 @@ describe('live updates', () => {
       });
       announce(`person:${session.user.id}`, 'pool.joined', office.id);
 
-      await page.waitForURL(`${base}${poolPath(office.shortId)}`, { timeout: 10_000 });
+      await page.waitForURL(`${base}${poolHome(office.shortId)}`, { timeout: 10_000 });
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       invitations.set(office.inviteCode, toOffice);
@@ -1272,12 +1385,13 @@ describe('live updates', () => {
     ['at once', () => announce(`person:${session.user.id}`, 'pool.left', office.id)],
     ['when their phone wakes up', closeStreams],
   ])('lead a person out of a pool that an admin removed them from, %s', async (_when, happen) => {
-    const context = await watchedContext({ locale: 'en' });
+    const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
     const page = await context.newPage();
     try {
-      await page.goto(`${base}${poolPath(office.shortId)}`, { waitUntil: 'domcontentloaded' });
-      await streamOpened();
+      await listening(page, async () =>
+        page.goto(`${base}${poolPath(office.shortId)}`, { waitUntil: 'domcontentloaded' })
+      );
       const t = textsIn('en');
 
       pools = [family];
@@ -1296,12 +1410,13 @@ describe('live updates', () => {
   });
 
   it('refresh the competition data when the API says that a season changed, through the proxy, and keep its title', async () => {
-    const context = await watchedContext({ locale: 'en' });
+    const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'keeper-who-stays', url: base }]);
     const page = await context.newPage();
     try {
-      await page.goto(`${base}/data`, { waitUntil: 'domcontentloaded' });
-      await streamOpened();
+      await listening(page, async () =>
+        page.goto(`${base}/data`, { waitUntil: 'domcontentloaded' })
+      );
       await page.evaluate(() => {
         window.titles = [document.title];
         new MutationObserver(() => {
@@ -1327,12 +1442,13 @@ describe('live updates', () => {
 
   it('leave what the keeper enters on a match alone, until the match has another result', async () => {
     const address = `/api/v1/matches/${opener.id}`;
-    const context = await watchedContext({ locale: 'en', timezoneId: 'UTC' });
+    const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'keeper-who-stays', url: base }]);
     const page = await context.newPage();
     try {
-      await page.goto(`${base}${matchPath(euro.id, opener.id)}`, { waitUntil: 'domcontentloaded' });
-      await streamOpened();
+      await listening(page, async () =>
+        page.goto(`${base}${matchPath(euro.id, opener.id)}`, { waitUntil: 'domcontentloaded' })
+      );
       const t = textsIn('en');
       const team = spain.names.en;
       const goals = page.getByRole('textbox', { name: t('result.goals', { team }) });

@@ -2,7 +2,7 @@
 
 import { PageSection, Pill } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useState } from 'react';
 import {
   type PickEntry,
   type PickTarget,
@@ -10,8 +10,9 @@ import {
   type ShownPick,
   shownPick,
 } from '../../../../../lib/picks.ts';
+import { nextLockIn } from '../../../../../lib/pool-matches.ts';
 import page from '../../../layout.module.css';
-import { usePoolRefresh } from '../live-pool.client.tsx';
+import { LockWatch } from '../lock-watch.client.tsx';
 import { usePickSaving } from '../pick-saver.client.tsx';
 import { NothingToPick } from './nothing-to-pick.tsx';
 import { type MatchToPick, PickCard } from './pick-card.client.tsx';
@@ -25,25 +26,6 @@ export interface PickListProps {
   readonly title: string;
   readonly asOf: string;
   readonly days: readonly DayOfPicks[];
-}
-
-const longestWaitMs = 86_400_000;
-const spreadMs = 2_000;
-
-function useLockWatch(asOf: string, matches: readonly MatchToPick[]): void {
-  const refresh = useEffectEvent(usePoolRefresh());
-  const next = matches
-    .filter(({ open }) => open)
-    .map(({ locksAt }) => locksAt)
-    .sort()[0];
-  useEffect(() => {
-    if (next === undefined) {
-      return;
-    }
-    const wait = Date.parse(next) - Date.parse(asOf) + spreadMs * Math.random();
-    const timer = setTimeout(() => refresh(), Math.min(wait, longestWaitMs));
-    return () => clearTimeout(timer);
-  }, [asOf, next]);
 }
 
 function useSeenOpen(matches: readonly MatchToPick[]): ReadonlySet<string> {
@@ -69,7 +51,6 @@ export function PickList({ title, asOf, days }: PickListProps) {
   const { entries, put } = usePickSaving();
   const matches = days.flatMap((day) => day.matches);
   const seen = useSeenOpen(matches);
-  useLockWatch(asOf, matches);
 
   function shownFor(match: MatchToPick): ShownPick {
     const entry: PickEntry | undefined = entries.get(pickKey(targetOf(match)));
@@ -92,6 +73,7 @@ export function PickList({ title, asOf, days }: PickListProps) {
     );
   return (
     <>
+      <LockWatch asOf={asOf} next={nextLockIn(matches)} />
       <PageSection title={title} end={open.length === 0 ? null : summary}>
         {shownDays.length === 0 ? <NothingToPick /> : <p className={page.hint}>{t('how')}</p>}
       </PageSection>

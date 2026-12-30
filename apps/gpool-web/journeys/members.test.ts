@@ -1,12 +1,12 @@
 import type pg from 'pg';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { listening } from '../test/listening.ts';
 import { textsIn } from '../test/texts.ts';
-import { addLeague, forgetLeague, makePool, openMembers } from './pools.ts';
+import { addLeague, forgetLeague, joinPool, makePool, openMembers, openPlace } from './pools.ts';
 import {
   expectWithinBudget,
   forget,
-  listening,
   openDatabase,
   type Person,
   pageOf,
@@ -30,13 +30,9 @@ let db: pg.Client | undefined;
 let browser: Browser | undefined;
 
 async function join(page: Page, person: Person, link: URL): Promise<void> {
-  const next = encodeURIComponent(`${link.pathname}${link.search}`);
-  await page.goto(new URL(`/sign-in?next=${next}`, site).href);
-  await signIn(page, person);
-  await page.getByRole('button', { name: t('invitation.join', { pool }) }).click();
-  await listening(page, async () =>
-    page.getByText(t('history.joined', { name: person.name })).waitFor()
-  );
+  await joinPool(page, person, pool, link);
+  await openPlace(page, t('nav.pool'));
+  await page.getByText(t('history.joined', { name: person.name })).waitFor();
 }
 
 async function openMember(page: Page, { name }: Person): Promise<void> {

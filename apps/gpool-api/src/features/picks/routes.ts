@@ -7,12 +7,13 @@ import { type PoolParams, poolParams } from '../pools/schemas.ts';
 import { type Membership, picksRepository } from './repository.ts';
 import {
   listPoolRoundsQuery,
+  poolMatchParams,
+  poolMatchSchema,
   poolRoundDetailSchema,
   poolRoundParams,
   poolRoundsPage,
   savedPickSchema,
   saveScorePickBody,
-  scorePickParams,
 } from './schemas.ts';
 import { picksService } from './service.ts';
 
@@ -54,7 +55,7 @@ export const picks: ApiPlugin<PicksOptions> = async (app, { db }) => {
     {
       schema: {
         summary: 'Get one round of a pool',
-        description: `The round with its matches, and what the person who asks picked for each. Nobody sees here what the others picked. ${forMembers}`,
+        description: `The round with its matches and their results, and what the person who asks picked and earned for each. Nobody sees here what the others picked. ${forMembers}`,
         tags,
         operationId: 'getPoolRound',
         params: poolRoundParams,
@@ -62,6 +63,21 @@ export const picks: ApiPlugin<PicksOptions> = async (app, { db }) => {
       },
     },
     async (request) => service.round(membershipOf(request, request.params), request.params.roundId)
+  );
+
+  app.get(
+    '/matches/:matchId',
+    {
+      schema: {
+        summary: 'Get one match of a pool',
+        description: `The match with its result, what the person who asks picked and earned, and what everyone in the pool picked. The picks of the others show once the match has locked, for an admin too. The clock of the database decides. ${forMembers}`,
+        tags,
+        operationId: 'getPoolMatch',
+        params: poolMatchParams,
+        response: { 200: poolMatchSchema, ...problemResponses(400, 401, 404) },
+      },
+    },
+    async (request) => service.match(membershipOf(request, request.params), request.params.matchId)
   );
 
   app.put(
@@ -72,7 +88,7 @@ export const picks: ApiPlugin<PicksOptions> = async (app, { db }) => {
         description: `Takes the goals of each team, and replaces the pick of before. Names the two teams, so a pick never lands on a match whose teams have changed since. A match takes picks from when both teams are known until it locks. The clock of the database decides. ${forMembers}`,
         tags,
         operationId: 'saveScorePick',
-        params: scorePickParams,
+        params: poolMatchParams,
         body: saveScorePickBody,
         response: { 200: savedPickSchema, ...problemResponses(400, 401, 404, 409) },
       },

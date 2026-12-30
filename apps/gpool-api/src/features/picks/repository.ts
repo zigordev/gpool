@@ -1,10 +1,29 @@
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { matches, poolMembers, pools, rounds, scorePicks, stages } from '../../db/schema.ts';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import {
+  ledgerLines,
+  matches,
+  poolMembers,
+  pools,
+  results,
+  rounds,
+  scorePicks,
+  stages,
+  users,
+} from '../../db/schema.ts';
 import { awayTeams, homeTeams } from '../matches/repository.ts';
 import { tellPerson } from '../pools/live.ts';
-import { holdMembership } from '../pools/membership.ts';
-import { currentRound, isOpen, locksAt, missingPicks, openMatches } from './open.ts';
+import { holdMembership, membershipIn } from '../pools/membership.ts';
+import {
+  currentRound,
+  hasLocked,
+  isOpen,
+  knownMatches,
+  locksAt,
+  missingPicks,
+  nearestRound,
+  openMatches,
+} from './open.ts';
 import type { NewPick } from './schemas.ts';
 import type { MatchTeams } from './teams.ts';
 
@@ -22,14 +41,24 @@ export interface Saving extends Membership {
   readonly check: (match: MatchForPick | undefined) => void;
 }
 
+const asOf = sql`now()`.mapWith(matches.kickOff);
+const theRound = {
+  id: rounds.id,
+  kind: rounds.kind,
+  position: rounds.position,
+  stage: stages.kind,
+};
+
 export function picksRepository(db: Database) {
   function roundRows({ poolId, userId }: Membership, roundId?: string) {
     return db
       .select({
-        asOf: sql`now()`.mapWith(matches.kickOff),
+        asOf,
         memberId: poolMembers.id,
-        round: { id: rounds.id, kind: rounds.kind, position: rounds.position, stage: stages.kind },
+        round: theRound,
         current: sql<boolean>`${rounds.id} is not distinct from ${currentRound(db, pools.seasonId)}`,
+        nearest: sql<boolean>`${rounds.id} is not distinct from ${nearestRound(db, pools.seasonId)}`,
+        knownMatches: knownMatches(db, rounds.id),
         openMatches: openMatches(db, rounds.id),
         missingPicks: missingPicks(db, rounds.id),
       })
@@ -47,6 +76,37 @@ export function picksRepository(db: Database) {
       .orderBy(asc(stages.position), asc(rounds.position));
   }
 
+  function matchRows(memberId: string) {
+    return db
+      .select({
+        asOf,
+        round: theRound,
+        id: matches.id,
+        kickOff: matches.kickOff,
+        home: homeTeams,
+        away: awayTeams,
+        result: results,
+        locksAt: locksAt(matches),
+        open: isOpen(matches),
+        pick: scorePicks,
+        earned: ledgerLines,
+      })
+      .from(matches)
+      .innerJoin(rounds, eq(rounds.id, matches.roundId))
+      .innerJoin(stages, eq(stages.id, rounds.stageId))
+      .leftJoin(homeTeams, eq(homeTeams.id, matches.homeTeamId))
+      .leftJoin(awayTeams, eq(awayTeams.id, matches.awayTeamId))
+      .leftJoin(results, eq(results.matchId, matches.id))
+      .leftJoin(
+        scorePicks,
+        and(eq(scorePicks.matchId, matches.id), eq(scorePicks.memberId, memberId))
+      )
+      .leftJoin(
+        ledgerLines,
+        and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, memberId))
+      );
+  }
+
   return {
     rounds: async (membership: Membership) => roundRows(membership),
     async round(membership: Membership, roundId: string) {
@@ -54,25 +114,44 @@ export function picksRepository(db: Database) {
       return round;
     },
     async matchesOf(roundId: string, memberId: string) {
-      return db
-        .select({
-          id: matches.id,
-          kickOff: matches.kickOff,
-          home: homeTeams,
-          away: awayTeams,
-          locksAt: locksAt(matches),
-          open: isOpen(matches),
-          pick: scorePicks,
-        })
-        .from(matches)
-        .leftJoin(homeTeams, eq(homeTeams.id, matches.homeTeamId))
-        .leftJoin(awayTeams, eq(awayTeams.id, matches.awayTeamId))
-        .leftJoin(
-          scorePicks,
-          and(eq(scorePicks.matchId, matches.id), eq(scorePicks.memberId, memberId))
-        )
+      return matchRows(memberId)
         .where(eq(matches.roundId, roundId))
         .orderBy(asc(matches.kickOff), asc(matches.id));
+    },
+    async match({ poolId, userId }: Membership, matchId: string) {
+      const member = await membershipIn(db, poolId, userId);
+      const [match] = await matchRows(member.id).where(
+        and(eq(matches.id, matchId), eq(stages.seasonId, member.seasonId))
+      );
+      return match;
+    },
+    async lockedPicks({ poolId, userId }: Membership, matchId: string) {
+      return db
+        .select({
+          id: poolMembers.id,
+          name: users.name,
+          you: sql<boolean>`${poolMembers.userId} = ${userId}`,
+          pick: scorePicks,
+          earned: ledgerLines,
+        })
+        .from(matches)
+        .innerJoin(poolMembers, eq(poolMembers.poolId, poolId))
+        .innerJoin(users, eq(users.id, poolMembers.userId))
+        .leftJoin(
+          scorePicks,
+          and(eq(scorePicks.matchId, matches.id), eq(scorePicks.memberId, poolMembers.id))
+        )
+        .leftJoin(
+          ledgerLines,
+          and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, poolMembers.id))
+        )
+        .where(and(eq(matches.id, matchId), hasLocked(matches)))
+        .orderBy(
+          desc(sql`coalesce(${ledgerLines.points}, 0)`),
+          asc(isNull(scorePicks.id)),
+          asc(poolMembers.createdAt),
+          asc(poolMembers.id)
+        );
     },
     async save(
       { home, away }: NewPick,
@@ -112,3 +191,5 @@ export type PickRow = typeof scorePicks.$inferSelect;
 export type PicksRepository = ReturnType<typeof picksRepository>;
 export type RoundRow = Awaited<ReturnType<PicksRepository['rounds']>>[number];
 export type PickedMatchRow = Awaited<ReturnType<PicksRepository['matchesOf']>>[number];
+export type MemberPickRow = Awaited<ReturnType<PicksRepository['lockedPicks']>>[number];
+export type LedgerRow = typeof ledgerLines.$inferSelect;

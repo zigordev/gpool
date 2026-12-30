@@ -12,7 +12,7 @@ import {
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireUser } from '../../../lib/auth.ts';
 import { Link } from '../../../lib/link.ts';
-import { poolPath } from '../../../lib/pools.ts';
+import { poolHome } from '../../../lib/pools.ts';
 import { myPools } from '../../../lib/pools-api.ts';
 import { titleOf } from '../../../lib/seasons.ts';
 import { LivePage } from '../live-page.client.tsx';
@@ -49,7 +49,7 @@ export default async function Pools() {
             {pools.map((pool) => (
               <ListRow
                 key={pool.id}
-                render={<Link href={poolPath(pool.shortId)} />}
+                render={<Link href={poolHome(pool.shortId)} />}
                 lead={<Avatar name={pool.name} shape="square" />}
                 title={pool.name}
                 detail={`${titleOf(pool.season, locale)} · ${t('members', { count: pool.memberCount })}`}

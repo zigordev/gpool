@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import type { Rules } from '../../lib/pools.ts';
+import type { Earned, Rules } from '../../lib/pools.ts';
 
 export interface RuleLine {
   readonly line: keyof Rules['matchScores'];
@@ -40,4 +40,14 @@ export function useMatchScoreLines({ matchScores }: Rules): RuleLine[] {
     },
   ];
   return lines.filter(({ points }) => points > 0);
+}
+
+export function useRuleTitle(): (rule: Earned['rule']) => string {
+  const t = useTranslations('rules');
+  const titles: Record<Earned['rule'], string> = {
+    exact_score: t('exactScore'),
+    goal_difference: t('goalDifference'),
+    outcome: t('outcome'),
+  };
+  return (rule) => titles[rule];
 }

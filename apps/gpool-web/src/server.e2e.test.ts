@@ -261,7 +261,7 @@ describe('the web app as a process', () => {
     const name = 'GET /[locale]/pools';
     const page = spans().find((span) => span.kind === serverKind && span.name === name);
     const asked = calls.filter((entry) => entry.path !== '/health');
-    expect(html).toContain('href="/p/k7qp4dxm"');
+    expect(html).toContain('href="/p/k7qp4dxm/matches"');
     expect(page).toBeDefined();
     expect(made().map((span) => span.traceId)).toEqual(made().map(() => page?.traceId));
     expect(asked.map((entry) => entry.path).sort()).toEqual([

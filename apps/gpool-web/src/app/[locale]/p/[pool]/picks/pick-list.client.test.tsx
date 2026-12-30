@@ -283,9 +283,9 @@ describe('the picks while the page stays open', () => {
     await expect.element(said(t('picks.unsaved'))).toBeVisible();
   });
 
-  it('ask for the page when the next match locks, by the clock of the server and not all at once', async () => {
+  it('ask for the page when the next match locks', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     await show(
       daysWith(
         { ...picked, locksAt: secondsLater(120) },
@@ -294,33 +294,9 @@ describe('the picks while the page stays open', () => {
       )
     );
 
-    await vi.advanceTimersByTimeAsync(60_999);
-    expect(refresh).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledOnce();
-
-    await bring({
-      asOf: secondsLater(61),
-      days: daysWith({ ...picked, locksAt: secondsLater(120) }, { ...missing, open: false }),
-    });
     await vi.advanceTimersByTimeAsync(59_999);
-    expect(refresh).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledTimes(2);
-  });
-
-  it('ask at least once a day while the next lock is far away, and never once nothing is open', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const day = 86_400;
-    await show(daysWith({ ...picked, locksAt: secondsLater(60 * day) }));
-
-    await vi.advanceTimersByTimeAsync(day * 1000 - 1);
     expect(refresh).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledOnce();
-
-    await bring({ asOf: secondsLater(day), days: daysWith({ ...picked, open: false }) });
-    await vi.advanceTimersByTimeAsync(90 * day * 1000);
     expect(refresh).toHaveBeenCalledOnce();
   });
 

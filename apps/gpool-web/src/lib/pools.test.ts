@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { codeIn, joinPath, memberPath, poolPath, shortIdIn } from './pools.ts';
+import {
+  codeIn,
+  joinPath,
+  memberPath,
+  poolHome,
+  poolMatchPath,
+  poolPath,
+  shortIdIn,
+} from './pools.ts';
 
 describe('the address of a pool', () => {
   it('holds its short id, and then the place', () => {
     expect(poolPath('k7qp4dxm')).toBe('/p/k7qp4dxm');
-    expect(poolPath('k7qp4dxm', '/matches')).toBe('/p/k7qp4dxm/matches');
+    expect(poolPath('k7qp4dxm', '/history')).toBe('/p/k7qp4dxm/history');
+    expect(poolHome('k7qp4dxm')).toBe('/p/k7qp4dxm/matches');
+    expect(poolMatchPath('k7qp4dxm', 'final')).toBe('/p/k7qp4dxm/matches/final');
     expect(memberPath('k7qp4dxm', 'ada')).toBe('/p/k7qp4dxm/members/ada');
   });
 

@@ -15,6 +15,9 @@ export type PoolRound = AnswerOf<operations['listPoolRounds']>['items'][number];
 export type PoolRoundDetail = AnswerOf<operations['getPoolRound']>;
 export type PickedMatch = PoolRoundDetail['matches'][number];
 export type ScorePick = NonNullable<PickedMatch['pick']>;
+export type Earned = NonNullable<PickedMatch['earned']>;
+export type PoolMatch = AnswerOf<operations['getPoolMatch']>;
+export type MemberPick = NonNullable<PoolMatch['picks']>[number];
 export type SavedPick = AnswerOf<operations['saveScorePick']>;
 export type Rules = RuleSet['rules'];
 
@@ -30,6 +33,14 @@ export const lastPoolCookie = 'gpool.last-pool';
 
 export function poolPath(shortId: string, place = ''): string {
   return `/p/${shortId}${place}`;
+}
+
+export function poolHome(shortId: string): string {
+  return poolPath(shortId, '/matches');
+}
+
+export function poolMatchPath(shortId: string, matchId: string): string {
+  return poolPath(shortId, `/matches/${matchId}`);
 }
 
 export function memberPath(shortId: string, memberId: string): string {
