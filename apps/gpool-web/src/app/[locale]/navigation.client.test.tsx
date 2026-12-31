@@ -89,7 +89,10 @@ describe('the main navigation', () => {
 
     const manage = page.getByRole('list', { name: t('nav.manage') });
     const members = manage.getByRole('link', { name: t('nav.members') });
-    await expect.element(members).toHaveAttribute('href', '/p/k7qp4dxm/members');
+    const links = manage.getByRole('link').elements();
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      ['/manage/settings', '/members', '/manage/scoring'].map((place) => `/p/k7qp4dxm${place}`)
+    );
     await expect.element(members).toHaveAttribute('aria-current', 'page');
     await expect.element(members).toHaveAccessibleDescription(t('pools.asking', { count: 2 }));
     await expect
@@ -97,29 +100,32 @@ describe('the main navigation', () => {
       .not.toHaveAttribute('aria-current');
   });
 
-  it('gives an admin the points of the picks beside the page, and marks Pool on a phone', async () => {
-    await page.viewport(1280, 800);
-    route.pathname = '/p/k7qp4dxm/manage/scoring';
-    const t = textsIn('en');
+  it.each(['settings', 'scoring'] as const)(
+    'gives an admin %s beside the page, and marks Pool on a phone',
+    async (place) => {
+      await page.viewport(1280, 800);
+      route.pathname = `/p/k7qp4dxm/manage/${place}`;
+      const t = textsIn('en');
 
-    await render(<Navigation ownPools={ownPools} open={undefined} />);
+      await render(<Navigation ownPools={ownPools} open={undefined} />);
 
-    const manage = page.getByRole('list', { name: t('nav.manage') });
-    const scoring = manage.getByRole('link', { name: t('nav.scoring') });
-    await expect.element(scoring).toHaveAttribute('href', '/p/k7qp4dxm/manage/scoring');
-    await expect.element(scoring).toHaveAttribute('aria-current', 'page');
-    await expect
-      .element(manage.getByRole('link', { name: t('nav.members') }))
-      .not.toHaveAttribute('aria-current');
+      const manage = page.getByRole('list', { name: t('nav.manage') });
+      const link = manage.getByRole('link', { name: t(`nav.${place}`) });
+      await expect.element(link).toHaveAttribute('href', route.pathname);
+      await expect.element(link).toHaveAttribute('aria-current', 'page');
+      await expect
+        .element(manage.getByRole('link', { name: t('nav.members') }))
+        .not.toHaveAttribute('aria-current');
 
-    cleanup();
-    await page.viewport(390, 844);
-    await render(<Navigation ownPools={ownPools} open={undefined} />);
-    await expect
-      .element(page.getByRole('link', { name: t('nav.pool') }))
-      .toHaveAttribute('aria-current', 'page');
-    await expect.element(scoring).not.toBeInTheDocument();
-  });
+      cleanup();
+      await page.viewport(390, 844);
+      await render(<Navigation ownPools={ownPools} open={undefined} />);
+      await expect
+        .element(page.getByRole('link', { name: t('nav.pool') }))
+        .toHaveAttribute('aria-current', 'page');
+      await expect.element(link).not.toBeInTheDocument();
+    }
+  );
 
   it('leaves Manage out for somebody who is no admin, and shows no number while nobody asks', async () => {
     await page.viewport(1280, 800);

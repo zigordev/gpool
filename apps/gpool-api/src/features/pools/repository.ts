@@ -21,9 +21,9 @@ import { currentRound, missingPicks } from '../picks/open.ts';
 import { readyMade } from '../rules/ready-made.ts';
 import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
-import { lockPerson } from './lock.ts';
+import { type LockedPool, lockPerson } from './lock.ts';
 import { adminsOf, lockAsAdmin } from './membership.ts';
-import type { CreatePool, Pool, PoolChange } from './schemas.ts';
+import type { CreatePool, PoolChange, PoolSettings } from './schemas.ts';
 import { type NewShortId, newShortId } from './short-id.ts';
 
 export interface Listing {
@@ -37,9 +37,17 @@ export interface Making {
   readonly checkPools: (poolsOfPerson: number) => void;
 }
 
+export interface Changing {
+  readonly adminId: string;
+  readonly checkLimit: (memberLimit: number, people: number) => void;
+}
+
+type HistoryLine = Pick<typeof poolChanges.$inferInsert, 'kind' | 'name' | 'memberLimit'>;
+
 const tries = 5;
 const actors = alias(users, 'actors');
 const subjects = alias(users, 'subjects');
+const pinners = alias(users, 'pinners');
 const taken = alias(pools, 'taken');
 
 export const seasonColumns = {
@@ -69,18 +77,23 @@ function poolRows(db: Database) {
       adminCount: db.$count(poolMembers, adminsOf(pools.id)),
       inviteCode: pools.inviteCode,
       joining: pools.joining,
+      memberLimit: pools.memberLimit,
       requestCount: db.$count(poolRequests, eq(poolRequests.poolId, pools.id)),
       missingPicks: missingPicks(db, currentRound(db, pools.seasonId)),
       memberId: poolMembers.id,
       role: poolMembers.role,
       joinedAt: poolMembers.createdAt,
+      note: pools.note,
+      noteBy: pinners.name,
+      noteAt: pools.noteAt,
       createdAt: pools.createdAt,
       updatedAt: pools.updatedAt,
     })
     .from(poolMembers)
     .innerJoin(pools, eq(pools.id, poolMembers.poolId))
     .innerJoin(seasons, eq(seasons.id, pools.seasonId))
-    .innerJoin(competitions, eq(competitions.id, seasons.competitionId));
+    .innerJoin(competitions, eq(competitions.id, seasons.competitionId))
+    .leftJoin(pinners, eq(pinners.id, pools.noteBy));
 }
 
 export function memberRows(db: Database, userId: string) {
@@ -99,6 +112,38 @@ export function memberRows(db: Database, userId: string) {
 export async function poolsOf(db: Database, userId: string): Promise<number> {
   const joined = await db.$count(poolMembers, eq(poolMembers.userId, userId));
   return joined + (await db.$count(poolRequests, eq(poolRequests.userId, userId)));
+}
+
+export async function peopleIn(db: Database, poolId: string): Promise<number> {
+  const members = await db.$count(poolMembers, eq(poolMembers.poolId, poolId));
+  return members + (await db.$count(poolRequests, eq(poolRequests.poolId, poolId)));
+}
+
+function historyOf(
+  before: LockedPool,
+  { name, joining, memberLimit, note }: PoolSettings
+): HistoryLine[] {
+  const lines: HistoryLine[] = [];
+  if (name !== undefined && name !== before.name) {
+    lines.push({ kind: 'name_changed', name: { before: before.name, after: name } });
+  }
+  if (joining !== undefined && joining !== before.joining) {
+    lines.push({ kind: `joining_${joining}` });
+  }
+  if (memberLimit !== undefined && memberLimit !== before.memberLimit) {
+    const limits = { before: before.memberLimit, after: memberLimit };
+    lines.push({ kind: 'limit_changed', memberLimit: limits });
+  }
+  if (note !== undefined && note !== before.note) {
+    lines.push({ kind: note === null ? 'note_removed' : 'note_pinned' });
+  }
+  return lines;
+}
+
+function pinnedBy(adminId: string, note: string | null) {
+  return note === null
+    ? { note, noteBy: null, noteAt: null }
+    : { note, noteBy: adminId, noteAt: sql`now()` };
 }
 
 export function poolsRepository(db: Database, shortId: NewShortId = newShortId) {
@@ -183,17 +228,31 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         return poolId;
       });
     },
-    async setJoining(poolId: string, joining: Pool['joining'], adminId: string): Promise<void> {
-      await db.transaction(async (tx) => {
+    async update(
+      poolId: string,
+      settings: PoolSettings,
+      { adminId, checkLimit }: Changing
+    ): Promise<PoolChange['kind'][]> {
+      const { name, joining, memberLimit, note } = settings;
+      return db.transaction(async (tx) => {
         const pool = await lockAsAdmin(tx, poolId, adminId);
-        if (pool.joining === joining) {
-          return;
+        if (memberLimit !== undefined) {
+          checkLimit(memberLimit, await peopleIn(tx, poolId));
         }
-        await tx.update(pools).set({ joining, updatedAt: sql`now()` }).where(eq(pools.id, poolId));
+        const lines = historyOf(pool, settings);
+        if (lines.length === 0) {
+          return [];
+        }
+        const newNote = note === undefined || note === pool.note ? {} : pinnedBy(adminId, note);
+        await tx
+          .update(pools)
+          .set({ name, joining, memberLimit, ...newNote, updatedAt: sql`now()` })
+          .where(eq(pools.id, poolId));
         await tx
           .insert(poolChanges)
-          .values({ poolId, kind: `joining_${joining}`, actorId: adminId });
+          .values(lines.map((line) => ({ ...line, poolId, actorId: adminId })));
         await tellPool(tx, 'pool.updated', poolId);
+        return lines.map(({ kind }) => kind);
       });
     },
     async replaceInvitation(poolId: string, adminId: string): Promise<string> {
@@ -225,6 +284,8 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
           by: actors.name,
           about: subjects.name,
           rules: poolChanges.rules,
+          name: poolChanges.name,
+          memberLimit: poolChanges.memberLimit,
           createdAt: poolChanges.createdAt,
         })
         .from(poolChanges)

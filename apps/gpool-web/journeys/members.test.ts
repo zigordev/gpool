@@ -24,15 +24,33 @@ const maker = personOf('Nora Maker', 'nora');
 const helper = personOf('Omar Helper', 'omar');
 const guest = personOf('Pia Passing', 'pia');
 const league = 'Journey Second League';
-const pool = 'Sunday lunch';
+const firstName = 'Sunday lunch';
+const pool = 'Sunday dinner';
+const note = 'Dinner is at nine.';
 
 let db: pg.Client | undefined;
 let browser: Browser | undefined;
 
 async function join(page: Page, person: Person, link: URL): Promise<void> {
-  await joinPool(page, person, pool, link);
+  await joinPool(page, person, firstName, link);
   await openPlace(page, t('nav.pool'));
   await page.getByText(t('history.joined', { name: person.name })).waitFor();
+}
+
+async function changeSettings(page: Page): Promise<Speed> {
+  await openPlace(page, t('nav.settings'));
+  await listening(page, async () => page.reload());
+  await page.getByRole('textbox', { name: t('poolForm.name') }).fill(pool);
+  await page.getByRole('textbox', { name: t('settings.limit') }).fill('3');
+  await page.getByRole('textbox', { name: t('settings.note') }).fill(note);
+  const speed = await speedOf(page);
+  await page.getByRole('button', { name: t('settings.save') }).click();
+  return speed;
+}
+
+async function readsSettings(page: Page): Promise<void> {
+  await page.getByText(`${pool} · ${league} 2028-29`).waitFor();
+  await page.getByText(note).waitFor();
 }
 
 async function openMember(page: Page, { name }: Person): Promise<void> {
@@ -71,7 +89,7 @@ afterAll(async () => {
 });
 
 describe('the journey of the members', () => {
-  it('names an admin, who removes somebody, and ends the pool once the last one leaves', async () => {
+  it('renames the pool, limits it and pins a note, which everyone reads at once, names an admin, who removes somebody, and ends the pool once the last one leaves', async () => {
     const makers = await pageOf(browser);
     const helpers = await pageOf(browser);
     const guests = await pageOf(browser);
@@ -79,11 +97,18 @@ describe('the journey of the members', () => {
     await showing(makers, async () => {
       await makers.goto(new URL('/sign-in', site).href);
       await signIn(makers, maker);
-      await listening(makers, async () => makePool(makers, pool, league));
+      await listening(makers, async () => makePool(makers, firstName, league));
       const link = await openMembers(makers);
       await showing(helpers, async () => join(helpers, helper, link));
       await showing(guests, async () => join(guests, guest, link));
 
+      speeds['/p/[pool]/manage/settings'] = await changeSettings(makers);
+      await readsSettings(makers);
+      await showing(helpers, async () => readsSettings(helpers));
+      await showing(guests, async () => readsSettings(guests));
+
+      await openPlace(makers, t('nav.members'));
+      await makers.getByText(t('members.full')).waitFor();
       await openMember(makers, helper);
       await makers.getByRole('button', { name: t('pools.admin') }).click();
       await showing(helpers, async () => {
@@ -116,6 +141,6 @@ describe('the journey of the members', () => {
     });
 
     expectWithinBudget(speeds);
-    expect(Object.keys(speeds)).toEqual(['/p/[pool]/members']);
+    expect(Object.keys(speeds)).toEqual(['/p/[pool]/manage/settings', '/p/[pool]/members']);
   });
 });

@@ -161,8 +161,10 @@ const forKeepers = new Map<string, unknown>([
 ]);
 
 const [ada, ben] = firstMembers as [PoolMember, PoolMember];
-const membersOfOffice = `/api/v1/pools/${office.id}/members`;
-const rulesOfOffice = `/api/v1/pools/${office.id}/rules`;
+const theOffice = `/api/v1/pools/${office.id}`;
+const membersOfOffice = `${theOffice}/members`;
+const rulesOfOffice = `${theOffice}/rules`;
+const settings = poolPath(office.shortId, '/manage/settings');
 const scoring = poolPath(office.shortId, '/manage/scoring');
 
 function answersFor({ id }: PoolMatch): string {
@@ -243,6 +245,7 @@ const visits: readonly Visit[] = [
   { path: poolPath(family.shortId), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/rules'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/rules'), as: 'person', status: 200 },
+  { path: settings, as: 'person', status: 200 },
   { path: scoring, as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/members'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
@@ -342,6 +345,14 @@ async function saveRules(request: IncomingMessage, response: ServerResponse): Pr
   answer(response, rules);
 }
 
+async function saveSettings(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const { note: text, ...others } = (await json(request)) as { readonly note: string };
+  const note = { text, by: ada.name, pinnedAt: officeRound.asOf };
+  const changed = { ...office, ...others, note };
+  pools = [changed, family];
+  answer(response, changed);
+}
+
 function standInApi(): Server {
   return createServer((request, response) => {
     const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stand-in');
@@ -374,6 +385,8 @@ function standInApi(): Server {
       }
     } else if (path === '/api/v1/pools' && signedIn) {
       answer(response, { items: newcomer ? [] : pools });
+    } else if (path === theOffice && request.method === 'PATCH' && signedIn) {
+      void saveSettings(request, response);
     } else if (onePool.test(path) && signedIn) {
       const pool = newcomer ? undefined : pools.find(({ id }) => path.endsWith(id));
       answer(response, pool ?? { code: 'pool.not_found' }, pool === undefined ? 404 : 200);
@@ -851,6 +864,7 @@ describe('an invite link', () => {
           poolPath(office.shortId, '/members'),
           memberPath(office.shortId, ben.id),
           poolPath(family.shortId, '/rules'),
+          settings,
           scoring,
           poolHome(office.shortId),
           poolPath(office.shortId, '/matches?round=1'),
@@ -885,9 +899,10 @@ describe('the members', () => {
     const page = await context.newPage();
     const t = textsIn('es');
     try {
-      const single = [`/matches/${playedMatch.id}`, standingPage(ben.id).at, '/manage/scoring'];
       const places = ['', '/matches', '/picks', '/standings', '/rules', '/members', '/history'];
-      for (const place of [...places, ...single]) {
+      const single = [`/matches/${playedMatch.id}`, standingPage(ben.id).at];
+      const forAdmins = ['/manage/settings', '/manage/scoring'];
+      for (const place of [...places, ...single, ...forAdmins]) {
         const address = `${base}/es${poolPath(office.shortId, place)}`;
         const response = await page.goto(address, { waitUntil: 'networkidle' });
 
@@ -1230,6 +1245,62 @@ describe('the page of one person', () => {
       await page.waitForURL(`${base}/es${pageOf(ben)}?round=1`);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('the settings of a pool', () => {
+  it('are changed on a phone by an admin, who reads what is missing and that the pool is full, under the policy', async () => {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const name = page.getByRole('textbox', { name: t('poolForm.name') });
+    const save = page.getByRole('button', { name: t('settings.save') });
+    async function check(): Promise<void> {
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+        )
+      ).toEqual([]);
+    }
+    try {
+      const pool = `${base}/es${poolPath(office.shortId)}`;
+      await page.goto(pool, { waitUntil: 'networkidle' });
+      await page.getByRole('link', { name: t('pool.editNote') }).click();
+      await page.waitForURL(`${base}/es${settings}`);
+      await name.fill('');
+      await save.click();
+      await page.getByText(t('fields.required')).waitFor();
+      await check();
+
+      const note = 'Esta noche, a las nueve.\nSuerte a todos.';
+      await name.fill('Los del viernes');
+      await page.getByRole('textbox', { name: t('settings.limit') }).fill('10');
+      await page.getByRole('textbox', { name: t('settings.note') }).fill(note);
+      await save.click();
+      await page.waitForURL(pool);
+      const main = page.getByRole('main');
+      await main.getByText('Los del viernes').waitFor();
+      expect(await main.getByText('Suerte a todos.').innerText()).toBe(note);
+
+      await main.getByRole('link', { name: new RegExp(`^${t('nav.members')}`) }).click();
+      await page.getByText(t('members.full')).waitFor();
+      await check();
+      await page.getByRole('link', { name: t('members.toLimit') }).click();
+      await page.waitForURL(`${base}/es${settings}`);
+      expect(await name.inputValue()).toBe('Los del viernes');
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      pools = [office, family];
       await context.close();
     }
   });

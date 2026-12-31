@@ -17,8 +17,8 @@ import {
   type OpenSeason,
   type Pool,
   type PoolChange,
-  type PoolChanges,
   type PoolMember,
+  type PoolSettings,
 } from './schemas.ts';
 
 export interface ListQuery {
@@ -29,6 +29,11 @@ export interface ListQuery {
 
 interface ChangesQuery extends ListQuery {
   readonly kind?: PoolChange['kind'] | undefined;
+}
+
+export interface ChangedPool {
+  readonly pool: Pool;
+  readonly changes: readonly PoolChange['kind'][];
 }
 
 type SeasonNames = Omit<OpenSeasonRow, 'createdAt' | 'updatedAt'>;
@@ -52,6 +57,12 @@ function toOpenSeason(row: OpenSeasonRow): OpenSeason {
   };
 }
 
+function noteOf({ note, noteBy, noteAt }: PoolRow): Pool['note'] {
+  return note === null || noteAt === null
+    ? null
+    : { text: note, by: noteBy, pinnedAt: noteAt.toISOString() };
+}
+
 function toPool(row: PoolRow): Pool {
   return {
     id: row.id,
@@ -62,11 +73,13 @@ function toPool(row: PoolRow): Pool {
     adminCount: row.adminCount,
     inviteCode: row.inviteCode,
     joining: row.joining,
+    memberLimit: row.memberLimit,
     requestCount: row.role === 'admin' ? row.requestCount : null,
     missingPicks: row.missingPicks,
     memberId: row.memberId,
     role: row.role,
     joinedAt: row.joinedAt.toISOString(),
+    note: noteOf(row),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -96,6 +109,16 @@ export function checkPools(poolsOfPerson: number): void {
     throw conflict('pool.too_many', `One person can be in ${mostPools} pools at most.`, {
       most: mostPools,
     });
+  }
+}
+
+function checkLimit(memberLimit: number, people: number): void {
+  if (memberLimit < people) {
+    throw conflict(
+      'pool.limit_too_low',
+      `${people} people are in this pool or ask to join it, so its limit cannot be lower.`,
+      { least: people }
+    );
   }
 }
 
@@ -145,9 +168,9 @@ export function poolsService(repository: PoolsRepository) {
         throw breaksReference(error, 'pools_season_id_seasons_id_fk') ? notOpen() : error;
       }
     },
-    async update(poolId: string, { joining }: PoolChanges, userId: string): Promise<Pool> {
-      await repository.setJoining(poolId, joining, userId);
-      return get(poolId, userId);
+    async update(poolId: string, settings: PoolSettings, adminId: string): Promise<ChangedPool> {
+      const changes = await repository.update(poolId, settings, { adminId, checkLimit });
+      return { pool: await get(poolId, adminId), changes };
     },
     async replaceInvitation(poolId: string, userId: string): Promise<NewInvitation> {
       return { code: await repository.replaceInvitation(poolId, userId) };

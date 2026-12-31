@@ -18,6 +18,7 @@
     "standings": "Standings",
     "pool": "Pool",
     "manage": "Manage",
+    "settings": "Settings",
     "members": "Members",
     "scoring": "Scoring",
     "breadcrumbs": "Breadcrumb"
@@ -89,7 +90,6 @@
     "ties": "Ties",
     "tiesText": "More exact scores first, then more picks that earned points. After that, members share the place.",
     "tiesWithoutExact": "More picks that earned points first. After that, members share the place.",
-    "edit": "Edit",
     "lastChanged": "Last changed {when} by {name}."
   },
   "scoring": {
@@ -107,6 +107,18 @@
     "failed": "Nothing was saved. Try again in a moment.",
     "nothingGiven": "Give points for at least one of these lines.",
     "lessThanEasier": "Give each line at least as many points as the lines below it, or 0 to leave it out."
+  },
+  "settings": {
+    "follows": "This pool follows {season}. That cannot change.",
+    "limit": "Member limit",
+    "limitHint": "From {least} to {most} people. Whoever asks to join counts too.",
+    "raise": "Raise the limit",
+    "lower": "Lower the limit",
+    "note": "Pinned note",
+    "noteHint": "Everyone in the pool reads it on the page Pool. Leave it empty to take it away.",
+    "save": "Save changes",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "limitTooLow": "Nothing was saved. The limit cannot be lower than the number of people who are in the pool or ask to join."
   },
   "join": {
     "code": "Code or link",
@@ -135,7 +147,13 @@
     "allChanges": "All changes",
     "invite": "Invite",
     "manageNote": "Every change you make shows in History.",
-    "scoring": "What a pick earns"
+    "settings": "Name, member limit and pinned note",
+    "scoring": "What a pick earns",
+    "pinnedBy": "Pinned by {name} · {when}",
+    "pinned": "Pinned {when}",
+    "edit": "Edit",
+    "editNote": "Edit the note",
+    "editRules": "Edit the rules"
   },
   "members": {
     "title": "Members",
@@ -156,6 +174,9 @@
     "newLinkConfirm": "Make it",
     "newLinkKeep": "Keep the old one",
     "newLinkReady": "The new link is ready.",
+    "full": "The pool is full",
+    "fullText": "It takes {limit} people, and whoever asks to join counts too. Its invite link lets nobody else in.",
+    "toLimit": "Change the limit",
     "asking": "Asking to join",
     "asked": "Asked {when}",
     "letIn": "Let in",
@@ -219,6 +240,10 @@
     "adminPassedOn": "{name} became an admin, because the last one left the pool.",
     "rulesChanged": "{name} changed {changes}, for every round.",
     "fromTo": "{rule} from {before} to {after}",
+    "nameChanged": "{name} renamed the pool from “{before}” to “{after}”.",
+    "limitChanged": "{name} changed the member limit from {before} to {after}.",
+    "notePinned": "{name} pinned a note.",
+    "noteRemoved": "{name} took the pinned note away.",
     "someone": "Someone who has left Gpool",
     "personGone": "someone who has since left Gpool"
   },

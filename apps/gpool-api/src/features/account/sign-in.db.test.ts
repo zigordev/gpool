@@ -526,18 +526,33 @@ describe('account deletion', () => {
     await server.app.db
       .insert(poolRequests)
       .values({ poolId: alone?.id as string, userId: await idOf(asker) });
+    const pinned = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/pools/${poolId}`,
+      headers: owner.headers(),
+      payload: { note: 'See you on Sunday.' },
+    });
     await owner.post('/api/auth/delete-user', {});
 
     await owner.get(linkOf(await requestFor('delete-account', 'hedy.pools@example.com')));
 
+    expect(pinned.json()).toMatchObject({ note: { by: 'Ada Lovelace' } });
     expect((await owner.get('/api/v1/me')).statusCode).toBe(401);
     expect((await friend.get('/api/v1/pools')).json()).toMatchObject({
-      items: [{ id: poolId, memberCount: 1, role: 'admin' }],
+      items: [
+        {
+          id: poolId,
+          memberCount: 1,
+          role: 'admin',
+          note: { text: 'See you on Sunday.', by: null },
+        },
+      ],
     });
     expect((await friend.get(`/api/v1/pools/${poolId}/changes`)).json()).toMatchObject({
       items: [
         { kind: 'admin_passed_on', by: null, about: 'Ada Lovelace' },
         { kind: 'member_left', by: null, about: null },
+        { kind: 'note_pinned', by: null, about: null },
         { kind: 'pool_made', by: null, about: null },
       ],
     });

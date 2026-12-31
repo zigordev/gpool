@@ -16,6 +16,7 @@ import { changesOf, membersOf, requirePool, rulesOf } from '../../../../lib/pool
 import page from '../../layout.module.css';
 import { ChangeList } from './change-list.tsx';
 import { InviteButton } from './invite-button.client.tsx';
+import { NoteCard } from './note-card.tsx';
 import { poolHeader } from './pool-header.tsx';
 import { RulesCard } from './rules-card.tsx';
 
@@ -51,6 +52,13 @@ export default async function PoolPage({ params }: PoolPageProps) {
           <Card>
             <List>
               <ListRow
+                render={<Link href={poolPath(pool.shortId, '/manage/settings')} />}
+                lead={<Icon name="settings" />}
+                title={nav('settings')}
+                detail={t('settings')}
+                end={<Icon name="chevron-right" />}
+              />
+              <ListRow
                 render={<Link href={membersPath} />}
                 lead={<Icon name="user-plus" />}
                 title={nav('members')}
@@ -69,6 +77,9 @@ export default async function PoolPage({ params }: PoolPageProps) {
           <p className={page.hint}>{t('manageNote')}</p>
         </PageSection>
       ) : null}
+      {pool.note === null ? null : (
+        <NoteCard shortId={pool.shortId} note={pool.note} canEdit={pool.role === 'admin'} />
+      )}
       <RulesCard shortId={pool.shortId} rules={rules} canEdit={pool.role === 'admin'} />
       <Card
         title={

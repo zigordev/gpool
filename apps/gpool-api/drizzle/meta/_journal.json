@@ -120,6 +120,13 @@
       "when": 1798646595831,
       "tag": "0016_add_rule_changes_to_history",
       "breakpoints": false
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798657930744,
+      "tag": "0017_add_pool_limit_and_note",
+      "breakpoints": false
     }
   ]
 }

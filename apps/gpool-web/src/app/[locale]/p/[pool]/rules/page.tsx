@@ -5,7 +5,7 @@ import { poolPath } from '../../../../../lib/pools.ts';
 import { changesOf, requirePool, rulesOf } from '../../../../../lib/pools-api.ts';
 import { crumbs } from '../../../crumbs.tsx';
 import page from '../../../layout.module.css';
-import { EditRules } from '../edit-rules.tsx';
+import { EditLink } from '../edit-link.tsx';
 import { LastChanged } from './last-changed.tsx';
 import { MatchScoreLines } from './match-score-lines.tsx';
 
@@ -41,7 +41,7 @@ export default async function Rules({ params }: RulesProps) {
             ))}
           </>
         }
-        end={pool.role === 'admin' ? <EditRules shortId={pool.shortId} /> : undefined}
+        end={pool.role === 'admin' ? <EditLink shortId={pool.shortId} what="rules" /> : undefined}
       />
       <PageSection title={t('matchScores')}>
         <Card>

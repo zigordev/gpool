@@ -32,11 +32,17 @@ export const office: Pool = {
   memberCount: 8,
   inviteCode: 'H3KM7QPA',
   joining: 'after_approval',
+  memberLimit: 20,
   requestCount: 2,
   missingPicks: 3,
   adminCount: 1,
   memberId: id('90'),
   role: 'admin',
+  note: {
+    text: 'Spain – Italy tonight at 21:00.\nPicks lock at kick-off. Good luck to all of you.',
+    by: 'Ada Lovelace',
+    pinnedAt: made,
+  },
   ...times,
 };
 
@@ -48,11 +54,13 @@ export const family: Pool = {
   memberCount: 1,
   inviteCode: 'W8DRT2XN',
   joining: 'at_once',
+  memberLimit: 200,
   requestCount: null,
   missingPicks: 0,
   adminCount: 1,
   memberId: id('a0'),
   role: 'member',
+  note: null,
   ...times,
 };
 
@@ -138,6 +146,8 @@ export const officeMade: PoolChange = {
   by: 'Ada Lovelace',
   about: null,
   rules: null,
+  name: null,
+  memberLimit: null,
   createdAt: made,
 };
 

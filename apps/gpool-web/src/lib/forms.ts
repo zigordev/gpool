@@ -1,6 +1,6 @@
 import type { FieldErrors, FieldValues, Resolver } from 'react-hook-form';
 import * as z from 'zod';
-import { codeIn, longestPoolName, ruleSetIds, shortestCode } from './pools.ts';
+import { codeIn, longestNote, longestPoolName, ruleSetIds, shortestCode } from './pools.ts';
 import { longest } from './seasons.ts';
 
 z.config({ jitless: true });
@@ -62,6 +62,10 @@ export const poolFields = z.object({
   name: filled.max(longestPoolName),
   seasonId: z.string(),
   ruleSet: z.enum(ruleSetIds),
+});
+export const settingsFields = z.object({
+  name: poolFields.shape.name,
+  note: z.string().trim().max(longestNote),
 });
 export const inviteFields = z.object({
   code: filled

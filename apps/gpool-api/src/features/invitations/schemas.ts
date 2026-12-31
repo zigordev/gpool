@@ -3,8 +3,6 @@ import * as z from 'zod';
 import { poolParams, poolSchema } from '../pools/schemas.ts';
 import { rulesSchema } from '../rules/schemas.ts';
 
-export const mostPeople = 200;
-
 export const invitationSchema = z.object({
   ...poolSchema.pick({ name: true, season: true, memberCount: true, joining: true }).shape,
   rules: rulesSchema,

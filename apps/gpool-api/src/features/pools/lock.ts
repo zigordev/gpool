@@ -21,6 +21,8 @@ export async function lockPool(tx: Database, which: SQL) {
       shortId: pools.shortId,
       name: pools.name,
       joining: pools.joining,
+      memberLimit: pools.memberLimit,
+      note: pools.note,
       rules: pools.rules,
     })
     .from(pools)
@@ -28,3 +30,5 @@ export async function lockPool(tx: Database, which: SQL) {
     .for('no key update');
   return pool;
 }
+
+export type LockedPool = NonNullable<Awaited<ReturnType<typeof lockPool>>>;

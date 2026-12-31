@@ -53,6 +53,11 @@ export function Navigation({ ownPools, open }: NavigationProps) {
     icon: 'user-plus',
     badge,
   };
+  const settings: Place = {
+    href: poolPath(shortId, '/manage/settings'),
+    label: t('settings'),
+    icon: 'settings',
+  };
   const scoring: Place = {
     href: poolPath(shortId, '/manage/scoring'),
     label: t('scoring'),
@@ -72,7 +77,9 @@ export function Navigation({ ownPools, open }: NavigationProps) {
         toggleLabel={t('toggle')}
         groups={[
           { places: [...places, own] },
-          ...(requestCount === null ? [] : [{ label: t('manage'), places: [members, scoring] }]),
+          ...(requestCount === null
+            ? []
+            : [{ label: t('manage'), places: [settings, members, scoring] }]),
         ]}
         pathname={pathname}
         defaultOpen={open}
