@@ -1,5 +1,6 @@
 export type AddressValue = string | readonly string[] | undefined;
 
+const startPage = '/';
 const thisSite = 'https://this-site.invalid';
 const refusedBySignIn = /\\|^[^?#]*%(?:2f|5c)/i;
 
@@ -11,15 +12,15 @@ function readAsBrowser(value: string): URL | null {
   }
 }
 
-export function localPath(value: AddressValue | null, fallback = '/'): string {
+export function localPath(value: AddressValue): string {
   const url = typeof value === 'string' && value.startsWith('/') ? readAsBrowser(value) : null;
   if (url?.origin !== thisSite || url.pathname.startsWith('//')) {
-    return fallback;
+    return startPage;
   }
   const path = `${url.pathname}${url.search}${url.hash}`;
-  return refusedBySignIn.test(path) ? fallback : path;
+  return refusedBySignIn.test(path) ? startPage : path;
 }
 
 export function withNext(path: string, next: string): string {
-  return next === '/' ? path : `${path}?next=${encodeURIComponent(next)}`;
+  return next === startPage ? path : `${path}?next=${encodeURIComponent(next)}`;
 }

@@ -299,6 +299,23 @@ describe('sign-in with email and a password', () => {
     expect((await early.get('/api/v1/me')).statusCode).toBe(200);
   });
 
+  it('tells the web app to open the page it named, and refuses one that may lead elsewhere', async () => {
+    const goOnTo = (callbackURL: string) =>
+      new Browser().post('/api/auth/sign-in/email', {
+        email: 'ada@example.com',
+        password,
+        callbackURL,
+      });
+
+    const page = '/es/p/k7qp4dxm/picks?round=3&q=Pe%C3%B1a#top';
+    expect((await goOnTo(page)).json()).toMatchObject({ redirect: true, url: page });
+    for (const elsewhere of ['//evil.example', '/pools?q=a\\b', '/a%2Fb', '/a%5cb']) {
+      const response = await goOnTo(elsewhere);
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchObject({ code: 'INVALID_CALLBACK_URL' });
+    }
+  });
+
   it('answers 401 to nobody on the account route', async () => {
     expectProblem(await new Browser().get('/api/v1/me'), {
       status: 401,
@@ -306,17 +323,20 @@ describe('sign-in with email and a password', () => {
     });
   });
 
-  it('sets a new password through the reset email', async () => {
+  it('sets a new password through the reset email, which opens the page that the app names', async () => {
     await signUp('grace@example.com');
     const visitor = new Browser();
     await visitor.post('/api/auth/request-password-reset', {
       email: 'grace@example.com',
-      redirectTo: '/reset-password',
+      redirectTo: '/es/reset-password?next=%2Fjoin%3Fcode%3DK7QP-4DXM',
     });
     const landing = await visitor.get(
       linkOf(await requestFor('reset-password', 'grace@example.com'))
     );
-    const token = new URL(String(landing.headers.location)).searchParams.get('token');
+    const opened = new URL(String(landing.headers.location));
+    expect(opened.pathname).toBe('/es/reset-password');
+    expect(opened.searchParams.get('next')).toBe('/join?code=K7QP-4DXM');
+    const token = opened.searchParams.get('token');
 
     const reset = await visitor.post('/api/auth/reset-password', {
       newPassword: 'a brand new passphrase for grace',

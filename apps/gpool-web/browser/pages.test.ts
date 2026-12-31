@@ -17,6 +17,7 @@ import {
   type BrowserContext,
   type BrowserContextOptions,
   chromium,
+  type Locator,
   type Page,
 } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -106,6 +107,8 @@ declare global {
 const folder = fileURLToPath(new URL('..', import.meta.url));
 const next = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const sessionCookie = 'gpool.session_token';
+const signedInNow = `${sessionCookie}=stand-in; Path=/; HttpOnly`;
+const withSecondStep = 'grace@example.com';
 
 const session = {
   user: {
@@ -230,6 +233,9 @@ const visits: readonly Visit[] = [
   { path: '/sign-in', as: 'nobody', status: 200 },
   { path: '/sign-up', as: 'nobody', status: 200 },
   { path: '/two-factor', as: 'nobody', status: 200 },
+  { path: '/forgot-password', as: 'nobody', status: 200 },
+  { path: '/reset-password?token=stand-in', as: 'nobody', status: 200 },
+  { path: '/reset-password?error=INVALID_TOKEN', as: 'nobody', status: 200 },
   { path: '/account', as: 'person', status: 200 },
   { path: '/pools', as: 'newcomer', status: 200 },
   { path: '/pools', as: 'person', status: 200 },
@@ -301,6 +307,8 @@ const schemes = ['light', 'dark'] as const;
 
 const streams = new Set<ServerResponse>();
 const savedPicks: string[] = [];
+const sessions = { refused: false };
+const resetLink = { opens: '' };
 let seasons = [euro, league];
 let pools = [office, family];
 
@@ -326,6 +334,22 @@ function closeStreams(): void {
 function answer(response: ServerResponse, body: unknown, status = 200): void {
   response.writeHead(status, { 'content-type': 'application/json' });
   response.end(JSON.stringify(body));
+}
+
+async function signIn(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const { email, callbackURL: url } = (await json(request)) as Record<string, string>;
+  if (email === withSecondStep) {
+    answer(response, { twoFactorRedirect: true, twoFactorMethods: ['totp'] });
+    return;
+  }
+  response.setHeader('set-cookie', signedInNow);
+  answer(response, { redirect: url !== undefined, url, token: 'stand-in', user: session.user });
+}
+
+async function sendResetLink(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const { redirectTo } = (await json(request)) as { readonly redirectTo: string };
+  resetLink.opens = redirectTo;
+  answer(response, { status: true, message: 'The same for every address' });
 }
 
 async function savePick(
@@ -363,7 +387,16 @@ function standInApi(): Server {
     const newcomer = cookies.includes(`${sessionCookie}=newcomer`);
     const keeper = cookies.includes(`${sessionCookie}=keeper`);
     if (path === '/api/auth/get-session') {
-      answer(response, signedIn ? session : null);
+      answer(response, signedIn ? session : null, sessions.refused ? 500 : 200);
+    } else if (path === '/api/auth/sign-in/email' && request.method === 'POST') {
+      void signIn(request, response);
+    } else if (path === '/api/auth/two-factor/verify-totp' && request.method === 'POST') {
+      response.setHeader('set-cookie', signedInNow);
+      answer(response, { token: 'stand-in', user: session.user });
+    } else if (path === '/api/auth/request-password-reset' && request.method === 'POST') {
+      void sendResetLink(request, response);
+    } else if (path === '/api/auth/reset-password' && request.method === 'POST') {
+      answer(response, { status: true });
     } else if (path === '/api/auth/sign-out' && request.method === 'POST') {
       response.setHeader('set-cookie', `${sessionCookie}=; Path=/; Max-Age=0; HttpOnly`);
       answer(response, { success: true });
@@ -579,6 +612,160 @@ describe('every page', () => {
   );
 });
 
+const visitorPages = visits
+  .filter(({ as, status }) => as === 'nobody' && status === 200)
+  .flatMap(({ path }) => locales.map((locale) => ({ path, locale })));
+
+describe('the pages for a visitor', () => {
+  it.each(visitorPages)('fit the narrowest phone: $path in $locale', async ({ path, locale }) => {
+    const context = await watchedContext({ locale, viewport: { width: 320, height: 640 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}${addressIn(locale, path)}`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+      const tooWide = await page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll('.ds-button')]
+          .filter((element) => element.scrollWidth > element.clientWidth)
+          .map((element) =>
+            element === document.documentElement ? 'the page' : element.textContent
+          )
+      );
+      expect(tooWide).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('a page that could not load', () => {
+  it.each([
+    { path: '/sign-in', opens: poolHome(office.shortId), title: 'nav.matches' },
+    { path: '/account', opens: '/account', title: 'account.title' },
+  ] as const)('says so at $path, and loads on a new try', async ({ path, opens, title }) => {
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('en');
+    sessions.refused = true;
+    try {
+      const response = await page.goto(`${base}${path}`, { waitUntil: 'networkidle' });
+
+      expect(response?.status()).toBe(500);
+      await page.getByRole('heading', { level: 1, name: t('failure.title') }).waitFor();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((violation) => violation.id)).toEqual([]);
+
+      sessions.refused = false;
+      await page.getByRole('button', { name: t('failure.retry') }).click();
+
+      await page.getByRole('heading', { level: 1, name: t(title) }).waitFor();
+      expect(page.url()).toBe(`${base}${opens}`);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      sessions.refused = false;
+      await context.close();
+    }
+  });
+});
+
+function fieldsOf(form: Locator): Promise<(string | boolean)[]> {
+  return form
+    .locator('input, textarea')
+    .evaluateAll((fields: HTMLInputElement[]) =>
+      fields.map(({ type, checked, value }) => (type === 'checkbox' ? checked : value))
+    );
+}
+
+const early = { email: 'early@example.com', text: 'typed before the page was ready' } as const;
+
+const earlyForms = [
+  {
+    path: '/sign-in?next=/pools/new',
+    button: 'signIn.submit',
+    asks: '/api/auth/sign-in/email',
+    sends: { email: early.email, password: early.text },
+    says: 'signIn.failed',
+  },
+  {
+    path: '/sign-up?next=/pools/new',
+    button: 'signUp.submit',
+    asks: '/api/auth/sign-up/email',
+    sends: { name: early.text, email: early.email, password: early.text },
+    says: 'signUp.failed',
+  },
+  {
+    path: '/two-factor?next=/pools/new',
+    button: 'twoFactor.submit',
+    asks: '/api/auth/two-factor/verify-backup-code',
+    sends: { code: early.text, trustDevice: true },
+    says: 'twoFactor.failed',
+  },
+  {
+    path: '/forgot-password?next=/pools/new',
+    button: 'forgotPassword.submit',
+    asks: '/api/auth/request-password-reset',
+    sends: { email: early.email },
+    says: 'forgotPassword.failed',
+  },
+  {
+    path: '/reset-password?token=stand-in&next=/pools/new',
+    button: 'resetPassword.submit',
+    asks: '/api/auth/reset-password',
+    sends: { newPassword: early.text, token: 'stand-in' },
+    says: 'resetPassword.failed',
+  },
+] as const;
+
+describe('a form sent before the scripts of its page have arrived', () => {
+  it.each(earlyForms.flatMap((form) => locales.map((locale) => ({ ...form, locale }))))(
+    'waits for them, goes once with what was typed, and keeps it, at $path in $locale',
+    async ({ path, button, asks, sends, says, locale }) => {
+      const context = await watchedContext({ locale });
+      const page = await context.newPage();
+      const letScriptsIn = await holdScripts(page);
+      const sent: unknown[] = [];
+      await page.route(
+        ({ pathname }) => pathname === asks,
+        async (route) => {
+          sent.push(route.request().postDataJSON());
+          await route.fulfill({ status: 500, json: {} });
+        }
+      );
+      const t = textsIn(locale);
+      const address = `${base}${addressIn(locale, path)}`;
+      try {
+        await page.goto(address, { waitUntil: 'commit' });
+        const send = page.getByRole('button', { name: t(button), exact: true });
+        await send.waitFor();
+        const form = page.locator('form').filter({ has: send });
+        for (const field of await form.locator('input:not([type="checkbox"])').all()) {
+          const type = await field.getAttribute('type');
+          await field.fill(type === 'email' ? early.email : early.text);
+        }
+        for (const box of await form.getByRole('checkbox').all()) {
+          await box.check();
+        }
+        const typed = await fieldsOf(form);
+        await send.click();
+        await send.click();
+        expect(page.url()).toBe(address);
+        expect(sent).toEqual([]);
+
+        letScriptsIn();
+        await page.getByRole('alert').getByText(t(says)).waitFor({ timeout: 10_000 });
+
+        expect(sent).toEqual([expect.objectContaining(sends)]);
+        expect(await fieldsOf(form)).toEqual(typed);
+        expect(page.url()).toBe(address);
+        expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+  );
+});
+
 describe('the policy', () => {
   it('refuses a script that carries no nonce, and reports it', async () => {
     const context = await watchedContext();
@@ -643,6 +830,117 @@ describe('the logo', () => {
           `${href} 200 ${type}`
         );
       }
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+const invite = joinPath(office.inviteCode);
+const arrivals = [
+  { search: '', opens: poolHome(office.shortId) },
+  { search: `?next=${invite}`, opens: invite },
+  { search: '?next=/\\evil.example', opens: poolHome(office.shortId) },
+  { search: '?next=/account&next=/pools', opens: poolHome(office.shortId) },
+].flatMap((arrival) => locales.map((locale) => ({ ...arrival, locale })));
+
+async function sendSignIn(page: Page, locale: (typeof locales)[number], email: string) {
+  const t = textsIn(locale);
+  await page.getByRole('textbox', { name: t('signIn.email') }).fill(email);
+  await page.getByLabel(t('signIn.password')).fill('correct horse battery staple');
+  await page.getByRole('button', { name: t('signIn.submit'), exact: true }).click();
+}
+
+describe('signing in', () => {
+  it.each(arrivals)(
+    'at /sign-in$search in $locale opens $opens',
+    async ({ search, opens, locale }) => {
+      const context = await watchedContext({ locale });
+      const page = await context.newPage();
+      try {
+        const address = `${base}${addressIn(locale, '/sign-in')}${search}`;
+        const response = await page.goto(address, { waitUntil: 'networkidle' });
+        expect(response?.status()).toBe(200);
+
+        await sendSignIn(page, locale, session.user.email);
+
+        await page.waitForURL(`${base}${addressIn(locale, opens)}`, { timeout: 10_000 });
+        expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+  );
+
+  it.each(locales)('keeps a press made before the scripts arrive, in %s', async (locale) => {
+    const context = await watchedContext({ locale });
+    const page = await context.newPage();
+    const letScriptsIn = await holdScripts(page);
+    try {
+      await page.goto(`${base}${addressIn(locale, '/sign-in')}?next=/pools/new`, {
+        waitUntil: 'commit',
+      });
+      await sendSignIn(page, locale, session.user.email);
+      letScriptsIn();
+
+      await page.waitForURL(`${base}${addressIn(locale, '/pools/new')}`, { timeout: 10_000 });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it.each(locales)('keeps the page through the second step in %s', async (locale) => {
+    const context = await watchedContext({ locale });
+    const page = await context.newPage();
+    const search = `?next=${encodeURIComponent(invite)}`;
+    try {
+      await page.goto(`${base}${addressIn(locale, '/sign-in')}${search}`, {
+        waitUntil: 'networkidle',
+      });
+
+      await sendSignIn(page, locale, withSecondStep);
+      await page.waitForURL(`${base}${addressIn(locale, '/two-factor')}${search}`);
+      const t = textsIn(locale);
+      await page.getByRole('textbox', { name: t('twoFactor.code') }).fill('123456');
+      await page.getByRole('button', { name: t('twoFactor.submit') }).click();
+
+      await page.waitForURL(`${base}${addressIn(locale, invite)}`);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('a forgotten password', () => {
+  it.each(locales)('is replaced through the link, on the way to a page, in %s', async (locale) => {
+    const context = await watchedContext({ locale });
+    const page = await context.newPage();
+    const t = textsIn(locale);
+    const search = `?next=${encodeURIComponent(invite)}`;
+    try {
+      await page.goto(`${base}${addressIn(locale, '/sign-in')}${search}`, {
+        waitUntil: 'networkidle',
+      });
+
+      await page.getByRole('link', { name: t('signIn.forgot') }).click();
+      await page.waitForURL(`${base}${addressIn(locale, '/forgot-password')}${search}`);
+      await page.getByRole('textbox', { name: t('forgotPassword.email') }).fill(session.user.email);
+      await page.getByRole('button', { name: t('forgotPassword.submit') }).click();
+      await page.getByText(t('forgotPassword.sent')).waitFor();
+      expect(resetLink.opens).toBe(`${addressIn(locale, '/reset-password')}${search}`);
+
+      await page.goto(`${base}${resetLink.opens}&token=stand-in`, { waitUntil: 'networkidle' });
+      await page.getByLabel(t('resetPassword.password')).fill('a brand new passphrase');
+      await page.getByRole('button', { name: t('resetPassword.submit') }).click();
+      await page.getByText(t('resetPassword.changed')).waitFor();
+      await page.getByRole('link', { name: t('resetPassword.signIn') }).click();
+      await page.waitForURL(`${base}${addressIn(locale, '/sign-in')}${search}`);
+
+      await sendSignIn(page, locale, session.user.email);
+      await page.waitForURL(`${base}${addressIn(locale, invite)}`);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       await context.close();

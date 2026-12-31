@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Providers } from '../src/app/[locale]/providers.tsx';
+import { Providers } from '../src/app/[locale]/(app)/providers.tsx';
 import { type Locale, timeZone } from '../src/i18n/locales.ts';
 import { messagesOf } from '../src/i18n/messages.ts';
 

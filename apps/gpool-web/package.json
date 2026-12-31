@@ -2,7 +2,7 @@
   "name": "gpool-web",
   "version": "0.0.0",
   "private": true,
-  "description": "The web app of Gpool: a Next.js app in English and Spanish, with sign-in",
+  "description": "The web app of Gpool: a Next.js app in English and Spanish, with a front page, sign-in and the pools",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {

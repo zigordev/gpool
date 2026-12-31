@@ -67,7 +67,7 @@ describe('the journey', () => {
         await menu.click();
         await signOut.click();
         await page.waitForURL(new URL('/', site).href);
-        await page.getByRole('heading', { level: 1, name: t('home.title') }).waitFor();
+        await page.getByRole('heading', { level: 1, name: t('front.title') }).waitFor();
         speeds['/'] = await speedOf(page);
 
         await page.goto(new URL('/account', site).href);
