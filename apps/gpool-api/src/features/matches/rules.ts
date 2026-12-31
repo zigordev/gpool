@@ -14,9 +14,15 @@ export interface Pair {
   readonly awayTeamId: string | null;
 }
 
-export interface PlannedMatch extends Pair {
+export interface Sides extends Pair {
+  readonly homeOrigin: string | null;
+  readonly awayOrigin: string | null;
+}
+
+export interface PlannedMatch extends Sides {
   readonly id: string | null;
   readonly roundId: string;
+  readonly number: number | null;
   readonly kickOff: number;
 }
 

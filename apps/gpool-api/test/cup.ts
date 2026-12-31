@@ -20,9 +20,12 @@ export type CupTeam = (typeof groups)[keyof typeof groups][number];
 export interface NewMatch {
   readonly matchId: string | null;
   readonly roundId: string;
+  readonly number: number | null;
   readonly kickOff: string;
   readonly homeTeamId: string | null;
   readonly awayTeamId: string | null;
+  readonly homeOrigin: string | null;
+  readonly awayOrigin: string | null;
 }
 
 export interface Cup<Name extends string = CupTeam> {
@@ -120,9 +123,12 @@ export async function addCupWith<Name extends string>(
     planned: (roundId, [home, away], kickOff) => ({
       matchId: null,
       roundId,
+      number: null,
       kickOff,
       homeTeamId: home === null ? null : team(home).id,
       awayTeamId: away === null ? null : team(away).id,
+      homeOrigin: null,
+      awayOrigin: null,
     }),
     save: async (...matches) =>
       (

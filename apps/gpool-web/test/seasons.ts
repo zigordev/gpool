@@ -37,9 +37,12 @@ function inMatch({ playerCount: _playerCount, ...team }: Team): NonNullable<Matc
   return team;
 }
 
+const outsideTree = { number: null, homeOrigin: null, awayOrigin: null };
+
 export const opener: Match = {
   id: id('d1'),
   roundId: id('11'),
+  ...outsideTree,
   kickOff: '2026-06-12T19:00:00.000Z',
   homeTeam: inMatch(spain),
   awayTeam: inMatch(portugal),
@@ -50,9 +53,12 @@ export const opener: Match = {
 export const semiFinal: Match = {
   id: id('d2'),
   roundId: id('22'),
+  number: 29,
   kickOff: '2126-07-05T19:00:00.000Z',
   homeTeam: inMatch(spain),
   awayTeam: null,
+  homeOrigin: 'W25',
+  awayOrigin: 'W27',
   result: null,
   resultMissing: false,
 };
@@ -60,6 +66,7 @@ export const semiFinal: Match = {
 export const final: Match = {
   id: id('d3'),
   roundId: id('24'),
+  ...outsideTree,
   kickOff: '2026-07-12T18:00:00.000Z',
   homeTeam: inMatch(portugal),
   awayTeam: inMatch(spain),
@@ -83,6 +90,15 @@ export const euro: SeasonDetail = {
   matchCount: 32,
   missingResults: 1,
   matchesWithoutResult: [opener],
+  bracket: {
+    flaws: [
+      { code: 'matches_missing', roundId: id('21'), match: null, origin: null },
+      { code: 'matches_missing', roundId: id('22'), match: null, origin: null },
+      { code: 'origin_unknown', roundId: id('22'), match: semiFinal, origin: 'W27' },
+      { code: 'matches_missing', roundId: id('23'), match: null, origin: null },
+      { code: 'origin_missing', roundId: id('24'), match: final, origin: null },
+    ],
+  },
   ...times,
   stages: [
     {
@@ -126,6 +142,7 @@ export const league: SeasonDetail = {
   matchCount: 2,
   missingResults: 0,
   matchesWithoutResult: [],
+  bracket: null,
   ...times,
   stages: [
     {
@@ -158,7 +175,13 @@ export const league: SeasonDetail = {
 };
 
 export function listed(season: SeasonDetail): Season {
-  const { stages: _stages, teams: _teams, matchesWithoutResult: _waiting, ...rest } = season;
+  const {
+    stages: _stages,
+    teams: _teams,
+    matchesWithoutResult: _waiting,
+    bracket: _bracket,
+    ...rest
+  } = season;
   return rest;
 }
 
@@ -205,6 +228,7 @@ export const matchesReading: MatchesReading = {
     {
       matchId: null,
       roundId: opener.roundId,
+      ...outsideTree,
       kickOff: '2028-06-10T16:00:00.000Z',
       homeTeamId: portugal.id,
       awayTeamId: spain.id,
@@ -212,9 +236,12 @@ export const matchesReading: MatchesReading = {
     {
       matchId: semiFinal.id,
       roundId: semiFinal.roundId,
+      number: 29,
       kickOff: '2028-07-05T19:00:00.000Z',
       homeTeamId: spain.id,
       awayTeamId: null,
+      homeOrigin: 'W25',
+      awayOrigin: 'W27',
     },
   ],
   unchanged: 3,

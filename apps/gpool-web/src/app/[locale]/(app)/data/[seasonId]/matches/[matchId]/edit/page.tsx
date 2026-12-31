@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requireKeeper } from '../../../../../../../../lib/keeper.ts';
 import { matchPath } from '../../../../../../../../lib/seasons.ts';
 import { matchOf } from '../../../../../../../../lib/seasons-api.ts';
-import { matchTitle } from '../../../../match-title.ts';
+import { matchTitle } from '../../../../../match-title.ts';
 import { trail } from '../../../../trail.tsx';
 import { EditMatch, RemoveMatch } from './edit-match.client.tsx';
 
@@ -49,7 +49,12 @@ export default async function EditMatchPage({ params }: EditMatchPageProps) {
           />
         </>
       ) : (
-        <Alert tone="info">{t('hasResult')}</Alert>
+        <>
+          <Alert tone="info">{t('hasResult')}</Alert>
+          {match.stage === 'knockout' ? (
+            <EditMatch seasonId={season.id} match={match} teams={teams} />
+          ) : null}
+        </>
       )}
     </>
   );

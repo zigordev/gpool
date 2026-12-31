@@ -31,6 +31,10 @@ export function useFieldError(): FieldErrorText {
         return t('numberTaken');
       case 'shirt-number':
         return t('shirtNumber');
+      case 'match-number':
+        return t('matchNumber');
+      case 'origin':
+        return t('origin');
       case 'invite-code':
         return t('inviteCode');
       case 'date-passed':

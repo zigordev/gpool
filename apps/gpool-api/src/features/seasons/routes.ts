@@ -65,7 +65,7 @@ export const seasons: ApiPlugin<SeasonsOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Get one season',
-        description: `The season with its stages, groups, rounds and teams. ${forKeeper}`,
+        description: `The season with its stages, groups, rounds and teams, and what its bracket still lacks. ${forKeeper}`,
         tags,
         operationId: 'getSeason',
         params: seasonParams,

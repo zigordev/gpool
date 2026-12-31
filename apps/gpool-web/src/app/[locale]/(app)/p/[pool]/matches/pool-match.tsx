@@ -1,22 +1,23 @@
 import { Pill } from '@zigordev/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { titleOfMatch } from '../../../../../../lib/match-titles.ts';
 import { hasStarted } from '../../../../../../lib/pool-matches.ts';
 import type { PickedMatch } from '../../../../../../lib/pools.ts';
 import { finalScoreOf } from '../../../../../../lib/results.ts';
 import { useMatchEnding } from '../../../match-endings.ts';
+import { useMatchTitle } from '../../../use-match-title.ts';
 import styles from './matches.module.css';
 
 export interface MatchTitleProps {
-  readonly match: Pick<PickedMatch, 'homeTeam' | 'awayTeam' | 'result'>;
+  readonly match: PickedMatch;
 }
 
 export function MatchTitle({ match }: MatchTitleProps) {
   const t = useTranslations('match');
+  const titleOf = useMatchTitle();
   const locale = useLocale();
   const { homeTeam, awayTeam, result } = match;
   if (homeTeam === null || awayTeam === null || result === null) {
-    return titleOfMatch(match, locale, { one: t('open'), both: t('bothOpen') });
+    return titleOf(match);
   }
   const { home, away } = finalScoreOf(result);
   return (
@@ -35,13 +36,18 @@ export interface MatchMomentProps {
 
 export function MatchMoment({ match, moment, asOf }: MatchMomentProps) {
   const t = useTranslations('matches');
+  const words = useTranslations('match');
   const endingOf = useMatchEnding();
-  const { result } = match;
-  if (result !== null) {
-    const ending = endingOf(result);
-    return [moment, t('finished'), ...(ending === null ? [] : [ending])].join(' · ');
-  }
-  return hasStarted(match, asOf) ? `${moment} · ${t('started')}` : moment;
+  const { number, result } = match;
+  const started = hasStarted(match, asOf) ? t('started') : null;
+  return [
+    moment,
+    number === null ? null : words('number', { number }),
+    result === null ? started : t('finished'),
+    result === null ? null : endingOf(result),
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 }
 
 export interface PointsProps {

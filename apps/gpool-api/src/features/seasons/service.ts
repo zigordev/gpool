@@ -13,6 +13,7 @@ import { toTeam } from '../teams/service.ts';
 import { tournamentPlan } from './formats.ts';
 import type { SeasonParts, SeasonRow, SeasonsRepository } from './repository.ts';
 import type {
+  Bracket,
   CreateSeason,
   ListSeasons,
   Season,
@@ -20,6 +21,7 @@ import type {
   SeasonDetail,
   Stage,
 } from './schemas.ts';
+import { flawsInTree } from './tree.ts';
 
 function toSeason(row: SeasonRow): Season {
   return {
@@ -58,6 +60,27 @@ function toStages(parts: SeasonParts): Stage[] {
   }));
 }
 
+function toBracket({ stages, groups, rounds, knockoutMatches }: SeasonParts): Bracket | null {
+  const inKnockout = stages
+    .filter(({ kind }) => kind === 'knockout')
+    .flatMap(({ id }) => rounds.filter(({ stageId }) => stageId === id));
+  if (inKnockout.length === 0) {
+    return null;
+  }
+  const flaws = flawsInTree({
+    groups,
+    rounds: inKnockout,
+    matches: knockoutMatches.map(({ match }) => match),
+  });
+  const matches = new Map(knockoutMatches.map((row) => [row.match.id, toMatch(row)]));
+  return {
+    flaws: flaws.map(({ matchId, ...flaw }) => ({
+      ...flaw,
+      match: matchId === null ? null : (matches.get(matchId) ?? null),
+    })),
+  };
+}
+
 function missing(seasonId: string): Error {
   return notFound('season.not_found', 'No season has this id.', { seasonId });
 }
@@ -92,6 +115,7 @@ export function seasonsService(repository: SeasonsRepository) {
       stages: toStages(parts),
       teams: parts.teams.map(({ team, playerCount }) => ({ ...toTeam(team), playerCount })),
       matchesWithoutResult: parts.matchesWithoutResult.map(toMatch),
+      bracket: toBracket(parts),
     };
   }
 

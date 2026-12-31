@@ -1,7 +1,7 @@
 import { keyOf, linesOf } from '../pasted-list.ts';
 import type { Heading } from './headings.ts';
 import type { Clock, Day } from './moments.ts';
-import { type FindTeam, type Row, rowOf, type Side } from './rows.ts';
+import { type FindTeam, longestHeading, type Row, rowOf, type Side } from './rows.ts';
 
 export interface Fixture {
   readonly line: number;
@@ -9,6 +9,8 @@ export interface Fixture {
   readonly heading: Heading | undefined;
   readonly home: Side;
   readonly away: Side;
+  readonly number: number | undefined;
+  readonly startsWith: number | undefined;
   readonly kickOff: number;
   readonly isZoned: boolean;
 }
@@ -106,6 +108,40 @@ function clocksOf(rows: readonly Row[], pairs: readonly Pair[]): Path['clocks'] 
   return paths.reduce((one, other) => (other.cost < one.cost ? other : one)).clocks;
 }
 
+function isInKnockout({ heading, home, away }: Pair): boolean {
+  return heading?.stage === 'knockout' || (home.origin ?? away.origin) !== undefined;
+}
+
+function numbersOf(
+  rows: readonly Row[],
+  pairs: readonly Pair[]
+): ReadonlyMap<number, number | undefined> {
+  const inside = pairs.map(({ from, to }) => {
+    const [number, ...others] = new Set(
+      rows.slice(from, to + 1).flatMap((row) => row.number ?? [])
+    );
+    return others.length === 0 ? number : undefined;
+  });
+  if (inside.some((number) => number !== undefined)) {
+    return new Map(inside.entries());
+  }
+  const alone = rows.flatMap(({ number, text }, at) =>
+    number === undefined || text.length > longestHeading ? [] : [{ number, at }]
+  );
+  const ways = [
+    (row: number) => pairs.findIndex(({ from }) => from > row),
+    (row: number) => pairs.findLastIndex(({ to }) => to < row),
+  ].map((pairBeside) => new Map(alone.map(({ number, at }) => [pairBeside(at), number])));
+  const [numbers, ...others] = ways.filter((way) => {
+    const isWhole = [true, false].every((isKnockout) => {
+      const own = [...pairs.entries()].filter(([, pair]) => isInKnockout(pair) === isKnockout);
+      return new Set(own.map(([at]) => way.has(at))).size < 2;
+    });
+    return isWhole && way.size === alone.length && !way.has(-1);
+  });
+  return numbers === undefined || others.length > 0 ? new Map() : numbers;
+}
+
 function kickOffOf(day: Day, clock: Clock, zone: string, season: string): number | undefined {
   const [, first, second] = /(\d{4})(?:\s*[-/–]\s*(\d{2,4}))?/.exec(season) ?? [];
   const isNextYear = second !== undefined && day.month < 7;
@@ -140,6 +176,7 @@ export function fixturesIn(
   );
   const pairs = pairsOf(rows);
   const clocks = clocksOf(rows, pairs);
+  const numbers = numbersOf(rows, pairs);
   const fixtures: Fixture[] = [];
   const gaps: (Gap & { readonly match: string })[] = [];
   const found = new Set<string>();
@@ -170,8 +207,17 @@ export function fixturesIn(
       continue;
     }
     found.add(match);
-    const isZoned = zone !== undefined;
-    fixtures.push({ line: from + 1, quote, heading, home, away, kickOff, isZoned });
+    fixtures.push({
+      line: from + 1,
+      quote,
+      heading,
+      home,
+      away,
+      number: numbers.get(index),
+      startsWith: rows[from]?.startsWith,
+      kickOff,
+      isZoned: zone !== undefined,
+    });
   }
   const strangers = [
     ...fixtures.flatMap(({ line, home, away }) =>

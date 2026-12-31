@@ -52,20 +52,18 @@ const earnedSchema = z
 
 export type Earned = z.output<typeof earnedSchema>;
 
-export const pickedMatchSchema = matchSchema
-  .pick({ id: true, kickOff: true, homeTeam: true, awayTeam: true, result: true })
-  .extend({
-    locksAt: z.iso
-      .datetime()
-      .describe(
-        'From this moment it takes no pick any more: its kick-off, or earlier when the pool says so'
-      ),
-    open: z
-      .boolean()
-      .describe('Whether it takes a pick now: both teams are known, and it has not locked yet'),
-    pick: pickSchema.nullable().describe('What the person who asks picked, or null'),
-    earned: earnedSchema,
-  });
+export const pickedMatchSchema = matchSchema.omit({ roundId: true, resultMissing: true }).extend({
+  locksAt: z.iso
+    .datetime()
+    .describe(
+      'From this moment it takes no pick any more: its kick-off, or earlier when the pool says so'
+    ),
+  open: z
+    .boolean()
+    .describe('Whether it takes a pick now: both teams are known, and it has not locked yet'),
+  pick: pickSchema.nullable().describe('What the person who asks picked, or null'),
+  earned: earnedSchema,
+});
 
 export type PickedMatch = z.output<typeof pickedMatchSchema>;
 

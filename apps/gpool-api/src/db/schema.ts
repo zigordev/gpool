@@ -179,6 +179,8 @@ export const players = pgTable(
   ]
 );
 
+const originSigns = sql.raw(`'^([1-9][A-Z]{1,26}|[WL][1-9][0-9]{0,2})$'`);
+
 export const matches = pgTable(
   'matches',
   {
@@ -189,11 +191,17 @@ export const matches = pgTable(
     homeTeamId: uuid().references(() => teams.id),
     awayTeamId: uuid().references(() => teams.id),
     kickOff: timestamp({ withTimezone: true, precision: 3 }).notNull(),
+    number: smallint(),
+    homeOrigin: text(),
+    awayOrigin: text(),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     check('matches_teams_differ', sql`${table.homeTeamId} <> ${table.awayTeamId}`),
+    check('matches_number_possible', sql`${table.number} between 1 and 999`),
+    check('matches_home_origin_known', sql`${table.homeOrigin} ~ ${originSigns}`),
+    check('matches_away_origin_known', sql`${table.awayOrigin} ~ ${originSigns}`),
     index('matches_round_id_idx').on(table.roundId),
     index('matches_home_team_id_idx').on(table.homeTeamId),
     index('matches_away_team_id_idx').on(table.awayTeamId),

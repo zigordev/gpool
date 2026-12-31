@@ -1018,6 +1018,19 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
+                          },
                           "kickOff": {
                             "type": "string",
                             "format": "date-time",
@@ -1114,6 +1127,30 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           },
                           "result": {
                             "anyOf": [
@@ -1223,15 +1260,340 @@
                         "required": [
                           "id",
                           "roundId",
+                          "number",
                           "kickOff",
                           "homeTeam",
                           "awayTeam",
+                          "homeOrigin",
+                          "awayOrigin",
                           "result",
                           "resultMissing"
                         ],
                         "additionalProperties": false
                       },
                       "description": "The matches that wait for their result, the first one played first"
+                    },
+                    "bracket": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "flaws": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "enum": [
+                                      "matches_missing",
+                                      "number_missing",
+                                      "number_twice",
+                                      "origin_missing",
+                                      "origin_unknown",
+                                      "origin_twice",
+                                      "goes_nowhere"
+                                    ],
+                                    "description": "A round lacks matches, a match lacks its number or shares it, a side lacks its origin, names one that is not there or shares it, or a place goes to no match"
+                                  },
+                                  "roundId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "match": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "roundId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "number": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 999
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "The number of a knockout match in the official list, or null"
+                                          },
+                                          "kickOff": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          },
+                                          "homeTeam": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "groupId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The group the team plays in, if it plays in one"
+                                                  },
+                                                  "names": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "en": {
+                                                        "type": "string"
+                                                      },
+                                                      "es": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": ["en", "es"],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": ["id", "groupId", "names"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Null while nobody knows which team it is"
+                                          },
+                                          "awayTeam": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "groupId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The group the team plays in, if it plays in one"
+                                                  },
+                                                  "names": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "en": {
+                                                        "type": "string"
+                                                      },
+                                                      "es": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": ["en", "es"],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": ["id", "groupId", "names"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Null while nobody knows which team it is"
+                                          },
+                                          "homeOrigin": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                                          },
+                                          "awayOrigin": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                                          },
+                                          "result": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "afterNinetyMinutes": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "home": {
+                                                        "type": "integer",
+                                                        "minimum": -9007199254740991,
+                                                        "maximum": 9007199254740991
+                                                      },
+                                                      "away": {
+                                                        "type": "integer",
+                                                        "minimum": -9007199254740991,
+                                                        "maximum": 9007199254740991
+                                                      }
+                                                    },
+                                                    "required": ["home", "away"],
+                                                    "additionalProperties": false,
+                                                    "description": "The goals of each team when the 90 minutes were over"
+                                                  },
+                                                  "afterExtraTime": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "home": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          },
+                                                          "away": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        "required": ["home", "away"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "All the goals by the end of extra time, or null when none was played"
+                                                  },
+                                                  "shootOut": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "home": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          },
+                                                          "away": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        "required": ["home", "away"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The kicks each team scored on penalties, or null without a shoot-out"
+                                                  },
+                                                  "bestPlayerId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The best player of the match, or null"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "afterNinetyMinutes",
+                                                  "afterExtraTime",
+                                                  "shootOut",
+                                                  "bestPlayerId"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "resultMissing": {
+                                            "type": "boolean",
+                                            "description": "Whether it started two hours ago or earlier and has no result yet"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "roundId",
+                                          "number",
+                                          "kickOff",
+                                          "homeTeam",
+                                          "awayTeam",
+                                          "homeOrigin",
+                                          "awayOrigin",
+                                          "result",
+                                          "resultMissing"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Null when no single match is meant"
+                                  },
+                                  "origin": {
+                                    "description": "The origin that is meant, such as W37, or null",
+                                    "type": ["string", "null"]
+                                  }
+                                },
+                                "required": ["code", "roundId", "match", "origin"],
+                                "additionalProperties": false
+                              },
+                              "description": "What is missing or wrong, by round. Empty once the matches make one whole tree"
+                            }
+                          },
+                          "required": ["flaws"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How its knockout matches follow from one another. Null without a knockout stage"
                     }
                   },
                   "required": [
@@ -1246,7 +1608,8 @@
                     "updatedAt",
                     "stages",
                     "teams",
-                    "matchesWithoutResult"
+                    "matchesWithoutResult",
+                    "bracket"
                   ],
                   "additionalProperties": false
                 }
@@ -1429,7 +1792,7 @@
         "operationId": "getSeason",
         "summary": "Get one season",
         "tags": ["seasons"],
-        "description": "The season with its stages, groups, rounds and teams. Only the keeper of the match data reaches it.",
+        "description": "The season with its stages, groups, rounds and teams, and what its bracket still lacks. Only the keeper of the match data reaches it.",
         "parameters": [
           {
             "schema": {
@@ -1682,6 +2045,19 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
+                          },
                           "kickOff": {
                             "type": "string",
                             "format": "date-time",
@@ -1778,6 +2154,30 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           },
                           "result": {
                             "anyOf": [
@@ -1887,15 +2287,340 @@
                         "required": [
                           "id",
                           "roundId",
+                          "number",
                           "kickOff",
                           "homeTeam",
                           "awayTeam",
+                          "homeOrigin",
+                          "awayOrigin",
                           "result",
                           "resultMissing"
                         ],
                         "additionalProperties": false
                       },
                       "description": "The matches that wait for their result, the first one played first"
+                    },
+                    "bracket": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "flaws": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "enum": [
+                                      "matches_missing",
+                                      "number_missing",
+                                      "number_twice",
+                                      "origin_missing",
+                                      "origin_unknown",
+                                      "origin_twice",
+                                      "goes_nowhere"
+                                    ],
+                                    "description": "A round lacks matches, a match lacks its number or shares it, a side lacks its origin, names one that is not there or shares it, or a place goes to no match"
+                                  },
+                                  "roundId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "match": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "roundId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "number": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 999
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "The number of a knockout match in the official list, or null"
+                                          },
+                                          "kickOff": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          },
+                                          "homeTeam": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "groupId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The group the team plays in, if it plays in one"
+                                                  },
+                                                  "names": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "en": {
+                                                        "type": "string"
+                                                      },
+                                                      "es": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": ["en", "es"],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": ["id", "groupId", "names"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Null while nobody knows which team it is"
+                                          },
+                                          "awayTeam": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "groupId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The group the team plays in, if it plays in one"
+                                                  },
+                                                  "names": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "en": {
+                                                        "type": "string"
+                                                      },
+                                                      "es": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": ["en", "es"],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": ["id", "groupId", "names"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Null while nobody knows which team it is"
+                                          },
+                                          "homeOrigin": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                                          },
+                                          "awayOrigin": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                                          },
+                                          "result": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "afterNinetyMinutes": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "home": {
+                                                        "type": "integer",
+                                                        "minimum": -9007199254740991,
+                                                        "maximum": 9007199254740991
+                                                      },
+                                                      "away": {
+                                                        "type": "integer",
+                                                        "minimum": -9007199254740991,
+                                                        "maximum": 9007199254740991
+                                                      }
+                                                    },
+                                                    "required": ["home", "away"],
+                                                    "additionalProperties": false,
+                                                    "description": "The goals of each team when the 90 minutes were over"
+                                                  },
+                                                  "afterExtraTime": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "home": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          },
+                                                          "away": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        "required": ["home", "away"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "All the goals by the end of extra time, or null when none was played"
+                                                  },
+                                                  "shootOut": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "home": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          },
+                                                          "away": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        "required": ["home", "away"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The kicks each team scored on penalties, or null without a shoot-out"
+                                                  },
+                                                  "bestPlayerId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The best player of the match, or null"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "afterNinetyMinutes",
+                                                  "afterExtraTime",
+                                                  "shootOut",
+                                                  "bestPlayerId"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "resultMissing": {
+                                            "type": "boolean",
+                                            "description": "Whether it started two hours ago or earlier and has no result yet"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "roundId",
+                                          "number",
+                                          "kickOff",
+                                          "homeTeam",
+                                          "awayTeam",
+                                          "homeOrigin",
+                                          "awayOrigin",
+                                          "result",
+                                          "resultMissing"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Null when no single match is meant"
+                                  },
+                                  "origin": {
+                                    "description": "The origin that is meant, such as W37, or null",
+                                    "type": ["string", "null"]
+                                  }
+                                },
+                                "required": ["code", "roundId", "match", "origin"],
+                                "additionalProperties": false
+                              },
+                              "description": "What is missing or wrong, by round. Empty once the matches make one whole tree"
+                            }
+                          },
+                          "required": ["flaws"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How its knockout matches follow from one another. Null without a knockout stage"
                     }
                   },
                   "required": [
@@ -1910,7 +2635,8 @@
                     "updatedAt",
                     "stages",
                     "teams",
-                    "matchesWithoutResult"
+                    "matchesWithoutResult",
+                    "bracket"
                   ],
                   "additionalProperties": false
                 }
@@ -2380,6 +3106,19 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
+                          },
                           "kickOff": {
                             "type": "string",
                             "format": "date-time",
@@ -2476,6 +3215,30 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           },
                           "result": {
                             "anyOf": [
@@ -2585,15 +3348,340 @@
                         "required": [
                           "id",
                           "roundId",
+                          "number",
                           "kickOff",
                           "homeTeam",
                           "awayTeam",
+                          "homeOrigin",
+                          "awayOrigin",
                           "result",
                           "resultMissing"
                         ],
                         "additionalProperties": false
                       },
                       "description": "The matches that wait for their result, the first one played first"
+                    },
+                    "bracket": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "flaws": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "enum": [
+                                      "matches_missing",
+                                      "number_missing",
+                                      "number_twice",
+                                      "origin_missing",
+                                      "origin_unknown",
+                                      "origin_twice",
+                                      "goes_nowhere"
+                                    ],
+                                    "description": "A round lacks matches, a match lacks its number or shares it, a side lacks its origin, names one that is not there or shares it, or a place goes to no match"
+                                  },
+                                  "roundId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "match": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "roundId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "number": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 999
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "The number of a knockout match in the official list, or null"
+                                          },
+                                          "kickOff": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          },
+                                          "homeTeam": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "groupId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The group the team plays in, if it plays in one"
+                                                  },
+                                                  "names": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "en": {
+                                                        "type": "string"
+                                                      },
+                                                      "es": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": ["en", "es"],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": ["id", "groupId", "names"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Null while nobody knows which team it is"
+                                          },
+                                          "awayTeam": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "groupId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The group the team plays in, if it plays in one"
+                                                  },
+                                                  "names": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "en": {
+                                                        "type": "string"
+                                                      },
+                                                      "es": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": ["en", "es"],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": ["id", "groupId", "names"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Null while nobody knows which team it is"
+                                          },
+                                          "homeOrigin": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                                          },
+                                          "awayOrigin": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ],
+                                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                                          },
+                                          "result": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "afterNinetyMinutes": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "home": {
+                                                        "type": "integer",
+                                                        "minimum": -9007199254740991,
+                                                        "maximum": 9007199254740991
+                                                      },
+                                                      "away": {
+                                                        "type": "integer",
+                                                        "minimum": -9007199254740991,
+                                                        "maximum": 9007199254740991
+                                                      }
+                                                    },
+                                                    "required": ["home", "away"],
+                                                    "additionalProperties": false,
+                                                    "description": "The goals of each team when the 90 minutes were over"
+                                                  },
+                                                  "afterExtraTime": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "home": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          },
+                                                          "away": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        "required": ["home", "away"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "All the goals by the end of extra time, or null when none was played"
+                                                  },
+                                                  "shootOut": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "home": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          },
+                                                          "away": {
+                                                            "type": "integer",
+                                                            "minimum": -9007199254740991,
+                                                            "maximum": 9007199254740991
+                                                          }
+                                                        },
+                                                        "required": ["home", "away"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The kicks each team scored on penalties, or null without a shoot-out"
+                                                  },
+                                                  "bestPlayerId": {
+                                                    "anyOf": [
+                                                      {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      {
+                                                        "type": "null"
+                                                      }
+                                                    ],
+                                                    "description": "The best player of the match, or null"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "afterNinetyMinutes",
+                                                  "afterExtraTime",
+                                                  "shootOut",
+                                                  "bestPlayerId"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "resultMissing": {
+                                            "type": "boolean",
+                                            "description": "Whether it started two hours ago or earlier and has no result yet"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "roundId",
+                                          "number",
+                                          "kickOff",
+                                          "homeTeam",
+                                          "awayTeam",
+                                          "homeOrigin",
+                                          "awayOrigin",
+                                          "result",
+                                          "resultMissing"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Null when no single match is meant"
+                                  },
+                                  "origin": {
+                                    "description": "The origin that is meant, such as W37, or null",
+                                    "type": ["string", "null"]
+                                  }
+                                },
+                                "required": ["code", "roundId", "match", "origin"],
+                                "additionalProperties": false
+                              },
+                              "description": "What is missing or wrong, by round. Empty once the matches make one whole tree"
+                            }
+                          },
+                          "required": ["flaws"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How its knockout matches follow from one another. Null without a knockout stage"
                     }
                   },
                   "required": [
@@ -2608,7 +3696,8 @@
                     "updatedAt",
                     "stages",
                     "teams",
-                    "matchesWithoutResult"
+                    "matchesWithoutResult",
+                    "bracket"
                   ],
                   "additionalProperties": false
                 }
@@ -5674,7 +6763,7 @@
         "operationId": "readMatches",
         "summary": "Read a list of matches, and save nothing",
         "tags": ["matches"],
-        "description": "Takes the text that someone typed or pasted: the day, the time and the two teams of each match, on one line or on several, and the name of a round before its matches when the list has one. A page copied from a website works too. Finds the round of each match, and tells the matches that Gpool has already from new ones and from changes. Answers what is new, and the lines it did not understand. Only the keeper of the match data reaches it.",
+        "description": "Takes the text that someone typed or pasted: the day, the time and the two teams of each match, on one line or on several, and the name of a round before its matches when the list has one. A page copied from a website works too. The number of a knockout match and the place of a team that nobody knows yet, such as 1A or Winner Match 37, are kept as its place in the bracket. Finds the round of each match, and tells the matches that Gpool has already from new ones and from changes. Answers what is new, and the lines it did not understand. Only the keeper of the match data reaches it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5743,6 +6832,19 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
+                          },
                           "kickOff": {
                             "type": "string",
                             "format": "date-time",
@@ -5773,9 +6875,42 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           }
                         },
-                        "required": ["matchId", "roundId", "kickOff", "homeTeamId", "awayTeamId"],
+                        "required": [
+                          "matchId",
+                          "roundId",
+                          "number",
+                          "kickOff",
+                          "homeTeamId",
+                          "awayTeamId",
+                          "homeOrigin",
+                          "awayOrigin"
+                        ],
                         "additionalProperties": false
                       },
                       "description": "What is new, by round and kick-off"
@@ -6005,7 +7140,7 @@
         "operationId": "saveMatches",
         "summary": "Add matches to a season, and change some it has",
         "tags": ["matches"],
-        "description": "Saves all of them or none. A match with a matchId is changed, and one without it is added. A match with a result stays as it is until its result is removed. Only the keeper of the match data reaches it.",
+        "description": "Saves all of them or none. A match with a matchId is changed, and one without it is added. A match with a result keeps its round, its teams and its kick-off until the result is removed. Only the keeper of the match data reaches it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6068,6 +7203,43 @@
                             }
                           ],
                           "description": "Null while nobody knows which team it is"
+                        },
+                        "number": {
+                          "description": "The number of a knockout match in the official list, or null. Left out, it stays as it is",
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 999
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "homeOrigin": {
+                          "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49. Left out, it stays as it is",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "awayOrigin": {
+                          "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49. Left out, it stays as it is",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": ["matchId", "roundId", "kickOff", "homeTeamId", "awayTeamId"],
@@ -6115,6 +7287,19 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
                           },
                           "kickOff": {
                             "type": "string",
@@ -6212,6 +7397,30 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           },
                           "result": {
                             "anyOf": [
@@ -6321,9 +7530,12 @@
                         "required": [
                           "id",
                           "roundId",
+                          "number",
                           "kickOff",
                           "homeTeam",
                           "awayTeam",
+                          "homeOrigin",
+                          "awayOrigin",
                           "result",
                           "resultMissing"
                         ],
@@ -6629,6 +7841,19 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
+                          },
                           "kickOff": {
                             "type": "string",
                             "format": "date-time",
@@ -6725,6 +7950,30 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           },
                           "result": {
                             "anyOf": [
@@ -6834,9 +8083,12 @@
                         "required": [
                           "id",
                           "roundId",
+                          "number",
                           "kickOff",
                           "homeTeam",
                           "awayTeam",
+                          "homeOrigin",
+                          "awayOrigin",
                           "result",
                           "resultMissing"
                         ],
@@ -7066,6 +8318,19 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
+                    "number": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 999
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The number of a knockout match in the official list, or null"
+                    },
                     "kickOff": {
                       "type": "string",
                       "format": "date-time",
@@ -7162,6 +8427,30 @@
                         }
                       ],
                       "description": "Null while nobody knows which team it is"
+                    },
+                    "homeOrigin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                    },
+                    "awayOrigin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                     },
                     "result": {
                       "anyOf": [
@@ -7316,9 +8605,12 @@
                   "required": [
                     "id",
                     "roundId",
+                    "number",
                     "kickOff",
                     "homeTeam",
                     "awayTeam",
+                    "homeOrigin",
+                    "awayOrigin",
                     "result",
                     "resultMissing",
                     "seasonId",
@@ -7503,9 +8795,9 @@
       },
       "patch": {
         "operationId": "updateMatch",
-        "summary": "Change the kick-off or the teams of a match",
+        "summary": "Change the kick-off, the teams or the place in the bracket of a match",
         "tags": ["matches"],
-        "description": "A match with a result stays as it is until its result is removed. Only the keeper of the match data reaches it.",
+        "description": "Changes the fields that are sent, and leaves the others. Only a knockout match has a number and origins. A match with a result keeps its round, its teams and its kick-off until the result is removed. Only the keeper of the match data reaches it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7543,6 +8835,43 @@
                       }
                     ],
                     "description": "Null while nobody knows which team it is"
+                  },
+                  "number": {
+                    "description": "The number of a knockout match in the official list, or null. Left out, it stays as it is",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "homeOrigin": {
+                    "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49. Left out, it stays as it is",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "awayOrigin": {
+                    "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49. Left out, it stays as it is",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -7579,6 +8908,19 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "number": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 999
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The number of a knockout match in the official list, or null"
                     },
                     "kickOff": {
                       "type": "string",
@@ -7676,6 +9018,30 @@
                         }
                       ],
                       "description": "Null while nobody knows which team it is"
+                    },
+                    "homeOrigin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                    },
+                    "awayOrigin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                     },
                     "result": {
                       "anyOf": [
@@ -7830,9 +9196,12 @@
                   "required": [
                     "id",
                     "roundId",
+                    "number",
                     "kickOff",
                     "homeTeam",
                     "awayTeam",
+                    "homeOrigin",
+                    "awayOrigin",
                     "result",
                     "resultMissing",
                     "seasonId",
@@ -13225,6 +14594,19 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The number of a knockout match in the official list, or null"
+                          },
                           "kickOff": {
                             "type": "string",
                             "format": "date-time",
@@ -13321,6 +14703,30 @@
                               }
                             ],
                             "description": "Null while nobody knows which team it is"
+                          },
+                          "homeOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                          },
+                          "awayOrigin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                           },
                           "result": {
                             "anyOf": [
@@ -13497,9 +14903,12 @@
                         },
                         "required": [
                           "id",
+                          "number",
                           "kickOff",
                           "homeTeam",
                           "awayTeam",
+                          "homeOrigin",
+                          "awayOrigin",
                           "result",
                           "locksAt",
                           "open",
@@ -13700,6 +15109,19 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
+                    "number": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 999
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The number of a knockout match in the official list, or null"
+                    },
                     "kickOff": {
                       "type": "string",
                       "format": "date-time",
@@ -13796,6 +15218,30 @@
                         }
                       ],
                       "description": "Null while nobody knows which team it is"
+                    },
+                    "homeOrigin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
+                    },
+                    "awayOrigin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:[1-9][A-Z]{1,26}|[WL][1-9]\\d{0,2})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49"
                     },
                     "result": {
                       "anyOf": [
@@ -14084,9 +15530,12 @@
                   },
                   "required": [
                     "id",
+                    "number",
                     "kickOff",
                     "homeTeam",
                     "awayTeam",
+                    "homeOrigin",
+                    "awayOrigin",
                     "result",
                     "locksAt",
                     "open",

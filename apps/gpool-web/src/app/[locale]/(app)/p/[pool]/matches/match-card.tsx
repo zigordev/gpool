@@ -1,11 +1,11 @@
 import { Card, LinkButton, Pill } from '@zigordev/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { timeFormat } from '../../../../../../lib/kick-offs.ts';
 import { Link } from '../../../../../../lib/link.ts';
-import { titleOfMatch } from '../../../../../../lib/match-titles.ts';
 import { stateOf } from '../../../../../../lib/pool-matches.ts';
 import { type PickedMatch, poolMatchPath } from '../../../../../../lib/pools.ts';
 import { useRuleTitle } from '../../../rule-lines.ts';
+import { useMatchTitle } from '../../../use-match-title.ts';
 import { MatchMoment, MatchTitle, Points } from './pool-match.tsx';
 
 export interface MatchCardProps {
@@ -17,10 +17,9 @@ export interface MatchCardProps {
 
 export function MatchCard({ match, asOf, shortId, picksPath }: MatchCardProps) {
   const t = useTranslations('matches');
-  const words = useTranslations('match');
   const picks = useTranslations('picks');
   const format = useFormatter();
-  const locale = useLocale();
+  const titleOf = useMatchTitle();
   const ruleTitle = useRuleTitle();
   const { pick, earned } = match;
   const state = stateOf(match, asOf);
@@ -42,13 +41,12 @@ export function MatchCard({ match, asOf, shortId, picksPath }: MatchCardProps) {
   }
 
   function toPick() {
-    const open = { one: words('open'), both: words('bothOpen') };
     return (
       <LinkButton
         render={<Link href={picksPath} />}
         variant="soft"
         size="sm"
-        aria-label={t('pickMatch', { match: titleOfMatch(match, locale, open) })}
+        aria-label={t('pickMatch', { match: titleOf(match) })}
       >
         {t('pick')}
       </LinkButton>

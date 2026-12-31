@@ -42,12 +42,15 @@ function toEarned(line: LedgerRow | null): Earned {
 }
 
 function toMatch(row: PickedMatchRow): PickedMatch {
-  const { id, kickOff, home, away, result, locksAt, open, pick, earned } = row;
+  const { id, number, kickOff, home, away, result, locksAt, open, pick, earned } = row;
   return {
     id,
+    number,
     kickOff: kickOff.toISOString(),
     homeTeam: home === null ? null : toTeam(home),
     awayTeam: away === null ? null : toTeam(away),
+    homeOrigin: row.homeOrigin,
+    awayOrigin: row.awayOrigin,
     result: result === null ? null : toResult(result),
     locksAt: locksAt.toISOString(),
     open,

@@ -28,24 +28,28 @@ function known({ id: teamId, groupId, names }: Team): Team {
 export const croatia = teamOf('a5', 'Croatia', 'Croacia');
 export const hungary = teamOf('a6', 'Hungary', 'Hungría');
 
-type Planned = Pick<OwnMatch, 'open' | 'pick'> & Partial<Pick<OwnMatch, 'result' | 'earned'>>;
+type InTree = Pick<OwnMatch, 'number' | 'homeOrigin' | 'awayOrigin'>;
+type Planned = Pick<OwnMatch, 'open' | 'pick'> &
+  Partial<Pick<OwnMatch, 'result' | 'earned'> & InTree>;
 
 function matchOf(
   last: string,
   kickOff: string,
   [homeTeam, awayTeam]: readonly [Team | null, Team | null],
-  { open, pick, result = null, earned = null }: Planned
+  planned: Planned
 ): OwnMatch {
   return {
     id: id(last),
+    number: null,
     kickOff,
     locksAt: kickOff,
     homeTeam,
     awayTeam,
-    open,
-    pick,
-    result,
-    earned,
+    homeOrigin: null,
+    awayOrigin: null,
+    result: null,
+    earned: null,
+    ...planned,
   };
 }
 

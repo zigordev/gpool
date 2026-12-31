@@ -2,6 +2,7 @@ import { keyOf, lineProblems } from '../pasted-list.ts';
 import { countryCodeOf } from '../teams/names.ts';
 import { calendarOf, type SeasonSoFar } from './calendar.ts';
 import { fixturesIn } from './fixtures.ts';
+import { originOf } from './origins.ts';
 import type { FindTeam, SeasonTeam, Side } from './rows.ts';
 import type { MatchesReading, MatchLineProblem } from './schemas.ts';
 
@@ -16,6 +17,7 @@ function isNotKnownYet(name: string): boolean {
   const key = keyOf(name);
   const choices = name.split(oneOfTwo);
   return (
+    originOf(name) !== undefined ||
     notKnownYet.some((pattern) => pattern.test(key)) ||
     (choices.length > 1 && choices.every((choice) => countryCodeOf(choice) !== undefined))
   );
@@ -69,9 +71,12 @@ export function readMatches(text: string, timeZone: string, season: SeasonSoFar)
     matches: matches.map(({ id: matchId, kickOff, ...match }) => ({
       matchId,
       roundId: match.roundId,
+      number: match.number,
       kickOff: new Date(kickOff).toISOString(),
       homeTeamId: match.homeTeamId,
       awayTeamId: match.awayTeamId,
+      homeOrigin: match.homeOrigin,
+      awayOrigin: match.awayOrigin,
     })),
     unchanged,
     timeZoneUsed: known.some(({ isZoned }) => !isZoned),

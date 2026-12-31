@@ -52,6 +52,17 @@ export async function matchesWithoutResult(db: Database, seasonId: string): Prom
     .orderBy(...byKickOff);
 }
 
+export async function knockoutMatches(db: Database, seasonId: string): Promise<MatchRow[]> {
+  const inKnockout = db
+    .select({ id: rounds.id })
+    .from(rounds)
+    .innerJoin(stages, eq(stages.id, rounds.stageId))
+    .where(and(eq(stages.seasonId, seasonId), eq(stages.kind, 'knockout')));
+  return matchRows(db)
+    .where(inArray(matches.roundId, inKnockout))
+    .orderBy(...byKickOff);
+}
+
 export async function countMissingResults(db: Database): Promise<number> {
   return db.$count(matches, lacksResult(db));
 }
@@ -123,8 +134,16 @@ export function matchesRepository(db: Database) {
         const teamsBefore = new Map(season.matches.map((match) => [match.id, match]));
         const ids: string[] = [];
         const added: (typeof matches.$inferInsert)[] = [];
-        for (const { id, roundId, homeTeamId, awayTeamId, kickOff } of decide(season)) {
-          const values = { roundId, homeTeamId, awayTeamId, kickOff: new Date(kickOff) };
+        for (const { id, kickOff, ...match } of decide(season)) {
+          const values = {
+            roundId: match.roundId,
+            number: match.number,
+            homeTeamId: match.homeTeamId,
+            awayTeamId: match.awayTeamId,
+            homeOrigin: match.homeOrigin,
+            awayOrigin: match.awayOrigin,
+            kickOff: new Date(kickOff),
+          };
           const before = id === null ? undefined : teamsBefore.get(id);
           if (id === null || before === undefined) {
             added.push(values);

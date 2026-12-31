@@ -1,5 +1,6 @@
 import type { FieldErrors, FieldValues, Resolver } from 'react-hook-form';
 import * as z from 'zod';
+import { isOrigin, typedOrigin } from './origins.ts';
 import {
   codeIn,
   lockRules,
@@ -25,6 +26,8 @@ export type FieldProblem =
   | 'player-exists'
   | 'number-taken'
   | 'shirt-number'
+  | 'match-number'
+  | 'origin'
   | 'invite-code'
   | 'date-passed';
 
@@ -62,13 +65,30 @@ export const teamFields = z.object({
   nameEs: filled.max(longest.team),
 });
 
-const shirtNumber = z
+function numberLike(pattern: RegExp, error: FieldProblem) {
+  return z
+    .string()
+    .trim()
+    .regex(pattern, { error })
+    .transform((digits) => (digits === '' ? null : Number(digits)));
+}
+
+export const playerFields = z.object({
+  name: filled.max(longest.player),
+  shirtNumber: numberLike(/^(?:[1-9]\d?)?$/, 'shirt-number'),
+});
+
+const origin = z
   .string()
-  .trim()
-  .regex(/^(?:[1-9]\d?)?$/, { error: 'shirt-number' })
-  .transform((digits) => (digits === '' ? null : Number(digits)));
-export const playerFields = z.object({ name: filled.max(longest.player), shirtNumber });
-export const kickOffFields = z.object({ kickOff: filled });
+  .transform(typedOrigin)
+  .refine((sign) => sign === '' || isOrigin(sign), { error: 'origin' })
+  .transform((sign) => (sign === '' ? null : sign));
+export const matchFields = z.object({
+  kickOff: filled,
+  number: numberLike(/^(?:[1-9]\d{0,2})?$/, 'match-number'),
+  homeOrigin: origin,
+  awayOrigin: origin,
+});
 export const poolFields = z.object({
   name: filled.max(longestPoolName),
   seasonId: z.string(),

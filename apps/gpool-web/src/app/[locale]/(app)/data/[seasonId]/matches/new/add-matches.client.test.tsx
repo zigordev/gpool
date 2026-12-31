@@ -70,7 +70,7 @@ describe('adding matches from a list', () => {
     expect(textsOf('heading')).toEqual(['Matchday 1', 'Semi-finals']);
     expect(textsOf('listitem')).toEqual([
       'Portugal – SpainSat, Jun 10, 2028, 16:00',
-      `Spain – to be decidedWed, Jul 5, 2028, 19:00${t('matchList.changed')}`,
+      `Spain – Winner of match 27Match 29 · Wed, Jul 5, 2028, 19:00 · W25\u00a0–\u00a0W27${t('matchList.changed')}`,
     ]);
     await expect.element(page.getByText(t('matchList.unchanged', { count: 3 }))).toBeVisible();
     await expect.element(sentence(t('matchList.shownIn', { zone: 'UTC' }))).toBeVisible();
