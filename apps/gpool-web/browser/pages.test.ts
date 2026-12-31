@@ -568,6 +568,15 @@ async function holdScripts(page: Page): Promise<() => void> {
   return arrival.resolve;
 }
 
+async function holdStreams(page: Page): Promise<() => void> {
+  const arrival = Promise.withResolvers<void>();
+  await page.route(/\/api\/v1\/live(\?|$)/, async (route) => {
+    await arrival.promise;
+    await route.continue();
+  });
+  return arrival.resolve;
+}
+
 const cases = visits.flatMap((visit) =>
   locales.flatMap((locale) => schemes.map((scheme) => ({ ...visit, locale, scheme })))
 );
@@ -626,6 +635,14 @@ describe('every page', () => {
   );
 });
 
+function tooWideOn(page: Page): Promise<(string | null)[]> {
+  return page.evaluate(() =>
+    [document.documentElement, ...document.querySelectorAll('.ds-button')]
+      .filter((element) => element.scrollWidth > element.clientWidth)
+      .map((element) => (element === document.documentElement ? 'the page' : element.textContent))
+  );
+}
+
 const visitorPages = visits
   .filter(({ as, status }) => as === 'nobody' && status === 200)
   .flatMap(({ path }) => locales.map((locale) => ({ path, locale })));
@@ -638,14 +655,7 @@ describe('the pages for a visitor', () => {
       await page.goto(`${base}${addressIn(locale, path)}`, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
-      const tooWide = await page.evaluate(() =>
-        [document.documentElement, ...document.querySelectorAll('.ds-button')]
-          .filter((element) => element.scrollWidth > element.clientWidth)
-          .map((element) =>
-            element === document.documentElement ? 'the page' : element.textContent
-          )
-      );
-      expect(tooWide).toEqual([]);
+      expect(await tooWideOn(page)).toEqual([]);
     } finally {
       await context.close();
     }
@@ -1320,6 +1330,29 @@ describe('an invite link', () => {
     }
   );
 
+  it.each(['nobody', 'person'])(
+    'fits the narrowest phone whatever the name of the pool, for %s',
+    async (who) => {
+      const name = 'W'.repeat(50);
+      invitations.set(office.inviteCode, { ...toOffice, name });
+      const context = await watchedContext({ locale: 'es', viewport: { width: 320, height: 640 } });
+      if (who !== 'nobody') {
+        await context.addCookies([{ name: sessionCookie, value: who, url: base }]);
+      }
+      const page = await context.newPage();
+      try {
+        await page.goto(`${base}/es${joinPath(office.inviteCode)}`, { waitUntil: 'networkidle' });
+        await page.getByRole('heading', { level: 2, name }).waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+        expect(await tooWideOn(page)).toEqual([]);
+      } finally {
+        invitations.set(office.inviteCode, toOffice);
+        await context.close();
+      }
+    }
+  );
+
   it('is copied from the page of the members, with a notice, under the policy', async () => {
     const context = await watchedContext({
       locale: 'es',
@@ -1354,13 +1387,13 @@ describe('an invite link', () => {
     }
   });
 
-  it('leaves no page wider than the screen, from a small phone to a wide window', async () => {
-    const context = await watchedContext({ locale: 'es' });
-    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
-    const page = await context.newPage();
-    try {
-      for (const width of [320, 390, 768, 1280]) {
-        await page.setViewportSize({ width, height: 844 });
+  it.each([320, 390, 768, 1280])(
+    'leaves no page wider than a screen of %i pixels',
+    async (width) => {
+      const context = await watchedContext({ locale: 'es', viewport: { width, height: 844 } });
+      await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+      const page = await context.newPage();
+      try {
         for (const path of [
           poolPath(office.shortId),
           poolPath(office.shortId, '/members'),
@@ -1387,11 +1420,11 @@ describe('an invite link', () => {
           ]);
           expect(`${path} ${content}`).toBe(`${path} ${screen}`);
         }
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
     }
-  });
+  );
 });
 
 describe('the members', () => {
@@ -2175,6 +2208,12 @@ describe('live updates', () => {
     live.changedAt = Date.now();
   }
 
+  function letThePersonIn(): void {
+    const { shortId } = office;
+    invitations.set(office.inviteCode, { ...toOffice, standing: 'member', shortId });
+    live.changedAt = Date.now();
+  }
+
   async function asSomeoneWhoStays(visit: (page: Page) => Promise<void>): Promise<void> {
     const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
@@ -2186,6 +2225,7 @@ describe('live updates', () => {
       live.changedAt = 0;
       live.afterThePools = () => undefined;
       pools = [office, family];
+      invitations.set(office.inviteCode, toOffice);
       closeStreams();
       await context.close();
     }
@@ -2219,29 +2259,31 @@ describe('live updates', () => {
 
   it('take a person from the invite link into the pool as soon as an admin lets them in', async () => {
     invitations.set(office.inviteCode, { ...toOffice, standing: 'asked' });
-    const context = await watchedContext(whereTheServerIs);
-    await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
-    const page = await context.newPage();
-    try {
+    await asSomeoneWhoStays(async (page) => {
       await listening(page, async () =>
         page.goto(`${base}${joinPath(office.inviteCode)}`, { waitUntil: 'domcontentloaded' })
       );
       await page.getByText(textsIn('en')('invitation.asked')).waitFor();
 
-      invitations.set(office.inviteCode, {
-        ...toOffice,
-        standing: 'member',
-        shortId: office.shortId,
-      });
+      letThePersonIn();
       announce(`person:${session.user.id}`, 'pool.joined', office.id);
 
       await page.waitForURL(`${base}${poolHome(office.shortId)}`, { timeout: 10_000 });
-      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
-    } finally {
-      invitations.set(office.inviteCode, toOffice);
-      closeStreams();
-      await context.close();
-    }
+    });
+  });
+
+  it('take a person there too whom an admin let in before the stream of the invite link opened', async () => {
+    invitations.set(office.inviteCode, { ...toOffice, standing: 'asked' });
+    await asSomeoneWhoStays(async (page) => {
+      const letStreamsIn = await holdStreams(page);
+      await page.goto(`${base}${joinPath(office.inviteCode)}`, { waitUntil: 'domcontentloaded' });
+      await page.getByText(textsIn('en')('invitation.asked')).waitFor();
+
+      letThePersonIn();
+      letStreamsIn();
+
+      await page.waitForURL(`${base}${poolHome(office.shortId)}`, { timeout: 10_000 });
+    });
   });
 
   it.each([
@@ -2277,16 +2319,12 @@ describe('live updates', () => {
     ['a page of a pool', poolHome(office.shortId)],
   ])('catch up on %s with a change that came before its stream opened', async (_which, path) => {
     await asSomeoneWhoStays(async (page) => {
-      const late = Promise.withResolvers<void>();
-      await page.route(/\/api\/v1\/live(\?|$)/, async (route) => {
-        await late.promise;
-        await route.continue();
-      });
+      const letStreamsIn = await holdStreams(page);
       await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' });
       await page.getByText(office.name).first().waitFor();
 
       renameTheOffice();
-      late.resolve();
+      letStreamsIn();
 
       await page.getByText(renamed).first().waitFor({ timeout: 10_000 });
       expect(await page.getByText(office.name, { exact: true }).count()).toBe(0);

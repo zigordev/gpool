@@ -169,6 +169,7 @@
     "accountThenAdmin": "First you make an account. Then an admin of the pool decides.",
     "adminDecides": "An admin of the pool decides, and you get an email.",
     "haveAccount": "I have an account",
+    "signedInAs": "You are signed in as {name}.",
     "asked": "You asked to join. An admin of the pool decides, and you get an email.",
     "full": "This pool has no room for more people.",
     "failed": "That did not work. Try again in a moment.",

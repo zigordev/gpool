@@ -1,4 +1,4 @@
-import { Alert, Avatar, Card, LinkButton, PageHeader } from '@zigordev/ui';
+import { Alert, Avatar, LinkButton } from '@zigordev/ui';
 import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../../i18n/navigation.ts';
@@ -8,8 +8,9 @@ import { withNext } from '../../../../lib/paths.ts';
 import { codeIn, type Invitation, joinPath, poolHome } from '../../../../lib/pools.ts';
 import { invitationOf } from '../../../../lib/pools-api.ts';
 import { titleOf } from '../../../../lib/seasons.ts';
-import { LivePage } from '../live-page.client.tsx';
-import { RulesInShort } from '../rules-in-short.tsx';
+import { LivePage } from '../../(app)/live-page.client.tsx';
+import { RulesInShort } from '../../(app)/rules-in-short.tsx';
+import { Frame } from '../frame.tsx';
 import styles from './join.module.css';
 import { JoinPool } from './join-pool.client.tsx';
 
@@ -64,10 +65,9 @@ async function waysToAccount(code: string, { name, joining, full }: Invitation) 
   );
 }
 
-async function waysIn(code: string, invitation: Invitation) {
+async function waysIn(code: string, invitation: Invitation, visitor: boolean) {
   const t = await getTranslations('invitation');
   const { name, joining, full, standing } = invitation;
-  const visitor = (await signedInUser()) === null;
   if (full || visitor) {
     return (
       <>
@@ -98,26 +98,21 @@ export default async function Invited(props: InvitedProps) {
   const format = await getFormatter();
   const { name, admins, rules } = invitation;
   const runBy = t('runBy', { names: format.list(admins) });
+  const user = await signedInUser();
   return (
-    <>
-      {(await signedInUser()) === null ? null : <LivePage />}
-      <PageHeader title={t('title')} />
-      <Card
-        title={
-          <h2 className={styles.pool}>
-            <Avatar name={name} shape="square" size="lg" />
-            {name}
-          </h2>
-        }
-      >
-        <div className={styles.inside}>
-          <p className={styles.hint}>{`${await aboutPool(invitation)} · ${runBy}`}</p>
-          <p className={styles.hint}>
-            <RulesInShort rules={rules} />
-          </p>
-          {await waysIn(code, invitation)}
-        </div>
-      </Card>
-    </>
+    <Frame title={t('title')} foot={user === null ? null : t('signedInAs', { name: user.name })}>
+      {user === null ? null : <LivePage />}
+      <h2 className={styles.pool}>
+        <Avatar name={name} shape="square" size="lg" />
+        {name}
+      </h2>
+      <div className={styles.facts}>
+        <p className={styles.hint}>{`${await aboutPool(invitation)} · ${runBy}`}</p>
+        <p className={styles.hint}>
+          <RulesInShort rules={rules} />
+        </p>
+      </div>
+      <div className={styles.ways}>{await waysIn(code, invitation, user === null)}</div>
+    </Frame>
   );
 }

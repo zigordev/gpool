@@ -901,7 +901,7 @@ describe('your account', () => {
 
 describe('an invitation', () => {
   async function open(code = 'K7QP-4DXM'): Promise<string> {
-    const { default: Invited } = await import('../join/page.tsx');
+    const { default: Invited } = await import('../../(sign-in)/join/page.tsx');
     return render(await Invited({ searchParams: Promise.resolve({ code }) }));
   }
 
@@ -915,12 +915,16 @@ describe('an invitation', () => {
     const html = await open();
 
     expect(asked).toEqual(['/api/v1/invitations?code=K7QP4DXM']);
-    expect(html).toContain(`>${asHtml(t('invitation.title'))}</h1>`);
+    expect(html).toContain(
+      `<h1 class="ds-sign-in-frame__title">${asHtml(t('invitation.title'))}</h1>`
+    );
+    expect(html).not.toContain('ds-sign-in-frame__foot');
     const inShort = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
     expect(textOf(html)).toContain(
       `Office pool European Championship 2028 · 8 members · run by Ada Lovelace ${inShort}`
     );
     expect(linksIn(html)).toEqual([
+      '/',
       '/sign-up?next=%2Fjoin%3Fcode%3DK7QP-4DXM',
       '/sign-in?next=%2Fjoin%3Fcode%3DK7QP-4DXM',
     ]);
@@ -937,14 +941,16 @@ describe('an invitation', () => {
     );
   });
 
-  it('lets someone signed in ask or join right there, in Spanish too', async () => {
+  it('lets someone signed in ask or join right there, and says who that is, in Spanish too', async () => {
     testLocale.current = 'es';
     const spanish = textsIn('es');
 
     const asks = await open();
+    const whoItIs = asHtml(spanish('invitation.signedInAs', { name: 'Ada Lovelace' }));
+    expect(asks).toContain(`<p class="ds-sign-in-frame__foot">${whoItIs}</p>`);
     expect(asks).toContain(asHtml(spanish('invitation.ask', { pool: office.name })));
     expect(asks).toContain(asHtml(spanish('invitation.adminDecides')));
-    expect(linksIn(asks)).toEqual([]);
+    expect(linksIn(asks)).toEqual(['/es']);
 
     invite({ joining: 'at_once', standing: 'asked' });
     const joins = await open();
@@ -962,7 +968,7 @@ describe('an invitation', () => {
     const full = await open();
     expect(full).toContain(asHtml(t('invitation.full')));
     expect(full).not.toContain('<button');
-    expect(linksIn(full)).toEqual([]);
+    expect(linksIn(full)).toEqual(['/']);
   });
 
   it('leads somebody signed out to sign in where there is no room, because they may be in it', async () => {
@@ -973,7 +979,7 @@ describe('an invitation', () => {
 
     expect(html).toContain(asHtml(t('invitation.full')));
     expect(html).toContain(asHtml(t('invitation.haveAccount')));
-    expect(linksIn(html)).toEqual(['/sign-in?next=%2Fjoin%3Fcode%3DK7QP-4DXM']);
+    expect(linksIn(html)).toEqual(['/', '/sign-in?next=%2Fjoin%3Fcode%3DK7QP-4DXM']);
   });
 
   it('sends a member on to the pool', async () => {
@@ -1002,7 +1008,7 @@ describe('an invitation', () => {
   });
 
   it('names its pool where the link is shown in a chat, and stays out of search engines', async () => {
-    const { generateMetadata } = await import('../join/page.tsx');
+    const { generateMetadata } = await import('../../(sign-in)/join/page.tsx');
     const searchParams = Promise.resolve({ code: 'K7QP-4DXM' });
 
     expect(await generateMetadata({ searchParams })).toEqual({
@@ -1013,12 +1019,14 @@ describe('an invitation', () => {
   });
 
   it('leads on to typing another code when the link is gone', async () => {
-    const { default: LinkIsGone } = await import('../join/not-found.tsx');
+    const { default: LinkIsGone } = await import('../../(sign-in)/join/not-found.tsx');
 
     const html = render(await LinkIsGone());
 
-    expect(html).toContain(asHtml(t('invitation.goneTitle')));
-    expect(linksIn(html)).toEqual(['/pools/join']);
+    expect(html).toContain(
+      `<h1 class="ds-sign-in-frame__title">${asHtml(t('invitation.goneTitle'))}</h1>`
+    );
+    expect(linksIn(html)).toEqual(['/', '/pools/join']);
   });
 });
 
