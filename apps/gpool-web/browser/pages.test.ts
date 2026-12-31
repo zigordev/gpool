@@ -1946,7 +1946,7 @@ describe('the bracket', () => {
   }
 
   it('is filled in on a phone one step after the other, and waits while there is no network, under the policy', async () => {
-    await onPhone('person', async (page) => {
+    await onPhone('person-who-stays', async (page) => {
       const heading = (name: string) => page.getByRole('heading', { level: 2, name });
       const denmark = page
         .getByRole('group', { name: 'Dinamarca – Croacia' })
@@ -1955,15 +1955,20 @@ describe('the bracket', () => {
         .getByRole('group', { name: 'Portugal – Dinamarca' })
         .getByRole('radio', { name: 'Portugal' });
       const unsaved = page.getByRole('status').filter({ hasText: t('picks.unsaved') });
-      await page.goto(`${base}/es${poolPath(office.shortId, '/picks')}`, {
-        waitUntil: 'networkidle',
-      });
+      await listening(page, () =>
+        page.goto(`${base}/es${poolPath(office.shortId, '/picks')}`, { waitUntil: 'load' })
+      );
       await page.getByRole('link', { name: t('bracket.fillIn') }).click();
       await page.waitForURL(stepAt(2));
       await heading(t('rounds.roundOf16')).waitFor();
       await check(page);
-      const asked: string[] = [];
-      page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+      const pagesAsked: string[] = [];
+      page.on('request', (request) => {
+        const { pathname } = new URL(request.url());
+        if (pathname.startsWith('/es/')) {
+          pagesAsked.push(pathname);
+        }
+      });
 
       await denmark.check();
       const first = { id: matchId(38), body: { teamId: teamId('Denmark') } };
@@ -1981,6 +1986,14 @@ describe('the bracket', () => {
       expect(below).toBeGreaterThanOrEqual(0);
       expect(below).toBeLessThan(40);
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.goBack();
+      await page.waitForURL(stepAt(2));
+      await heading(t('rounds.roundOf16')).waitFor();
+      expect(await denmark.isChecked()).toBe(true);
+      await page.goForward();
+      await page.waitForURL(stepAt(3));
+      await heading(t('rounds.quarterFinals')).waitFor();
+      expect(pagesAsked).toEqual([]);
 
       await page.context().setOffline(true);
       await portugalNext.check();
@@ -1992,15 +2005,9 @@ describe('the bracket', () => {
       const second = { id: matchId(48), body: { teamId: teamId('Portugal') } };
       await expect.poll(() => savedInBracket).toEqual([first, second]);
 
-      await page.goBack();
-      await page.waitForURL(stepAt(2));
-      await heading(t('rounds.roundOf16')).waitFor();
-      expect(await denmark.isChecked()).toBe(true);
-      expect(asked.filter((path) => path.startsWith('/es/'))).toEqual([]);
-
-      await page.reload({ waitUntil: 'networkidle' });
-      expect(page.url()).toBe(stepAt(2));
-      expect(await denmark.isChecked()).toBe(true);
+      await listening(page, () => page.reload({ waitUntil: 'load' }));
+      expect(page.url()).toBe(stepAt(3));
+      expect(await portugalNext.isChecked()).toBe(true);
     });
   });
 
