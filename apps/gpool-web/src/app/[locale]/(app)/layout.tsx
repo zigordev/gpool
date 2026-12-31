@@ -21,10 +21,15 @@ export default async function AppLayout({ children }: { readonly children: React
   const app = await getTranslations('app');
   const accountMenu = await getTranslations('accountMenu');
   const account = await getTranslations('account');
+  const rounds = await getTranslations('rounds');
   const jar = await cookies();
   const mode = modeFrom(jar.get(modeCookie)?.value);
   const user = await signedInUser();
-  const [keeper, pools] = await Promise.all([user !== null && signedInKeeper(), signedInPools()]);
+  const [keeper, pools] = await Promise.all([
+    user === null ? undefined : signedInKeeper(),
+    signedInPools(),
+  ]);
+  const missingResults = keeper?.missingResults ?? 0;
   const inPools = pools.length > 0;
   return (
     <AppShell
@@ -58,7 +63,11 @@ export default async function AppLayout({ children }: { readonly children: React
                   name={user.name}
                   email={user.email}
                   mode={mode}
-                  keeper={keeper}
+                  keeper={keeper !== undefined}
+                  badge={{
+                    count: missingResults,
+                    label: rounds('missingResults', { count: missingResults }),
+                  }}
                   texts={{
                     label: accountMenu('label', { name: user.name }),
                     appearance: accountMenu('appearance'),

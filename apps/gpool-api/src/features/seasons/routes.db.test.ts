@@ -59,8 +59,14 @@ describe('who reaches the seasons', () => {
   );
 
   it('is what the account route tells the web app', async () => {
-    expect((await keeper('GET', '/api/v1/me')).json()).toMatchObject({ keeper: true });
-    expect((await stranger('GET', '/api/v1/me')).json()).toMatchObject({ keeper: false });
+    expect((await keeper('GET', '/api/v1/me')).json()).toMatchObject({
+      keeper: true,
+      missingResults: 0,
+    });
+    expect((await stranger('GET', '/api/v1/me')).json()).toMatchObject({
+      keeper: false,
+      missingResults: 0,
+    });
   });
 });
 

@@ -52,6 +52,10 @@ export async function matchesWithoutResult(db: Database, seasonId: string): Prom
     .orderBy(...byKickOff);
 }
 
+export async function countMissingResults(db: Database): Promise<number> {
+  return db.$count(matches, lacksResult(db));
+}
+
 async function seasonSoFar(db: Database, seasonId: string): Promise<SeasonSoFar | undefined> {
   const [season] = await db
     .select({ name: seasons.name })

@@ -89,6 +89,17 @@ describe('the account menu', () => {
       .toBeVisible();
   });
 
+  it('counts the missing results on the picture of the keeper, and says them with its name', async () => {
+    const t = textsIn('es');
+    const missing = t('rounds.missingResults', { count: 12 });
+    await render(<Account {...propsIn('es')} keeper badge={{ count: 12, label: missing }} />, 'es');
+
+    const label = t('accountMenu.label', { name: 'Ada Lovelace' });
+    const button = page.getByRole('button', { name: `${label}, ${missing}`, exact: true });
+    await expect.element(button).toBeVisible();
+    expect(button.element().querySelector('.ds-badge')).toHaveAttribute('data-count', '9+');
+  });
+
   it('turns the page dark at once and keeps the choice through the server action', async () => {
     const t = textsIn('en');
     await render(<Account {...propsIn('en')} />);

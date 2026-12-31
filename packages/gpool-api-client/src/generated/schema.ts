@@ -575,6 +575,7 @@ export interface operations {
                         email: string;
                         emailVerified: boolean;
                         keeper: boolean;
+                        missingResults: number;
                     };
                 };
             };

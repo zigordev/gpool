@@ -3,6 +3,8 @@ import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addCup,
+  addMatch,
+  addPlayedMatch,
   type Cup,
   clearMatchData,
   hoursAgo,
@@ -419,6 +421,21 @@ describe('the matches that wait for their result', () => {
       '2032: 0',
       '2028: 2',
     ]);
+  });
+
+  it('are counted over every season for the keeper, and for nobody else', async () => {
+    const other = await addCup(keeper, '2032');
+    const played = await addPlayedMatch(cup);
+    await addPlayedMatch(other);
+    await addMatch(cup, hoursAgo(1), cup.round('final'));
+    const missingFor = async (person: Call) =>
+      (await person('GET', '/api/v1/me')).json().missingResults;
+
+    expect(await missingFor(keeper)).toBe(2);
+    expect(await missingFor(stranger)).toBe(0);
+
+    await keeper('PUT', `/api/v1/matches/${played}/result`, goalless);
+    expect(await missingFor(keeper)).toBe(1);
   });
 });
 
