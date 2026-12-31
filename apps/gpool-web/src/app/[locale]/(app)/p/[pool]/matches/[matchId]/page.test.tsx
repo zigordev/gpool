@@ -74,7 +74,7 @@ function headIn(html: string): string[] {
 }
 
 function sectionOf(html: string, title: string): string {
-  const [, inside = ''] = html.split(`<h2 class="ds-page-section__title">${asHtml(title)}</h2>`);
+  const [, inside = ''] = html.split(`>${asHtml(title)}</h2>`);
   return inside.split('</section>')[0] ?? '';
 }
 

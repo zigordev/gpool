@@ -212,13 +212,13 @@ Each of them but `listInvitations` asks for the session of a person, in the cook
 
 | Who is counted | Calls                                                                          | Where                                                            |
 | -------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Each address   | 3,000 a minute, of any route                                                   | `callsOfAnAddress` in `apps/gpool-api/src/app.ts`                |
+| Each address   | 3,000 a minute, of any route                                                   | `@zigordev/api`, the same for every product                      |
 | Each address   | 300 a minute of `listInvitations`, so that nobody finds a pool by trying codes | `lookups` in `apps/gpool-api/src/features/invitations/routes.ts` |
 | Each person    | 30 in ten minutes of `acceptInvitation`                                        | `acceptances`, beside it                                         |
 
-One more is a 429, with `Retry-After`. `@zigordev/api` gives each address 300 calls a minute unless the app says otherwise, and that is too few for Gpool: opening a page of a pool makes up to seven of them, or twice as many on a browser's first visit, and everyone in an office, or behind one home router, has the same address. The journeys showed it on 2026-12-29: seven people on one address met that limit in less than a minute.
+One more is a 429, with `Retry-After`. Opening a page of a pool makes up to seven calls, or twice as many on a browser's first visit, and everyone in an office, or behind one home router, has the same address. toolkit's [record 0111](https://github.com/zigordev/toolkit/blob/main/docs/adr/0111-one-address-may-make-3000-calls-a-minute.md) says why the number is 3,000.
 
-The web app's server asks the API on behalf of every visitor. So `serverApi()` passes on the address the visitor came from, and each of them counts on their own. The call that asks who is signed in comes from `@zigordev/auth`, which does not pass it on yet: it counts for the web app's server, once for each page.
+The web app's server asks the API on behalf of every visitor. So `serverApi()` passes on the address the visitor came from, with `visitorHeaders()` of `@zigordev/auth`, and each of them counts on their own. The call that asks who is signed in comes from the same package and does so too.
 
 ### The database
 
