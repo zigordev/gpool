@@ -290,6 +290,10 @@
     "thisRound": "This round",
     "byPoints": "Members by points",
     "place": "Place",
+    "movement": "Movement",
+    "up": "{count, plural, one {Up one place} other {Up # places}}",
+    "down": "{count, plural, one {Down one place} other {Down # places}}",
+    "same": "Same place",
     "member": "Member",
     "points": "Points",
     "ties": "Ties: more exact scores first, then more picks that earned points.",
@@ -307,7 +311,7 @@
     "tomorrow": "Tomorrow"
   },
   "matches": {
-    "rounds": "Other rounds",
+    "rounds": "Rounds",
     "gained": "{points, plural, =0 {No points in this round} one {+# point in this round} other {+# points in this round}}",
     "placeOf": "{place} of {count}",
     "missing": "Picks missing",
@@ -347,7 +351,6 @@
     "isLocked": "{match} is locked, so your last change is not saved.",
     "hasChanged": "{match} has changed, so your last pick for it is not saved.",
     "isLost": "Your last pick for {match} is not saved. Enter it again.",
-    "rounds": "Other rounds",
     "emptyTitle": "Nothing to pick right now",
     "emptyText": "A match shows here once both of its teams are known, until it locks.",
     "lockedTitle": "The picks are locked",

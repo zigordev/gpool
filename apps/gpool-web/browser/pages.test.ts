@@ -1710,6 +1710,8 @@ describe('the standings', () => {
       });
       await list.getByText(t('members.you', { name: ada.name })).waitFor();
       expect(await table.isVisible()).toBe(false);
+      const climber = list.getByRole('listitem').filter({ hasText: ben.name });
+      expect(await climber.innerText()).toContain(t('standings.up', { count: 1 }));
 
       await page.getByRole('link', { name: t('standings.thisRound') }).click();
       await page.waitForURL(`${base}/es${poolPath(office.shortId, '/standings?view=round')}`);

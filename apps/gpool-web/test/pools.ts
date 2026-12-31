@@ -113,6 +113,8 @@ function standingsBy(counts: Readonly<Record<string, Count>>): Standing[] {
   });
 }
 
+const movements: Readonly<Record<string, number>> = { 'Ben Carter': 1, 'Eva Sanz': -1 };
+
 export const officeStandings: Standings = {
   members: standingsBy({
     Cleo: [1, 3, 5],
@@ -121,7 +123,7 @@ export const officeStandings: Standings = {
     Dani: [3, 1, 4],
     Eva: [5, 0, 2],
     Fay: [6, 0, 0],
-  }),
+  }).map((member) => ({ ...member, movement: movements[member.name] ?? 0 })),
   latestRound: {
     id: id('12'),
     kind: 'matchday',
@@ -138,7 +140,7 @@ export const officeStandings: Standings = {
 };
 
 export const noStandings: Standings = {
-  members: standingsBy({ Ada: [1, 0, 0] }),
+  members: standingsBy({ Ada: [1, 0, 0] }).map((member) => ({ ...member, movement: null })),
   latestRound: null,
 };
 

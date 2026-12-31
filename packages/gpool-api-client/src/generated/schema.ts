@@ -4901,6 +4901,7 @@ export interface operations {
                                 goalDifference: number;
                                 outcome: number;
                             };
+                            movement: number | null;
                         }[];
                         latestRound: {
                             id: string;

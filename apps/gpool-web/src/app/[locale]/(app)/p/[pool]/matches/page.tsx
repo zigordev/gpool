@@ -10,6 +10,7 @@ import {
   duePicks,
   matchesPage,
   pathAt,
+  pathsAround,
   pathTo,
   picksPage,
   placeIn,
@@ -20,7 +21,7 @@ import { EditLink } from '../edit-link.tsx';
 import { lockLine } from '../lock-line.ts';
 import { LockWatch } from '../lock-watch.client.tsx';
 import { poolHeader } from '../pool-header.tsx';
-import { RoundArrows } from '../round-arrows.tsx';
+import { RoundPager } from '../round-pager.tsx';
 import { MatchCard } from './match-card.tsx';
 import styles from './matches.module.css';
 import { missingPicks } from './missing-picks.tsx';
@@ -56,7 +57,7 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
   const pool = await requirePool((await params).pool, pathAt(matchesPage, place));
   const { shortId } = pool;
   const rounds = await roundsOf(pool.id);
-  const { round, before, after } = chooseRound(matchesPage, { shortId, rounds }, place);
+  const { round, ...around } = chooseRound(matchesPage, { shortId, rounds }, place);
   const nav = await getTranslations('nav');
   const header = await poolHeader(pool, nav('matches'));
   if (round === undefined) {
@@ -89,20 +90,11 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
     <>
       {header}
       <LockWatch asOf={asOf} next={nextTurnIn(watched, asOf)} />
-      <PageSection
-        title={nameOf(round)}
-        end={<RoundArrows before={before} after={after} nameOf={nameOf} />}
-      >
-        {played ? (
-          <p className={`${page.hint} ${styles.phones}`}>{t('gained', { points })}</p>
-        ) : null}
-        {locks === null ? null : (
-          <div className={styles.locks}>
-            <p className={page.hint}>{locks}</p>
-            {pool.role === 'admin' ? <EditLink shortId={shortId} what="locks" /> : null}
-          </div>
-        )}
-      </PageSection>
+      <RoundPager
+        name={nameOf(round)}
+        detail={played ? <span className={styles.phones}>{t('gained', { points })}</span> : null}
+        {...pathsAround(around, nameOf)}
+      />
       <Tiles className={`${page.wide} ${styles.computers}`}>
         <Tile
           label={ranking('thisRound')}
@@ -117,6 +109,12 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
           nameOf: asked.some((one) => one !== round) ? nameOf : null,
         })
       }
+      {locks === null ? null : (
+        <div className={styles.locks}>
+          <p className={page.hint}>{locks}</p>
+          {pool.role === 'admin' ? <EditLink shortId={shortId} what="locks" /> : null}
+        </div>
+      )}
       {matches.length === 0 ? await noMatches() : null}
       {matchDays(matches, await getTimeZone()).map((ofDay) => {
         const { title } = momentName(ofDay[0].kickOff);

@@ -12589,9 +12589,30 @@
                             "required": ["exactScore", "goalDifference", "outcome"],
                             "additionalProperties": false,
                             "description": "How many picks of a score earned the points of each line of the rules"
+                          },
+                          "movement": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "How many positions the latest round has moved them: above 0 for up, below 0 for down. Null while nobody has points from a round before it"
                           }
                         },
-                        "required": ["id", "name", "you", "position", "points", "matchScores"],
+                        "required": [
+                          "id",
+                          "name",
+                          "you",
+                          "position",
+                          "points",
+                          "matchScores",
+                          "movement"
+                        ],
                         "additionalProperties": false
                       },
                       "description": "Everyone in the pool, the first position first"

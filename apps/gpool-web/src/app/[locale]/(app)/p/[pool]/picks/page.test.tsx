@@ -142,10 +142,11 @@ describe('the page of the picks', () => {
     expect(watchIn(html)).toBe(`${asOf} ${tonight.locksAt}`);
     expect(html).not.toContain('Italy');
     expect(html).not.toContain('Poland');
-    expect(html).toContain(`<nav class="`);
-    expect(html).toContain(`aria-label="${asHtml(t('picks.rounds'))}"`);
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm/picks?round=3', '/p/k7qp4dxm/rules']);
-    expect(html).toContain(asHtml(t('rounds.matchday', { number: 3 })));
+    expect(html).toContain(`<nav aria-label="${asHtml(t('matches.rounds'))}"`);
+    const third = '/p/k7qp4dxm/picks?round=3';
+    expect(linksIn(html)).toEqual([third, third, '/p/k7qp4dxm/rules']);
+    expect(html).toContain(`aria-label="${t('rounds.matchday', { number: 3 })}"`);
+    expect(html).toContain(`>${t('rounds.matchday', { number: 3 })}<`);
   });
 
   it("names the days and the times by the person's own clock, in Spanish too", async () => {
@@ -167,7 +168,8 @@ describe('the page of the picks', () => {
       '00:30 Alemania – Bosnia y Herzegovina',
       '21:30 Dinamarca – Escocia',
     ]);
-    expect(linksIn(html)).toEqual(['/es/p/k7qp4dxm/picks?round=3', '/es/p/k7qp4dxm/rules']);
+    const third = '/es/p/k7qp4dxm/picks?round=3';
+    expect(linksIn(html)).toEqual([third, third, '/es/p/k7qp4dxm/rules']);
   });
 
   it('shows the round in the address, names the year when it is another one, and leads back', async () => {
@@ -303,7 +305,7 @@ describe('the page of the picks', () => {
     expect(html).toContain(asHtml(t('picks.emptyTitle')));
     expect(html).not.toContain(asHtml(t('picks.how')));
     const [current, rules] = ['/p/k7qp4dxm/picks', '/p/k7qp4dxm/rules'];
-    expect(linksIn(html)).toEqual([current, current, rules]);
+    expect(linksIn(html)).toEqual([current, current, current, rules]);
   });
 
   it('says so while no round takes a pick, without asking for one', async () => {

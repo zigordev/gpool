@@ -591,27 +591,38 @@ describe('the standings of a pool', () => {
     expect(viewIn(html)).toBe(t('standings.overall'));
     expect(partOf(html, 'table')).toBe(
       [
-        'Members by points Place Member Exact scores Right winners Points',
-        '1 Cleo Duarte 3 5 55',
-        '2 Ada Lovelace (you) 3 3 45',
-        '3 Ben Carter 1 4 30',
-        '3 Dani Etxeberria 1 4 30',
-        '5 Eva Sanz 0 2 10',
-        '6 Fay Oduya 0 0 0',
+        'Members by points Place Movement Member Exact scores Right winners Points',
+        '1 Same place Cleo Duarte 3 5 55',
+        '2 Same place Ada Lovelace (you) 3 3 45',
+        '3 1 Up one place Ben Carter 1 4 30',
+        '3 Same place Dani Etxeberria 1 4 30',
+        '5 1 Down one place Eva Sanz 0 2 10',
+        '6 Same place Fay Oduya 0 0 0',
       ].join(' ')
     );
     expect(partOf(html, 'ul')).toBe(
       [
-        '1 Cleo Duarte 55',
-        '2 Ada Lovelace (you) 45',
-        '3 Ben Carter 30',
-        '3 Dani Etxeberria 30',
-        '5 Eva Sanz 10',
-        '6 Fay Oduya 0',
+        '1 Same place Cleo Duarte 55',
+        '2 Same place Ada Lovelace (you) 45',
+        '3 1 Up one place Ben Carter 30',
+        '3 Same place Dani Etxeberria 30',
+        '5 1 Down one place Eva Sanz 10',
+        '6 Same place Fay Oduya 0',
       ].join(' ')
     );
     expect(html.match(/aria-current="true"/g)).toHaveLength(2);
     expect(textOf(html)).toContain(t('standings.ties'));
+  });
+
+  it('show no movement until a second round has given points', async () => {
+    const members = officeStandings.members.map((member) => ({ ...member, movement: null }));
+    answers.set(standingsPath, { ...officeStandings, members });
+
+    const html = await show();
+
+    expect(partOf(html, 'table')).toContain('Place Member Exact scores');
+    expect(partOf(html, 'ul')).toContain('1 Cleo Duarte 55 2 Ada Lovelace (you) 45');
+    expect(html).not.toContain('ds-movement');
   });
 
   it('say what decides between equals where the exact score gives nothing', async () => {
@@ -642,6 +653,7 @@ describe('the standings of a pool', () => {
       ].join(' ')
     );
     expect(partOf(html, 'table')).toContain('1 Ben Carter 1 2 +20');
+    expect(html).not.toContain('ds-movement');
   });
 
   it('lead to that round of each member, also once the next one is nearer', async () => {
@@ -667,10 +679,11 @@ describe('the standings of a pool', () => {
     answers.set(rulesPath, fourThreeTwo);
     answers.set(standingsPath, {
       ...officeStandings,
-      members: officeStandings.members.map((member) => ({
+      members: officeStandings.members.map((member, index) => ({
         ...member,
         matchScores: { exactScore: 2, goalDifference: 1, outcome: 4 },
         points: 1234,
+        movement: 2 - 4 * index,
       })),
     });
 
@@ -678,8 +691,9 @@ describe('the standings of a pool', () => {
 
     expect(partOf(html, 'table')).toContain(
       [
-        'Miembros por puntos Puesto Miembro Exactos Diferencias Ganadores Puntos',
-        '1 Cleo Duarte 2 1 4 1234 2 Ada Lovelace (tú) 2 1 4 1234',
+        'Miembros por puntos Puesto Movimiento Miembro Exactos Diferencias Ganadores Puntos',
+        '1 2 Sube 2 puestos Cleo Duarte 2 1 4 1234',
+        '2 2 Baja 2 puestos Ada Lovelace (tú) 2 1 4 1234',
       ].join(' ')
     );
   });
