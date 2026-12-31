@@ -14,7 +14,11 @@ import type {
   SaveMatches,
 } from './schemas.ts';
 
+type PlaceInTree = Pick<PlannedMatch, 'number' | 'homeOrigin' | 'awayOrigin'>;
+
 const untilResult = hoursUntilResult * 3_600_000;
+const noPlace: PlaceInTree = { number: null, homeOrigin: null, awayOrigin: null };
+const keptWithResult = ['roundId', 'homeTeamId', 'awayTeamId', 'kickOff'] as const;
 
 const saying: Record<BrokenRule, string> = {
   team_missing: 'A match of this round needs both of its teams.',
@@ -28,9 +32,12 @@ export function toMatch({ match, home, away, result }: MatchRow): Match {
   return {
     id: match.id,
     roundId: match.roundId,
+    number: match.number,
     kickOff: match.kickOff.toISOString(),
     homeTeam: home === null ? null : toTeam(home),
     awayTeam: away === null ? null : toTeam(away),
+    homeOrigin: match.homeOrigin,
+    awayOrigin: match.awayOrigin,
     result: result === null ? null : toResult(result),
     resultMissing: result === null && match.kickOff.getTime() < Date.now() - untilResult,
   };
@@ -44,22 +51,39 @@ function missingSeason(seasonId: string): Error {
   return notFound('season.not_found', 'No season has this id.', { seasonId });
 }
 
+function placeAfter(
+  change: Pick<MatchChange, keyof PlaceInTree>,
+  before: PlaceInTree = noPlace
+): PlaceInTree {
+  const {
+    number = before.number,
+    homeOrigin = before.homeOrigin,
+    awayOrigin = before.awayOrigin,
+  } = change;
+  return { number, homeOrigin, awayOrigin };
+}
+
 function flawsOf(match: PlannedMatch, at: string, season: SeasonSoFar): FieldError[] {
   const teams = new Set<string | null>([null, ...season.teams.map(({ id }) => id)]);
   const matches = new Set<string | null>([null, ...season.matches.map(({ id }) => id)]);
   const { id, roundId, homeTeamId, awayTeamId } = match;
+  const round = season.rounds.find((one) => one.id === roundId);
   const isTwice = homeTeamId !== null && homeTeamId === awayTeamId;
   const flaws = [
     [!matches.has(id), 'matchId', 'unknown_match', 'is no match of this season'],
-    [
-      season.rounds.every((round) => round.id !== roundId),
-      'roundId',
-      'unknown_round',
-      'is no round of this season',
-    ],
+    [round === undefined, 'roundId', 'unknown_round', 'is no round of this season'],
     [!teams.has(homeTeamId), 'homeTeamId', 'unknown_team', 'is no team of this season'],
     [!teams.has(awayTeamId), 'awayTeamId', 'unknown_team', 'is no team of this season'],
     [isTwice, 'awayTeamId', 'same_team', 'is the home team too'],
+    ...(['number', 'homeOrigin', 'awayOrigin'] as const).map(
+      (field) =>
+        [
+          round?.stage === 'table' && match[field] !== null,
+          field,
+          'not_in_knockout',
+          'is kept for a knockout match only',
+        ] as const
+    ),
   ] as const;
   return flaws
     .filter(([isFlaw]) => isFlaw)
@@ -75,8 +99,11 @@ function checked(
   if (flaws.length > 0) {
     throw invalidFields(flaws);
   }
-  const changed = new Set(planned.map(({ id }) => id));
-  const played = season.matches.find(({ id, hasResult }) => hasResult && changed.has(id));
+  const changed = new Map(planned.map((match) => [match.id, match]));
+  const played = season.matches.find((match) => {
+    const after = changed.get(match.id) ?? match;
+    return match.hasResult && keptWithResult.some((field) => after[field] !== match[field]);
+  });
   if (played !== undefined) {
     throw conflict('match.has_result', 'This match has its result already.', {
       matchId: played.id,
@@ -137,14 +164,18 @@ export function matchesService(repository: MatchesRepository) {
       return readMatches(text, timeZone, season);
     },
     async save(seasonId: string, matches: SaveMatches): Promise<Match[]> {
-      const planned = matches.map(({ matchId, kickOff, ...match }) => ({
-        ...match,
-        id: matchId,
-        kickOff: Date.parse(kickOff),
-      }));
-      const saved = await repository.write(seasonId, (season) =>
-        checked(planned, season, (at) => `/matches/${at}`)
-      );
+      const saved = await repository.write(seasonId, (season) => {
+        const planned = matches.map(({ matchId, kickOff, ...match }) => ({
+          ...match,
+          ...placeAfter(
+            match,
+            season.matches.find(({ id }) => id === matchId)
+          ),
+          id: matchId,
+          kickOff: Date.parse(kickOff),
+        }));
+        return checked(planned, season, (at) => `/matches/${at}`);
+      });
       if (saved === undefined) {
         throw missingSeason(seasonId);
       }
@@ -152,16 +183,17 @@ export function matchesService(repository: MatchesRepository) {
     },
     async update(matchId: string, change: MatchChange): Promise<MatchDetail> {
       const { seasonId } = await get(matchId);
-      const { kickOff, homeTeamId, awayTeamId } = change;
       await repository.write(seasonId, (season) => {
         const match = season.matches.find(({ id }) => id === matchId);
         if (match === undefined) {
           throw missingMatch(matchId);
         }
+        const { kickOff, homeTeamId = match.homeTeamId, awayTeamId = match.awayTeamId } = change;
         const planned = {
           ...match,
-          homeTeamId: homeTeamId === undefined ? match.homeTeamId : homeTeamId,
-          awayTeamId: awayTeamId === undefined ? match.awayTeamId : awayTeamId,
+          ...placeAfter(change, match),
+          homeTeamId,
+          awayTeamId,
           kickOff: kickOff === undefined ? match.kickOff : Date.parse(kickOff),
         };
         return checked([planned], season, () => '');

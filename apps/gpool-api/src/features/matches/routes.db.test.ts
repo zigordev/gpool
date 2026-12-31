@@ -8,6 +8,7 @@ import {
   type Cup,
   clearMatchData,
   hoursAgo,
+  type NewMatch,
   whileSeasonChanges,
 } from '../../../test/cup.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
@@ -116,7 +117,11 @@ describe('POST /api/v1/seasons/{seasonId}/read-matches', () => {
           matchId: opening?.id,
         },
         cup.planned(matchday, ['Germany', 'Scotland'], '2028-06-16T19:00:00.000Z'),
-        cup.planned(cup.round('final'), [null, null], '2028-07-09T19:00:00.000Z'),
+        {
+          ...cup.planned(cup.round('final'), [null, null], '2028-07-09T19:00:00.000Z'),
+          homeOrigin: '1A',
+          awayOrigin: '1B',
+        },
       ],
       unchanged: 1,
       timeZoneUsed: true,
@@ -156,9 +161,12 @@ describe('POST /api/v1/seasons/{seasonId}/save-matches', () => {
     expect(items[1]).toEqual({
       id: expect.any(String),
       roundId: matchday,
+      number: null,
       kickOff: '2028-06-15T19:00:00.000Z',
       homeTeam: cup.team('Germany'),
       awayTeam: cup.team('Scotland'),
+      homeOrigin: null,
+      awayOrigin: null,
       result: null,
       resultMissing: false,
     });
@@ -204,6 +212,24 @@ describe('POST /api/v1/seasons/{seasonId}/save-matches', () => {
       { id: second?.id, kickOff: '2028-07-06T20:00:00.000Z', homeTeam: cup.team('Spain') },
     ]);
     expect(await matchRows()).toBe(3);
+  });
+
+  it('keeps the number of a knockout match and where its teams come from', async () => {
+    const planned = cup.planned(cup.round('quarter_finals'), [null, null], '2028-06-30T19:00:00Z');
+    const { number, homeOrigin, awayOrigin, ...bare } = planned;
+
+    const [match] = await cup.save({
+      ...planned,
+      number: 25,
+      homeOrigin: '1A',
+      awayOrigin: '3DCBC',
+    });
+    const [again] = await cup.save({ ...bare, matchId: match?.id } as NewMatch);
+    const [emptied] = await cup.save({ ...planned, matchId: match?.id ?? null, number: 26 });
+
+    expect(match).toMatchObject({ number: 25, homeOrigin: '1A', awayOrigin: '3BCD' });
+    expect(again).toEqual(match);
+    expect(emptied).toMatchObject({ number: 26, homeOrigin: null, awayOrigin: null });
   });
 
   it('answers 409 to a match that breaks a rule of its round, and saves none', async () => {
@@ -281,6 +307,36 @@ describe('POST /api/v1/seasons/{seasonId}/save-matches', () => {
     const fine = cup.planned(cup.round('final'), [null, null], '2028-07-09T19:00:00Z');
     expectProblem(await save([fine], missing), { status: 404, code: 'season.not_found' });
   });
+
+  it('answers 400 to a number or an origin that is none, and to one for the match of a group', async () => {
+    const final = cup.planned(cup.round('final'), [null, null], '2028-07-09T19:00:00Z');
+    const opening = cup.planned(
+      cup.round('matchday'),
+      ['Spain', 'Croatia'],
+      '2028-06-14T19:00:00Z'
+    );
+
+    const malformed = await save([
+      { ...final, number: 0, homeOrigin: 'a1', awayOrigin: 'W0' },
+      { ...final, number: 1000, homeOrigin: '1', awayOrigin: `3${'ABCDEFGHI'.repeat(3)}` },
+    ]);
+    const inGroup = await save([{ ...opening, number: 1, homeOrigin: 'W25', awayOrigin: '1A' }]);
+
+    const problem = expectProblem(malformed, { status: 400, code: 'request.invalid' });
+    expect(flawsIn(problem).map((flaw) => flaw.split(' ')[0])).toEqual([
+      '/matches/0/number',
+      '/matches/0/homeOrigin',
+      '/matches/0/awayOrigin',
+      '/matches/1/number',
+      '/matches/1/homeOrigin',
+      '/matches/1/awayOrigin',
+    ]);
+    expect(flawsIn(expectProblem(inGroup, { status: 400, code: 'request.invalid' }))).toEqual([
+      '/matches/0/number not_in_knockout',
+      '/matches/0/homeOrigin not_in_knockout',
+      '/matches/0/awayOrigin not_in_knockout',
+    ]);
+  });
 });
 
 describe('GET /api/v1/rounds/{roundId}', () => {
@@ -319,6 +375,26 @@ describe('PATCH /api/v1/matches/{matchId}', () => {
     ]);
     expect((await keeper('GET', url)).json()).toEqual(emptied.json());
     expect(logs.find('match.updated').at(-1)).toMatchObject({ matchId: match?.id });
+  });
+
+  it('changes the number and the origins, each on its own', async () => {
+    const semiFinals = cup.round('semi_finals');
+    const [match] = await cup.save(cup.planned(semiFinals, ['Spain', null], hoursAgo(-48)));
+    const url = `/api/v1/matches/${match?.id}`;
+
+    for (const change of [{ number: 29 }, { homeOrigin: 'W25' }, { awayOrigin: 'W27' }]) {
+      expect((await keeper('PATCH', url, change)).json()).toMatchObject(change);
+    }
+    const emptied = await keeper('PATCH', url, { number: null, homeOrigin: null });
+
+    expect(emptied.json()).toMatchObject({
+      number: null,
+      kickOff: match?.kickOff,
+      homeTeam: cup.team('Spain'),
+      awayTeam: null,
+      homeOrigin: null,
+      awayOrigin: 'W27',
+    });
   });
 
   it('answers 409 to a change that breaks a rule, 400 to no change or a wrong team, and 404 to no match', async () => {
@@ -366,7 +442,7 @@ describe('DELETE /api/v1/matches/{matchId}', () => {
 });
 
 describe('a match with its result', () => {
-  it('stays as it is until the result is removed', async () => {
+  it('keeps its teams and its kick-off until the result is removed', async () => {
     const matchday = cup.round('matchday');
     const planned = cup.planned(matchday, ['Spain', 'Croatia'], hoursAgo(3));
     const [match] = await cup.save(planned);
@@ -375,8 +451,10 @@ describe('a match with its result', () => {
 
     const refusals = [
       await keeper('PATCH', url, { kickOff: hoursAgo(4) }),
+      await keeper('PATCH', url, { awayTeamId: cup.team('Italy').id }),
       await keeper('DELETE', url),
-      await save([{ ...planned, matchId: match?.id }]),
+      await save([{ ...planned, matchId: match?.id, kickOff: hoursAgo(4) }]),
+      await save([{ ...planned, matchId: match?.id, roundId: cup.round('matchday', 2) }]),
     ];
 
     for (const refusal of refusals) {
@@ -384,6 +462,23 @@ describe('a match with its result', () => {
     }
     expect((await keeper('DELETE', `${url}/result`)).statusCode).toBe(204);
     expect((await keeper('DELETE', url)).statusCode).toBe(204);
+  });
+
+  it('takes its number and its places in the bracket all the same', async () => {
+    const teams = ['Spain', 'Germany'] as const;
+    const planned = cup.planned(cup.round('semi_finals'), teams, hoursAgo(3));
+    const [match] = await cup.save(planned);
+    const url = `/api/v1/matches/${match?.id}`;
+    const result = { ...goalless, afterNinetyMinutes: { home: 1, away: 0 } };
+    expect((await keeper('PUT', `${url}/result`, result)).statusCode).toBe(200);
+    const place = { number: 13, homeOrigin: 'W9', awayOrigin: 'W11' };
+
+    const changed = await keeper('PATCH', url, place);
+    const saved = await save([{ ...planned, ...place, matchId: match?.id, number: 14 }]);
+
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json()).toMatchObject({ ...match, ...place, resultMissing: false, result });
+    expect(saved.json()).toMatchObject({ items: [{ ...place, number: 14, result }] });
   });
 });
 

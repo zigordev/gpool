@@ -1,6 +1,7 @@
 import { expectProblem } from '@zigordev/test/app';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { addCup, clearMatchData } from '../../../test/cup.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { seasonsRepository } from './repository.ts';
 import type { Season, SeasonDetail } from './schemas.ts';
@@ -22,8 +23,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await server.app.db.execute(sql`DELETE FROM seasons`);
-  await server.app.db.execute(sql`DELETE FROM competitions`);
+  await clearMatchData(server.app);
 });
 
 async function create(body: Record<string, unknown> = euro2028): Promise<SeasonDetail> {
@@ -260,12 +260,71 @@ describe('GET /api/v1/seasons/{seasonId}', () => {
 
     const league = (await keeper('GET', `/api/v1/seasons/${seasonId}`)).json() as SeasonDetail;
 
-    expect(league).toMatchObject({ name: '2028-29', teamCount: 20, matchCount: 380 });
+    expect(league).toMatchObject({
+      name: '2028-29',
+      teamCount: 20,
+      matchCount: 380,
+      bracket: null,
+    });
     expect(league.stages).toHaveLength(1);
     expect(league.stages[0]?.groups).toMatchObject([{ name: null, teamCount: 20 }]);
     expect(league.stages[0]?.rounds.map((round) => round.position)).toEqual(
       Array.from({ length: 38 }, (_, index) => index + 1)
     );
+  });
+});
+
+describe('the bracket of a season', () => {
+  it('names what its knockout matches lack, until they make one whole tree', async () => {
+    const cup = await addCup(keeper);
+    const planned = (
+      kind: Parameters<typeof cup.round>[0],
+      [number, homeOrigin, awayOrigin]: readonly [number | null, string | null, string | null],
+      day: number
+    ) => ({
+      ...cup.planned(cup.round(kind), [null, null], `2028-07-${10 + day}T19:00:00Z`),
+      number,
+      homeOrigin,
+      awayOrigin,
+    });
+    const bracket = async () => {
+      const response = await keeper('GET', `/api/v1/seasons/${cup.season.id}`);
+      return (response.json() as SeasonDetail).bracket?.flaws;
+    };
+
+    expect(cup.season.bracket?.flaws).toEqual(
+      (['quarter_finals', 'semi_finals', 'third_place', 'final'] as const).map((kind) => ({
+        code: 'matches_missing',
+        roundId: cup.round(kind),
+        match: null,
+        origin: null,
+      }))
+    );
+
+    const saved = await cup.save(
+      planned('quarter_finals', [25, '1A', '2B'], 1),
+      planned('quarter_finals', [26, '1C', '2D'], 2),
+      planned('quarter_finals', [27, '1B', '2A'], 3),
+      planned('quarter_finals', [28, '1D', '2C'], 4),
+      planned('semi_finals', [29, 'W25', 'W27'], 5),
+      planned('semi_finals', [null, 'W26', 'W20'], 6),
+      planned('third_place', [31, 'L29', 'L30'], 7),
+      planned('final', [32, 'W29', null], 8)
+    );
+    expect(await bracket()).toEqual([
+      { code: 'number_missing', roundId: cup.round('semi_finals'), match: saved[5], origin: null },
+      {
+        code: 'origin_unknown',
+        roundId: cup.round('semi_finals'),
+        match: saved[5],
+        origin: 'W20',
+      },
+      { code: 'origin_missing', roundId: cup.round('final'), match: saved[7], origin: null },
+    ]);
+
+    await keeper('PATCH', `/api/v1/matches/${saved[5]?.id}`, { number: 30, awayOrigin: 'W28' });
+    await keeper('PATCH', `/api/v1/matches/${saved[7]?.id}`, { awayOrigin: 'W30' });
+    expect(await bracket()).toEqual([]);
   });
 });
 

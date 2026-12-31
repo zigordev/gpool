@@ -26,6 +26,7 @@ import {
 import { seasonOf } from '../../../../../lib/seasons-api.ts';
 import page from '../../layout.module.css';
 import { LivePage } from '../../live-page.client.tsx';
+import { BracketCheck } from '../bracket-check.tsx';
 import styles from '../data.module.css';
 import { MatchList } from '../match-list.tsx';
 import { trail } from '../trail.tsx';
@@ -105,36 +106,39 @@ export default async function SeasonPage({ params }: SeasonPageProps) {
   );
 
   const roundsPart = (
-    <PageSection
-      title={t('rounds')}
-      end={
-        season.knownTeams === 0 ? null : (
-          <LinkButton render={<Link href={`${address}/matches/new`} />} size="sm">
-            {knownMatches < season.matchCount ? t('addMatches') : t('updateMatches')}
-          </LinkButton>
-        )
-      }
-    >
-      <Card>
-        <List>
-          {rounds.map((round) => (
-            <ListRow
-              key={round.id}
-              render={<Link href={roundPath(season.id, round.id)} />}
-              title={nameOf(round)}
-              detail={roundTexts('known', { known: round.knownMatches, all: round.matchCount })}
-              end={
-                round.missingResults === 0 ? null : (
-                  <Pill tone="warning">
-                    {roundTexts('missingResults', { count: round.missingResults })}
-                  </Pill>
-                )
-              }
-            />
-          ))}
-        </List>
-      </Card>
-    </PageSection>
+    <>
+      <PageSection
+        title={t('rounds')}
+        end={
+          season.knownTeams === 0 ? null : (
+            <LinkButton render={<Link href={`${address}/matches/new`} />} size="sm">
+              {knownMatches < season.matchCount ? t('addMatches') : t('updateMatches')}
+            </LinkButton>
+          )
+        }
+      >
+        <Card>
+          <List>
+            {rounds.map((round) => (
+              <ListRow
+                key={round.id}
+                render={<Link href={roundPath(season.id, round.id)} />}
+                title={nameOf(round)}
+                detail={roundTexts('known', { known: round.knownMatches, all: round.matchCount })}
+                end={
+                  round.missingResults === 0 ? null : (
+                    <Pill tone="warning">
+                      {roundTexts('missingResults', { count: round.missingResults })}
+                    </Pill>
+                  )
+                }
+              />
+            ))}
+          </List>
+        </Card>
+      </PageSection>
+      <BracketCheck season={season} nameOf={nameOf} />
+    </>
   );
 
   return (

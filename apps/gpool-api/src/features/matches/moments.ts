@@ -69,7 +69,7 @@ const dayPatterns = [
 ];
 const clockOrZone = new RegExp(
   [
-    String.raw`(?<![\d:.+−–-]|\d,)(?<hour>\d{1,2})(?:(?<mark>[:h.])(?<minute>\d{2})(?::\d{2})?)?(?![\d:'’])(?:\s*(?:(?<half>[AaPp])\.?\s?[Mm]\b\.?|(?<hours>h(?:oras|rs|s)?)\b\.?))?`,
+    String.raw`(?<![\d:.+−–-]|\d,)(?<hour>\d{1,2})(?:(?<mark>[:h.])(?<minute>\d{2})(?::\d{2})?)?(?![\d'’]|:\d)(?:\s*(?:(?<half>[AaPp])\.?\s?[Mm]\b\.?|(?<hours>h(?:oras|rs|s)?)\b\.?))?`,
     String.raw`\b(?:UTC|GMT)(?:\s*(?<sign>[+−–-])\s*(?<offset>\d{1,2})(?::?(?<rest>\d{2}))?)?(?![\d:])`,
     String.raw`\b(?<name>${[...zones.keys()].join('|')})\b`,
   ].join('|'),

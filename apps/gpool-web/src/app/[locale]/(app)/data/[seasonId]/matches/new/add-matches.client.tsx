@@ -82,7 +82,7 @@ export function AddMatches({ seasonId, teams, rounds }: AddMatchesProps) {
             <Card key={id} title={<h3>{name}</h3>} end={its.length}>
               <MatchList
                 matches={its}
-                withYear
+                inFull
                 endOf={({ matchId }) =>
                   matchId === null ? null : <Pill tone="accent">{t('changed')}</Pill>
                 }

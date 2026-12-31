@@ -30,6 +30,8 @@ import {
 import { asHtml, textsIn } from '../../../../../test/texts.ts';
 import { messagesOf } from '../../../../i18n/messages.ts';
 import {
+  type BracketFlaw,
+  type Match,
   type MatchDetail,
   matchPath,
   type RoundDetail,
@@ -95,6 +97,10 @@ function render(page: ReactNode): string {
 
 function linksIn(html: string): string[] {
   return [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href ?? '');
+}
+
+function rowsIn(html: string): string[] {
+  return [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, row]) => textOf(row ?? ''));
 }
 
 function textOf(html: string): string {
@@ -174,6 +180,10 @@ describe('the list of competitions', () => {
 });
 
 describe('one season', () => {
+  function lacking(...flaws: BracketFlaw[]): SeasonDetail {
+    return { ...euro, bracket: { flaws } };
+  }
+
   async function one(season: SeasonDetail = euro) {
     answer = (response) => json(response, 200, season);
     const { default: SeasonPage } = await import('./[seasonId]/page.tsx');
@@ -181,6 +191,9 @@ describe('one season', () => {
   }
 
   it('shows the missing results first, then its teams by group and its rounds', async () => {
+    const inBracket = euro.bracket?.flaws.map(({ match, roundId }) =>
+      match === null ? roundPath(euro.id, roundId) : `${matchPath(euro.id, match.id)}/edit`
+    ) as string[];
     const html = await one();
     const text = textOf(html);
 
@@ -204,6 +217,7 @@ describe('one season', () => {
       teamPath(euro.id, portugal.id),
       `/data/${euro.id}/matches/new`,
       ...euro.stages.flatMap(({ rounds }) => rounds.map(({ id }) => roundPath(euro.id, id))),
+      ...inBracket,
       `/data/new?from=${euro.id}`,
     ]);
   });
@@ -222,6 +236,78 @@ describe('one season', () => {
 
     expect(linksIn(html).filter((link) => link.includes('/matches/match-'))).toHaveLength(8);
     expect(html).toContain(asHtml(t('season.moreWaiting', { count: 2 })));
+  });
+
+  it('says that the bracket is whole, once some knockout match is known', async () => {
+    const early = euro.stages.map(({ rounds, ...stage }) => ({
+      ...stage,
+      rounds: rounds.map((round) => ({ ...round, knownMatches: 0 })),
+    }));
+
+    expect(textOf(await one(lacking()))).toContain(
+      `${t('season.bracket')} ${t('season.bracketWhole')}`
+    );
+    for (const season of [{ ...lacking(), stages: early }, league]) {
+      expect(await one(season)).not.toContain(asHtml(t('season.bracketWhole')));
+    }
+  });
+
+  it('names what the bracket lacks, a row for each match, and leads to where it is mended', async () => {
+    const { roundId } = semiFinal;
+    const unnumbered = { ...semiFinal, id: 'd4', number: null, homeTeam: null, homeOrigin: '3DEF' };
+    const quarterFinals = euro.stages[1]?.rounds[0]?.id ?? '';
+    const about = (
+      match: Match | null,
+      code: BracketFlaw['code'],
+      origin: string | null = null
+    ) => ({
+      code,
+      roundId,
+      match,
+      origin,
+    });
+
+    const html = await one(
+      lacking(
+        { ...about(null, 'matches_missing'), roundId: quarterFinals },
+        about(unnumbered, 'number_missing'),
+        about(unnumbered, 'origin_missing'),
+        about(unnumbered, 'origin_unknown', '3DEF'),
+        about(semiFinal, 'number_twice'),
+        about(semiFinal, 'origin_twice', 'W25'),
+        about(semiFinal, 'goes_nowhere', 'W29'),
+        about(null, 'goes_nowhere', '2C')
+      )
+    );
+
+    const [, section = ''] = html.split(asHtml(t('season.bracketHint')));
+    expect(rowsIn(section)).toEqual([
+      'Quarter-finals matches are missing',
+      '3rd in group D/E/F – Winner of match 27 Fri, Jul 5, 19:00 · no number · a place is missing · this season has no 3D/E/F',
+      'Spain – Winner of match 27 Match 29 · Fri, Jul 5, 19:00 · another match has this number · another match has W25 too · leads to no match',
+      '2C leads to no match',
+    ]);
+    expect(linksIn(section).slice(0, 4)).toEqual([
+      roundPath(euro.id, quarterFinals),
+      `${matchPath(euro.id, 'd4')}/edit`,
+      `${matchPath(euro.id, semiFinal.id)}/edit`,
+      roundPath(euro.id, roundId),
+    ]);
+  });
+
+  it('names eight flaws of the bracket at most, and counts the rest', async () => {
+    const flaws = Array.from({ length: 10 }, (_, at) => ({
+      code: 'number_missing' as const,
+      roundId: semiFinal.roundId,
+      match: { ...semiFinal, id: `match-${at}` },
+      origin: null,
+    }));
+
+    expect(textOf(await one(lacking(...flaws.slice(2))))).not.toContain('more.');
+    const html = await one(lacking(...flaws));
+
+    expect(linksIn(html).filter((link) => link.includes('/matches/match-'))).toHaveLength(8);
+    expect(html).toContain(asHtml(t('season.moreFlaws', { count: 2 })));
   });
 
   it('asks for teams before matches', async () => {
@@ -475,15 +561,37 @@ describe('one round', () => {
     expect(text).toContain('Sun, Jul 12, 18:00 · after extra time 2–2');
   });
 
-  it('says it in Spanish, and when a team is not known yet', async () => {
+  it('says where a team comes from while it is not known yet', async () => {
+    const places = { ...semiFinal, id: 'places', homeTeam: null, homeOrigin: '1A' };
+    const third = { ...places, id: 'third', number: null, awayOrigin: '3DEF' };
+    const last = { ...places, id: 'last', number: 31, homeOrigin: 'L29', awayOrigin: '4A' };
+    const matches = [semiFinal, places, third, last];
+
+    expect(rowsIn(await one({ ...finals, kind: 'semi_finals', matches })).slice(-4)).toEqual([
+      'Spain – Winner of match 27 Match 29 · Fri, Jul 5, 19:00',
+      '1st in group A – Winner of match 27 Match 29 · Fri, Jul 5, 19:00',
+      '1st in group A – 3rd in group D/E/F Fri, Jul 5, 19:00',
+      'Loser of match 29 – 4th in group A Match 31 · Fri, Jul 5, 19:00',
+    ]);
+  });
+
+  it('says it in Spanish, also when nobody knows where a team comes from', async () => {
     testLocale.current = 'es';
-    const both = { ...semiFinal, id: 'both', homeTeam: null };
+    const places = { ...semiFinal, id: 'places', homeTeam: null, homeOrigin: '2B' };
+    const half = { ...semiFinal, id: 'half', awayOrigin: null };
+    const both = { ...half, id: 'both', homeTeam: null, homeOrigin: null };
+    const last = { ...places, id: 'last', homeOrigin: 'L29', awayOrigin: '3DEF' };
+    const matches = [places, half, both, last];
 
-    const text = textOf(await one({ ...finals, kind: 'semi_finals', matches: [semiFinal, both] }));
+    const html = await one({ ...finals, kind: 'semi_finals', matches });
 
-    expect(text).toContain('Semifinales');
-    expect(text).toContain('España – por decidir vie, 5 jul, 19:00');
-    expect(text).toContain('Equipos por decidir');
+    expect(textOf(html)).toContain('Semifinales');
+    expect(rowsIn(html).slice(-4)).toEqual([
+      '2.º del grupo B – Ganador del partido 27 Partido 29 · vie, 5 jul, 19:00',
+      'España – por decidir Partido 29 · vie, 5 jul, 19:00',
+      'Equipos por decidir Partido 29 · vie, 5 jul, 19:00',
+      'Perdedor del partido 29 – 3.º del grupo D/E/F Partido 29 · vie, 5 jul, 19:00',
+    ]);
   });
 
   it('says how to add matches when it has none', async () => {
@@ -563,7 +671,8 @@ describe('one match', () => {
     const open = await one(semiFinalDetail);
     const early = await one({ ...openerDetail, kickOff: '2126-06-12T19:00:00.000Z' });
 
-    expect(open).toContain('Spain – to be decided</h1>');
+    expect(open).toContain('Spain – Winner of match 27</h1>');
+    expect(textOf(open)).toContain('Semi-finals · Match 29 · Fri, Jul 5, 2126, 19:00');
     expect(open).toContain(asHtml(t('match.teamsFirst')));
     expect(early).toContain(asHtml(t('match.notStarted')));
     for (const html of [open, early]) {
@@ -585,6 +694,7 @@ describe('one match', () => {
     expect(keeper.requireKeeper).toHaveBeenCalledWith(`${matchPath(euro.id, opener.id)}/edit`);
     expect(html).toContain('value="2026-06-12T19:00"');
     expect(html).toContain(asHtml(t('matchForm.kickOffHint', { zone: 'UTC' })));
+    expect(html).not.toContain(asHtml(t('matchForm.bracket')));
     expect(html).toContain(`${asHtml(t('matchForm.remove'))}</button>`);
     expect(linksIn(html)).toEqual([
       '/data',
@@ -594,12 +704,27 @@ describe('one match', () => {
     ]);
   });
 
-  it('keeps its teams and its kick-off while it has a result', async () => {
-    const html = await edit(finalDetail);
+  it('has the place of a knockout match in the bracket too', async () => {
+    const html = await edit({ ...semiFinalDetail, awayOrigin: '3DEF' });
 
-    expect(html).toContain(asHtml(t('matchForm.hasResult')));
-    expect(html).not.toContain(asHtml(t('matchForm.save')));
-    expect(html).not.toContain(asHtml(t('matchForm.remove')));
+    expect(textOf(html)).toContain(`${t('matchForm.bracket')} ${t('matchForm.bracketHint')}`);
+    for (const value of ['29', 'W25', '3D/E/F']) {
+      expect(html).toContain(`value="${value}"`);
+    }
+  });
+
+  it('keeps its teams and its kick-off while it has a result', async () => {
+    const inBracket = await edit(finalDetail);
+    const inGroup = await edit({ ...openerDetail, result: finalDetail.result });
+
+    for (const html of [inBracket, inGroup]) {
+      expect(html).toContain(asHtml(t('matchForm.hasResult')));
+      expect(html).not.toContain(asHtml(t('matchForm.kickOff')));
+      expect(html).not.toContain(asHtml(t('matchForm.remove')));
+    }
+    expect(inBracket).toContain(asHtml(t('matchForm.bracket')));
+    expect(inBracket).toContain(`${asHtml(t('matchForm.save'))}</button>`);
+    expect(inGroup).not.toContain(asHtml(t('matchForm.save')));
   });
 });
 

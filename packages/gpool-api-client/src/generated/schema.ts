@@ -922,6 +922,7 @@ export interface operations {
                         matchesWithoutResult: {
                             id: string;
                             roundId: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeam: {
                                 id: string;
@@ -939,6 +940,8 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                             result: {
                                 afterNinetyMinutes: {
                                     home: number;
@@ -956,6 +959,53 @@ export interface operations {
                             } | null;
                             resultMissing: boolean;
                         }[];
+                        bracket: {
+                            flaws: {
+                                code: "matches_missing" | "number_missing" | "number_twice" | "origin_missing" | "origin_unknown" | "origin_twice" | "goes_nowhere";
+                                roundId: string;
+                                match: {
+                                    id: string;
+                                    roundId: string;
+                                    number: number | null;
+                                    kickOff: string;
+                                    homeTeam: {
+                                        id: string;
+                                        groupId: string | null;
+                                        names: {
+                                            en: string;
+                                            es: string;
+                                        };
+                                    } | null;
+                                    awayTeam: {
+                                        id: string;
+                                        groupId: string | null;
+                                        names: {
+                                            en: string;
+                                            es: string;
+                                        };
+                                    } | null;
+                                    homeOrigin: string | null;
+                                    awayOrigin: string | null;
+                                    result: {
+                                        afterNinetyMinutes: {
+                                            home: number;
+                                            away: number;
+                                        };
+                                        afterExtraTime: {
+                                            home: number;
+                                            away: number;
+                                        } | null;
+                                        shootOut: {
+                                            home: number;
+                                            away: number;
+                                        } | null;
+                                        bestPlayerId: string | null;
+                                    } | null;
+                                    resultMissing: boolean;
+                                } | null;
+                                origin: string | null;
+                            }[];
+                        } | null;
                     };
                 };
             };
@@ -1094,6 +1144,7 @@ export interface operations {
                         matchesWithoutResult: {
                             id: string;
                             roundId: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeam: {
                                 id: string;
@@ -1111,6 +1162,8 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                             result: {
                                 afterNinetyMinutes: {
                                     home: number;
@@ -1128,6 +1181,53 @@ export interface operations {
                             } | null;
                             resultMissing: boolean;
                         }[];
+                        bracket: {
+                            flaws: {
+                                code: "matches_missing" | "number_missing" | "number_twice" | "origin_missing" | "origin_unknown" | "origin_twice" | "goes_nowhere";
+                                roundId: string;
+                                match: {
+                                    id: string;
+                                    roundId: string;
+                                    number: number | null;
+                                    kickOff: string;
+                                    homeTeam: {
+                                        id: string;
+                                        groupId: string | null;
+                                        names: {
+                                            en: string;
+                                            es: string;
+                                        };
+                                    } | null;
+                                    awayTeam: {
+                                        id: string;
+                                        groupId: string | null;
+                                        names: {
+                                            en: string;
+                                            es: string;
+                                        };
+                                    } | null;
+                                    homeOrigin: string | null;
+                                    awayOrigin: string | null;
+                                    result: {
+                                        afterNinetyMinutes: {
+                                            home: number;
+                                            away: number;
+                                        };
+                                        afterExtraTime: {
+                                            home: number;
+                                            away: number;
+                                        } | null;
+                                        shootOut: {
+                                            home: number;
+                                            away: number;
+                                        } | null;
+                                        bestPlayerId: string | null;
+                                    } | null;
+                                    resultMissing: boolean;
+                                } | null;
+                                origin: string | null;
+                            }[];
+                        } | null;
                     };
                 };
             };
@@ -1385,6 +1485,7 @@ export interface operations {
                         matchesWithoutResult: {
                             id: string;
                             roundId: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeam: {
                                 id: string;
@@ -1402,6 +1503,8 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                             result: {
                                 afterNinetyMinutes: {
                                     home: number;
@@ -1419,6 +1522,53 @@ export interface operations {
                             } | null;
                             resultMissing: boolean;
                         }[];
+                        bracket: {
+                            flaws: {
+                                code: "matches_missing" | "number_missing" | "number_twice" | "origin_missing" | "origin_unknown" | "origin_twice" | "goes_nowhere";
+                                roundId: string;
+                                match: {
+                                    id: string;
+                                    roundId: string;
+                                    number: number | null;
+                                    kickOff: string;
+                                    homeTeam: {
+                                        id: string;
+                                        groupId: string | null;
+                                        names: {
+                                            en: string;
+                                            es: string;
+                                        };
+                                    } | null;
+                                    awayTeam: {
+                                        id: string;
+                                        groupId: string | null;
+                                        names: {
+                                            en: string;
+                                            es: string;
+                                        };
+                                    } | null;
+                                    homeOrigin: string | null;
+                                    awayOrigin: string | null;
+                                    result: {
+                                        afterNinetyMinutes: {
+                                            home: number;
+                                            away: number;
+                                        };
+                                        afterExtraTime: {
+                                            home: number;
+                                            away: number;
+                                        } | null;
+                                        shootOut: {
+                                            home: number;
+                                            away: number;
+                                        } | null;
+                                        bestPlayerId: string | null;
+                                    } | null;
+                                    resultMissing: boolean;
+                                } | null;
+                                origin: string | null;
+                            }[];
+                        } | null;
                     };
                 };
             };
@@ -2601,9 +2751,12 @@ export interface operations {
                         matches: {
                             matchId: string | null;
                             roundId: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeamId: string | null;
                             awayTeamId: string | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                         }[];
                         unchanged: number;
                         timeZoneUsed: boolean;
@@ -2707,6 +2860,9 @@ export interface operations {
                         kickOff: string;
                         homeTeamId: string | null;
                         awayTeamId: string | null;
+                        number?: number | null;
+                        homeOrigin?: string | null;
+                        awayOrigin?: string | null;
                     }[];
                 };
             };
@@ -2721,6 +2877,7 @@ export interface operations {
                         items: {
                             id: string;
                             roundId: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeam: {
                                 id: string;
@@ -2738,6 +2895,8 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                             result: {
                                 afterNinetyMinutes: {
                                     home: number;
@@ -2876,6 +3035,7 @@ export interface operations {
                         matches: {
                             id: string;
                             roundId: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeam: {
                                 id: string;
@@ -2893,6 +3053,8 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                             result: {
                                 afterNinetyMinutes: {
                                     home: number;
@@ -3006,6 +3168,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         roundId: string;
+                        number: number | null;
                         kickOff: string;
                         homeTeam: {
                             id: string;
@@ -3023,6 +3186,8 @@ export interface operations {
                                 es: string;
                             };
                         } | null;
+                        homeOrigin: string | null;
+                        awayOrigin: string | null;
                         result: {
                             afterNinetyMinutes: {
                                 home: number;
@@ -3248,6 +3413,9 @@ export interface operations {
                     kickOff?: string;
                     homeTeamId?: string | null;
                     awayTeamId?: string | null;
+                    number?: number | null;
+                    homeOrigin?: string | null;
+                    awayOrigin?: string | null;
                 };
             };
         };
@@ -3260,6 +3428,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         roundId: string;
+                        number: number | null;
                         kickOff: string;
                         homeTeam: {
                             id: string;
@@ -3277,6 +3446,8 @@ export interface operations {
                                 es: string;
                             };
                         } | null;
+                        homeOrigin: string | null;
+                        awayOrigin: string | null;
                         result: {
                             afterNinetyMinutes: {
                                 home: number;
@@ -5102,6 +5273,7 @@ export interface operations {
                         asOf: string;
                         matches: {
                             id: string;
+                            number: number | null;
                             kickOff: string;
                             homeTeam: {
                                 id: string;
@@ -5119,6 +5291,8 @@ export interface operations {
                                     es: string;
                                 };
                             } | null;
+                            homeOrigin: string | null;
+                            awayOrigin: string | null;
                             result: {
                                 afterNinetyMinutes: {
                                     home: number;
@@ -5224,6 +5398,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: string;
+                        number: number | null;
                         kickOff: string;
                         homeTeam: {
                             id: string;
@@ -5241,6 +5416,8 @@ export interface operations {
                                 es: string;
                             };
                         } | null;
+                        homeOrigin: string | null;
+                        awayOrigin: string | null;
                         result: {
                             afterNinetyMinutes: {
                                 home: number;

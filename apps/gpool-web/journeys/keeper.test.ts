@@ -56,7 +56,7 @@ afterAll(async () => {
 });
 
 describe("the keeper's journey", () => {
-  it('adds a competition, pastes its teams, a squad and its matches, enters a result and deletes it all', async () => {
+  it('adds a competition, pastes its teams, a squad and its matches, gives one its place in the bracket and its result, and deletes it all', async () => {
     const context = await (browser as Browser).newContext({
       locale: 'en',
       timezoneId: 'America/Bogota',
@@ -125,8 +125,15 @@ describe("the keeper's journey", () => {
         await page.getByText(t('season.known', { known: 2, all: 31 })).waitFor();
         await page.getByText('Fri, Jun 12, 18:00').waitFor();
 
-        await page.getByRole('link', { name: 'Italy – Albania' }).click();
-        await page.getByRole('heading', { level: 1, name: 'Italy – Albania' }).waitFor();
+        await page
+          .getByRole('link', { name: 'Italy – Albania' })
+          .filter({ hasText: t('season.numberMissing') })
+          .click();
+        await page.getByRole('textbox', { name: t('matchForm.number') }).fill('25');
+        await page.getByRole('textbox', { name: t('matchForm.homeOrigin') }).fill('1A');
+        await page.getByRole('textbox', { name: t('matchForm.awayOrigin') }).fill('2C');
+        await page.getByRole('button', { name: t('matchForm.save') }).click();
+        await page.getByText(t('match.number', { number: 25 })).waitFor();
         for (const team of ['Italy', 'Albania']) {
           await page.getByRole('button', { name: t('result.moreGoals', { team }) }).click();
         }

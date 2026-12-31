@@ -35,7 +35,7 @@ export const matches: ApiPlugin<MatchesOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Read a list of matches, and save nothing',
-        description: `Takes the text that someone typed or pasted: the day, the time and the two teams of each match, on one line or on several, and the name of a round before its matches when the list has one. A page copied from a website works too. Finds the round of each match, and tells the matches that Gpool has already from new ones and from changes. Answers what is new, and the lines it did not understand. ${forKeeper}`,
+        description: `Takes the text that someone typed or pasted: the day, the time and the two teams of each match, on one line or on several, and the name of a round before its matches when the list has one. A page copied from a website works too. The number of a knockout match and the place of a team that nobody knows yet, such as 1A or Winner Match 37, are kept as its place in the bracket. Finds the round of each match, and tells the matches that Gpool has already from new ones and from changes. Answers what is new, and the lines it did not understand. ${forKeeper}`,
         tags,
         operationId: 'readMatches',
         params: seasonParams,
@@ -52,7 +52,7 @@ export const matches: ApiPlugin<MatchesOptions> = async (app, options) => {
     {
       schema: {
         summary: 'Add matches to a season, and change some it has',
-        description: `Saves all of them or none. A match with a matchId is changed, and one without it is added. A match with a result stays as it is until its result is removed. ${forKeeper}`,
+        description: `Saves all of them or none. A match with a matchId is changed, and one without it is added. A match with a result keeps its round, its teams and its kick-off until the result is removed. ${forKeeper}`,
         tags,
         operationId: 'saveMatches',
         params: seasonParams,
@@ -102,8 +102,8 @@ export const matches: ApiPlugin<MatchesOptions> = async (app, options) => {
     '/matches/:matchId',
     {
       schema: {
-        summary: 'Change the kick-off or the teams of a match',
-        description: `A match with a result stays as it is until its result is removed. ${forKeeper}`,
+        summary: 'Change the kick-off, the teams or the place in the bracket of a match',
+        description: `Changes the fields that are sent, and leaves the others. Only a knockout match has a number and origins. A match with a result keeps its round, its teams and its kick-off until the result is removed. ${forKeeper}`,
         tags,
         operationId: 'updateMatch',
         params: matchParams,

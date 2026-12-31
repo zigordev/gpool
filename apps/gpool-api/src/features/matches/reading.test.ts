@@ -36,7 +36,17 @@ function known(
   hasResult = false
 ): KnownMatch {
   const [homeTeamId, awayTeamId] = teams;
-  return { id, roundId, homeTeamId, awayTeamId, kickOff: Date.parse(kickOff), hasResult };
+  return {
+    id,
+    roundId,
+    homeTeamId,
+    awayTeamId,
+    homeOrigin: null,
+    awayOrigin: null,
+    number: null,
+    kickOff: Date.parse(kickOff),
+    hasResult,
+  };
 }
 
 function read(text: string, so: Partial<SeasonSoFar> = {}, zone = 'Europe/Madrid'): string[] {
@@ -50,6 +60,17 @@ function read(text: string, so: Partial<SeasonSoFar> = {}, zone = 'Europe/Madrid
   );
 }
 
+function inTree(text: string, so: Partial<SeasonSoFar> = {}): string[] {
+  return readMatches(text, 'Europe/Madrid', { ...season, ...so }).matches.map((match) => {
+    const { matchId, number, homeTeamId, awayTeamId, homeOrigin, awayOrigin } = match;
+    const sides = [
+      [homeTeamId, homeOrigin],
+      [awayTeamId, awayOrigin],
+    ].map((side) => side.filter((part) => part !== null).join(' ') || '?');
+    return `${matchId === null ? '' : `${matchId}: `}${number ?? '?'}, ${sides.join(' - ')}`;
+  });
+}
+
 function problems(text: string, so: Partial<SeasonSoFar> = {}): string[] {
   return readMatches(text, 'Europe/Madrid', { ...season, ...so }).problems.map(
     ({ line, text: quote, code }) => `${line} ${code} ${quote}`
@@ -61,6 +82,7 @@ describe('reading a list of matches', () => {
     ['the day, the time and the teams', '14/06/2028 21:00 Spain - Croatia'],
     ['the teams first', 'Spain - Croatia, 14 June 2028, 21:00'],
     ['the time in brackets', '14 June 2028: Spain-Croatia (21:00)'],
+    ['a colon behind the time', '14 June 2028, 21:00: Spain - Croatia'],
     ['the day in words, in Spanish', 'Miércoles 14 de junio de 2028, 21:00 h: España - Croacia'],
     ['no year', '14 June 21:00 Spain v Croatia'],
     ['the short form of a versus', '14 jun 9 pm Spain vs. Croatia'],
@@ -612,7 +634,10 @@ describe('a list over matches that Gpool has', () => {
     expect(read('Semi-finals\n5 July 21:00 Spain - England', { matches })).toEqual([
       's1: semi_finals, 2028-07-05T19:00Z, Spain - England',
     ]);
-    expect(read('Semi-finals\n5 July 21:00 Spain - Winner Match 28', { matches })).toEqual([]);
+    expect(read('Semi-finals\n5 July 21:00 Spain - Winner Match 28', { matches })).toEqual([
+      's1: semi_finals, 2028-07-05T19:00Z, Spain - ?',
+    ]);
+    expect(read('Semi-finals\n5 July 21:00 Spain - TBD', { matches })).toEqual([]);
   });
 
   it('gives a knockout match its second team, on whichever side it stands', () => {
@@ -649,20 +674,315 @@ describe('a list over matches that Gpool has', () => {
   });
 
   it('never takes a team out of a match again', () => {
-    const matches = [known('s1', 'semi_finals', ['Spain', 'England'], '2028-07-05T19:00:00Z')];
+    const match = known('s1', 'semi_finals', ['Spain', 'England'], '2028-07-05T19:00:00Z');
     const text = 'Semi-finals\n5 July 21:00 Winner Match 25 - Winner Match 26';
 
-    expect(readMatches(text, 'Europe/Madrid', { ...season, matches })).toMatchObject({
-      matches: [],
-      unchanged: 1,
-    });
+    expect(inTree(text, { matches: [match] })).toEqual(['s1: ?, Spain W25 - England W26']);
+    expect(
+      readMatches(text, 'Europe/Madrid', {
+        ...season,
+        matches: [{ ...match, homeOrigin: 'W25', awayOrigin: 'W26' }],
+      })
+    ).toMatchObject({ matches: [], unchanged: 1 });
   });
 
-  it('leaves a match alone that has its result', () => {
+  it('leaves the kick-off of a match alone that has its result', () => {
     const played = { ...opening, hasResult: true };
 
     expect(
       readMatches('15 June 18:00 Spain - Croatia', 'UTC', { ...season, matches: [played] })
     ).toMatchObject({ matches: [], unchanged: 1, problems: [] });
+  });
+
+  it('gives a match that has its result its number and its places, and nothing else', () => {
+    const teams = ['Spain', 'England'] as const;
+    const played = known('s1', 'semi_finals', teams, '2028-07-05T19:00:00Z', true);
+    const numbered = 'Semi-finals\n6 July 18:00 England - Spain (M29)';
+    const placed = 'Semi-finals\n5 July 21:00 Winner Match 25 - Winner Match 26';
+
+    expect(inTree(numbered, { matches: [played] })).toEqual(['s1: 29, Spain - England']);
+    expect(read(numbered, { matches: [played] })).toEqual([
+      's1: semi_finals, 2028-07-05T19:00Z, Spain - England',
+    ]);
+    expect(inTree(placed, { matches: [played] })).toEqual(['s1: ?, Spain W25 - England W26']);
+  });
+});
+
+describe('the place of a knockout match in the tree', () => {
+  const quarterFinals = [
+    ['30 June 2028', '18:00', '25', 'Winner Group A', 'Runner-up Group B'],
+    ['1 July 2028', '21:00', '26', '1C', '2D'],
+  ] as const;
+  const places = ['25, 1A - 2B', '26, 1C - 2D'];
+
+  it.each([
+    [
+      'between the teams, as in the English Wikipedia',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day}\n${time} CEST (UTC+2)\n${home} \tMatch ${number}\t ${away}\n\nReport\n\nBerlin`,
+    ],
+    [
+      'on a row between them, as in the Spanish Wikipedia',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day}\t${home}\t\nPartido ${number}\n${away}\tBerlín\t\n${time} (UTC+2)\t\tReporte\t\t`,
+    ],
+    [
+      'at the start of the line, as on the page of UEFA',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day}\n${number} ${home} vs ${away} (Berlin, ${time})`,
+    ],
+    [
+      'before a dash, as on the page of FIFA',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day}, ${time}\nMatch ${number} – ${home} v ${away} – Berlin Stadium`,
+    ],
+    [
+      'in brackets behind the teams',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day} ${time} ${home} - ${away} (M${number})`,
+    ],
+    [
+      'above the match, with its day and place',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `Match ${number} · ${day} · ${time} · Berlin\n${home}\n${away}`,
+    ],
+    [
+      'below the match',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${home} - ${away}\n${day}, ${time}\n#${number}`,
+    ],
+    [
+      'in a cell of its own',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${number}\t${day}\t${time}\tBerlin\t${home}\t${away}`,
+    ],
+    [
+      'before a comma',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${number},${day} ${time},Berlin,${home},${away}`,
+    ],
+    [
+      'before a colon',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day}\n${number}: ${home} v ${away} (${time}, Berlin)`,
+    ],
+    [
+      'before a full stop',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${number}. ${day} ${time} ${home} - ${away}`,
+    ],
+    [
+      'behind the day and the time',
+      ([day, time, number, home, away]: readonly string[]) =>
+        `${day}\t${time}\t${number}\t${home}\t${away}`,
+    ],
+  ])('takes its number %s', (_, lineOf) => {
+    const text = ['Quarter-finals', ...quarterFinals.map(lineOf)].join('\n');
+
+    expect(inTree(text)).toEqual(places);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('takes a number before a day for no part of it', () => {
+    const text =
+      'Quarter-finals\nMatch 25 June 30, 2028 18:00 1A - 2B\nMatch 1 July 2028 21:00 1C - 2D';
+
+    expect(inTree(text)).toEqual(['25, 1A - 2B', '?, 1C - 2D']);
+    expect(read(text)).toEqual([
+      'quarter_finals, 2028-06-30T16:00Z, ? - ?',
+      'quarter_finals, 2028-07-01T19:00Z, ? - ?',
+    ]);
+  });
+
+  it('takes a place that ends with its digit for no score', () => {
+    expect(inTree('Quarter-finals\n30 June 18:00 A1 - 3BCD\n1 July 21:00 C1 – D2')).toEqual([
+      '?, 1A - 3BCD',
+      '?, 1C - 2D',
+    ]);
+  });
+
+  it('knows the round of a match by its number', () => {
+    const text = '5 July 21:00 Match 29: W25 - W27\n32. 9 July 21:00 W29 - W30';
+
+    expect(read(text)).toEqual([
+      'semi_finals, 2028-07-05T19:00Z, ? - ?',
+      'final, 2028-07-09T19:00Z, ? - ?',
+    ]);
+    expect(read(`Quarter-finals\n${text}`)[0]).toContain('quarter_finals');
+  });
+
+  it('takes the winners and the losers of other matches', () => {
+    const text = [
+      'Semi-finals',
+      '5 July 21:00 Match 29: Winner Match 25 v Winner Match 27',
+      'Semifinales',
+      '6 July 21:00 Partido 30: Ganador del partido 26 - Ganador del partido 28',
+      'Third place',
+      '8 July 21:00 L29 - L30',
+      'Final',
+      '9 July 21:00 Match 32: W29 - W30',
+    ].join('\n');
+
+    expect(inTree(text)).toEqual([
+      '29, W25 - W27',
+      '30, W26 - W28',
+      '?, L29 - L30',
+      '32, W29 - W30',
+    ]);
+  });
+
+  it('leaves a side open that names no place', () => {
+    const text = 'Final\n9 July 21:00 Match 32: Winner semi-final 1 - Ganador semifinal 2';
+
+    expect(inTree(text)).toEqual(['32, ? - ?']);
+    expect(problems(text)).toEqual([]);
+  });
+
+  it('keeps no number for the matches of a group', () => {
+    const text = '14 June 21:00 Match 1: Spain - Croatia\n2\t15 June\t21:00\tItaly\tAlbania';
+
+    expect(inTree(text)).toEqual(['?, Spain - Croatia', '?, Italy - Albania']);
+  });
+
+  it('takes the numbers above the knockout matches when the group matches have none', () => {
+    const text = [
+      '14 June 21:00 Spain - Croatia',
+      '15 June 21:00 Italy - Albania',
+      ...quarterFinals.map(
+        ([day, time, number, home, away]) => `Match ${number}\n${day}, ${time}\n${home}\n${away}`
+      ),
+    ].join('\n');
+
+    expect(inTree(text)).toEqual(['?, Spain - Croatia', '?, Italy - Albania', ...places]);
+  });
+
+  it.each([
+    [
+      'a number that belongs above or below',
+      ['30 June 18:00 1A - 2B', 'Match 25', '1 July 21:00 1C - 2D'],
+    ],
+    ['two numbers in one row', ['30 June 18:00 1A - 2B Match 25 Match 26', '1 July 21:00 1C - 2D']],
+    ['the numbers of a plain list', ['1. 30 June 18:00 1A - 2B', '2. 1 July 21:00 1C - 2D']],
+  ])('guesses no number from %s', (_, lines) => {
+    expect(inTree(['Quarter-finals', ...lines].join('\n'))).toEqual(['?, 1A - 2B', '?, 1C - 2D']);
+  });
+
+  it('trusts no count of a list, though some of its numbers would fit', () => {
+    const text = [
+      'Quarter-finals',
+      '25. 30 June 18:00 1A - 2B',
+      '7. 30 June 21:00 1B - 2A',
+      '26. 1 July 18:00 1C - 2D',
+      '3. 1 July 21:00 1D - 2C',
+      'Final',
+      '12. 9 July 21:00 W29 - W30',
+    ].join('\n');
+
+    expect(inTree(text)).toEqual([
+      '?, 1A - 2B',
+      '?, 1B - 2A',
+      '?, 1C - 2D',
+      '?, 1D - 2C',
+      '?, W29 - W30',
+    ]);
+  });
+
+  it('takes the numbers of a plain list when other matches name them', () => {
+    const text = [
+      'Quarter-finals',
+      '1. 30 June 18:00 1A - 2B',
+      '2. 1 July 21:00 1C - 2D',
+      'Final',
+      '3. 9 July 21:00 W1 - W2',
+    ].join('\n');
+
+    expect(inTree(text)).toEqual(['1, 1A - 2B', '2, 1C - 2D', '?, W1 - W2']);
+  });
+
+  it('takes the teams behind a number at the start of a line', () => {
+    expect(inTree('Quarter-finals\n30 June 2028\n25 Spain - Scotland (Berlin, 18:00)')).toEqual([
+      '25, Spain - Scotland',
+    ]);
+  });
+
+  it('takes a ranking for no match', () => {
+    expect(read('14 June\n1 Spain\n2 Croatia\n21:00 Italy - Albania')).toEqual([
+      'matchday 1, 2028-06-14T19:00Z, Italy - Albania',
+    ]);
+  });
+
+  it('takes the number from a second mention of the match', () => {
+    const text = 'Quarter-finals\n30 June 21:00 1A - 2B\n30 June 21:00 Match 25: 1A - 2B';
+
+    expect(inTree(text)).toEqual(['25, 1A - 2B']);
+  });
+});
+
+describe('a list over the tree that Gpool has', () => {
+  function inPlace(
+    id: string,
+    [number, homeOrigin, awayOrigin]: readonly [number | null, string, string],
+    [home, away, kickOff]: readonly [string | null, string | null, string]
+  ): KnownMatch {
+    const match = known(id, 'quarter_finals', [home, away], kickOff);
+    return { ...match, number, homeOrigin, awayOrigin };
+  }
+
+  const first = inPlace('q1', [25, '1A', '2B'], [null, null, '2028-06-30T19:00:00Z']);
+  const second = inPlace('q2', [26, '1C', '2D'], [null, null, '2028-07-01T19:00:00Z']);
+  const matches = [first, second];
+
+  it('finds a match by its number, whenever it is played', () => {
+    const text = 'Quarter-finals\n2 July 18:00 Match 25: Spain - Scotland';
+
+    expect(read(text, { matches })).toEqual([
+      'q1: quarter_finals, 2028-07-02T16:00Z, Spain - Scotland',
+    ]);
+    expect(inTree(text, { matches })).toEqual(['q1: 25, Spain 1A - Scotland 2B']);
+  });
+
+  it('finds a match by its places, whichever is named first', () => {
+    const text = 'Quarter-finals\n2 July 18:00 2D - 1C\n2 July 21:00 1A - 2B';
+
+    expect(read(text, { matches })).toEqual([
+      'q2: quarter_finals, 2028-07-02T16:00Z, ? - ?',
+      'q1: quarter_finals, 2028-07-02T19:00Z, ? - ?',
+    ]);
+    expect(inTree(text, { matches })).toEqual(['q2: 26, 1C - 2D', 'q1: 25, 1A - 2B']);
+  });
+
+  it('adds a match with another number, though it starts at the same time', () => {
+    const text = 'Quarter-finals\n30 June 21:00 Match 27: 1B - 2A';
+
+    expect(inTree(text, { matches })).toEqual(['27, 1B - 2A']);
+  });
+
+  it('lets each place go with its team', () => {
+    const half = [inPlace('q1', [25, '1A', '2B'], ['Spain', null, '2028-06-30T19:00:00Z'])];
+    const heading = 'Quarter-finals\n30 June 21:00';
+
+    expect(inTree(`${heading} Scotland - Spain`, { matches: half })).toEqual([
+      'q1: 25, Scotland 2B - Spain 1A',
+    ]);
+    expect(inTree(`${heading} Scotland - 1A`, { matches: half })).toEqual([
+      'q1: 25, Scotland 2B - Spain 1A',
+    ]);
+    expect(inTree(`${heading} 2B - Spain`, { matches: half })).toEqual([]);
+  });
+
+  it('puts a number and a place right', () => {
+    const text = 'Quarter-finals\n30 June 21:00 Match 28: 1A - 2B\n1 July 21:00 Match 26: 1C - 2B';
+
+    expect(inTree(text, { matches })).toEqual(['q1: 28, 1A - 2B', 'q2: 26, 1C - 2B']);
+  });
+
+  it('counts a match that stays as it is', () => {
+    const text = 'Quarter-finals\n30 June 21:00 Match 25: 1A - 2B\n1 July 21:00 1C - 2D';
+
+    expect(readMatches(text, 'Europe/Madrid', { ...season, matches })).toMatchObject({
+      matches: [],
+      unchanged: 2,
+      problems: [],
+    });
   });
 });

@@ -1,7 +1,8 @@
 import { keyOf } from '../pasted-list.ts';
 import type { Names } from '../teams/schemas.ts';
 import { type Heading, headingOf } from './headings.ts';
-import { type Clock, type Day, momentsIn } from './moments.ts';
+import { type Clock, cut, type Day, momentsIn } from './moments.ts';
+import { numbersIn, originOf } from './origins.ts';
 
 export interface SeasonTeam {
   readonly id: string;
@@ -12,6 +13,7 @@ export interface SeasonTeam {
 export interface Side {
   readonly quote: string;
   readonly team: SeasonTeam | null | undefined;
+  readonly origin: string | undefined;
 }
 
 export type FindTeam = (name: string) => SeasonTeam | null | undefined;
@@ -23,6 +25,8 @@ export interface Row {
   readonly days: readonly Day[];
   readonly clocks: readonly Clock[];
   readonly zone: string | undefined;
+  readonly number: number | undefined;
+  readonly startsWith: number | undefined;
   readonly pair: readonly [Side, Side] | undefined;
   readonly strangers: readonly Side[];
   readonly keepsTime: boolean;
@@ -38,14 +42,15 @@ const footnote = /\[[^\][]*\]/g;
 const inBrackets = /\([^)]*\)/g;
 const wholeNumber = /^[+−–-]?\d+$/;
 const longestCaption = 40;
-const longestHeading = 80;
+export const longestHeading = 80;
 const longestCell = 200;
 const mostHyphens = 6;
 const between = /[,;|·•\n]|(?<!\d):|:(?!\d)/;
 const separator =
-  /(\s*(?<![\d:])\d{1,2}\s*[–−:-]\s*\d{1,2}(?![\d:])\s*|(?:^|\s+)(?:vs?\.?|x|contra)(?:\s+|$)|(?:^|\s+)[-–—−](?:\s+|$)|(?<=\p{L})[–—−](?=\p{L}))/iu;
+  /(\s*(?<![\d:]|(?<!\p{L})[a-l])\d{1,2}\s*[–−:-]\s*\d{1,2}(?![\d:])\s*|(?:^|\s+)(?:vs?\.?|x|contra)(?:\s+|$)|(?:^|\s+)[-–—−](?:\s+|$)|(?<=\p{L})[–—−](?=\p{L}))/iu;
 const dash = /^[-–—−]$/;
-const matchNumber = /^(?:match|partido|game)\s*\d{1,3}$/i;
+const numbersBefore = /^(?:\d{1,3}\s+){1,2}/;
+const startingNumber = /^[\s,;|(]*([1-9]\d{0,2})(?=[\s.,;)|]|:(?!\d)|$)/;
 const endOfPlace = /,[^\S\n]+[^,;|·•\n]+[\s,;|·•]*$/;
 const flag = /^(.*?)\s*\b(?:bandera de|flag of)\s+(.*)$/i;
 const unknownDay: Day = { year: undefined, month: 0, day: 0 };
@@ -92,7 +97,8 @@ function sideOf(text: string, find: FindTeam): Side {
   const typed = name.replaceAll(listMark, '');
   const bare = typed.replace(lastDay, '');
   const quote = [name, typed, bare].find((one) => find(one) !== undefined) ?? bare;
-  return { quote, team: find(quote) };
+  const team = find(quote);
+  return { quote, team, origin: team === null ? originOf(quote) : undefined };
 }
 
 function isName(item: Item | undefined): item is Side {
@@ -138,15 +144,18 @@ function partOf(text: string, find: FindTeam): Item[] {
   return isDayBehind ? [...items, 'day'] : items;
 }
 
-function itemsOf(chunk: string, find: FindTeam): Item[] {
-  if (matchNumber.test(chunk)) {
-    return ['versus'];
-  }
+function itemsIn(chunk: string, find: FindTeam): Item[] {
   const parts = sideOf(chunk, find).team ? [chunk] : chunk.split(separator).map(tidy);
   return parts.flatMap((part, at): Item[] => {
     const isBetween = at % 2 === 1;
     return isBetween ? [dash.test(part) ? 'dash' : 'versus'] : partOf(part, find);
   });
+}
+
+function itemsOf(chunk: string, find: FindTeam): Item[] {
+  const bare = chunk.replace(numbersBefore, '');
+  const numbered = bare === chunk ? [] : itemsIn(bare, find);
+  return numbered.filter(isTeam).length === 2 ? numbered : itemsIn(chunk, find);
 }
 
 function pairOf(items: readonly Item[]): readonly [Side, Side] | undefined {
@@ -175,6 +184,16 @@ function strangersIn(items: readonly Item[], find: FindTeam): readonly Side[] {
   return at === undefined || others.length > 0 ? [] : [sides[at - 1], sides[at + 1]].filter(isName);
 }
 
+function partsOf(cell: string) {
+  const asTyped = momentsIn(cell);
+  const named = numbersIn(cell);
+  const moments = named.numbers.length === 0 ? asTyped : momentsIn(named.rest);
+  const { days, clocks, rest } = moments;
+  return days.length < asTyped.days.length || clocks.length < asTyped.clocks.length
+    ? { moments: asTyped, ...numbersIn(asTyped.rest) }
+    : { moments, numbers: named.numbers, rest };
+}
+
 function headingIn(headings: readonly Heading[]): Heading | null | undefined {
   const named = headings.filter(({ kind }) => kind !== undefined);
   return named.length > 1 ? null : (named[0] ?? headings[0]);
@@ -186,27 +205,29 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
   const days: Day[] = [];
   const clocks: Clock[] = [];
   const zones: string[] = [];
+  const numbers = new Set<number>();
+  const rests: string[] = [];
   const headings: Heading[] = [];
   const items: Item[] = [];
   const countries = new Set<Item>();
   let namesDay = false;
   const read = isStanding ? [] : cells.filter((cell) => cell.length <= longestCell);
   for (const cell of read) {
-    const moments = momentsIn(cell);
-    const chunks = moments.rest
-      .replaceAll(inBrackets, ' ')
-      .split(between)
-      .map(tidy)
-      .filter(isFilled);
+    const { moments, rest, ...named } = partsOf(cell);
+    for (const number of named.numbers) {
+      numbers.add(number);
+    }
+    rests.push(rest);
+    const chunks = rest.replaceAll(inBrackets, ' ').split(between).map(tidy).filter(isFilled);
     const found: Item[] = [];
     for (const chunk of chunks) {
       const heading = cell.length > longestHeading ? undefined : headingOf(chunk);
       if (heading !== undefined) {
         headings.push(heading);
       } else {
-        const named = itemsOf(chunk, find);
-        namesDay ||= named.includes('day');
-        found.push(...named.filter((item) => item !== 'day'));
+        const inChunk = itemsOf(chunk, find);
+        namesDay ||= inChunk.includes('day');
+        found.push(...inChunk.filter((item) => item !== 'day'));
       }
     }
     const [place, country] = found.slice(-2);
@@ -229,6 +250,8 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
   const strangers = isLeft ? strangersIn(playing, find) : [];
   const first = playing[0];
   const last = playing.at(-1);
+  const [number] = numbers;
+  const [, start] = startingNumber.exec(rests.join(cut)) ?? [];
   return {
     line,
     text: cells.join(' '),
@@ -236,6 +259,8 @@ export function rowOf(typed: string, line: number, find: FindTeam): Row {
     days: namesDay && days.length === 0 ? [unknownDay] : days,
     clocks,
     zone: zones.length === 1 ? zones[0] : undefined,
+    number: numbers.size === 1 ? number : undefined,
+    startsWith: start === undefined ? undefined : Number(start),
     pair,
     strangers: isLeft && strangers.length === 0 ? strangersIn(items, find) : strangers,
     keepsTime: strangers.length > 0,

@@ -4,6 +4,7 @@ import {
   emailFields,
   inviteFields,
   lockFields,
+  matchFields,
   newPasswordFields,
   newSeasonFields,
   signInFields,
@@ -110,6 +111,37 @@ describe('the resolver', () => {
     });
     expect((await resolve(inviteFields, { code: 'K7QP' })).errors).toEqual({
       code: { type: 'custom', message: 'invite-code' },
+    });
+  });
+
+  it('takes the number of a match and where its teams come from, or neither', async () => {
+    const kickOff = '2028-06-30T18:00';
+    const nothing = { number: '', homeOrigin: ' ', awayOrigin: '' };
+    const typed = { number: ' 37 ', homeOrigin: '1a', awayOrigin: '3 d/e/f' };
+
+    expect(await resolve(matchFields, { kickOff, ...typed })).toEqual({
+      values: { kickOff, number: 37, homeOrigin: '1A', awayOrigin: '3DEF' },
+      errors: {},
+    });
+    expect(await resolve(matchFields, { kickOff, ...nothing })).toEqual({
+      values: { kickOff, number: null, homeOrigin: null, awayOrigin: null },
+      errors: {},
+    });
+  });
+
+  it.each(['0', '1000', '3a', '-1'])('refuses %j as the number of a match', async (number) => {
+    const { errors } = await resolve(matchFields, {
+      kickOff: '',
+      number,
+      homeOrigin: 'A1',
+      awayOrigin: 'winner',
+    });
+
+    expect(errors).toMatchObject({
+      kickOff: { message: 'required' },
+      number: { message: 'match-number' },
+      homeOrigin: { message: 'origin' },
+      awayOrigin: { message: 'origin' },
     });
   });
 

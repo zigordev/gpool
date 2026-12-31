@@ -2,12 +2,12 @@ import type { Fixture } from './fixtures.ts';
 import {
   type BrokenRule,
   meetingOf,
-  type Pair,
   type PlannedMatch,
   roundsOf,
   ruleBrokenBy,
   type SeasonPlan,
   type SeasonRound,
+  type Sides,
   teamsIn,
 } from './rules.ts';
 
@@ -34,14 +34,52 @@ export interface Calendar {
 
 interface Entry {
   readonly fixture: Fixture;
-  readonly pair: Pair;
+  readonly sides: Sides;
+  readonly number: number | null;
   readonly rounds: readonly SeasonRound[];
 }
 
 type Timed = Pick<PlannedMatch, 'kickOff'>;
 
-function pairOf({ home, away }: Fixture): Pair {
-  return { homeTeamId: home.team?.id ?? null, awayTeamId: away.team?.id ?? null };
+const matchesNobodyNames = 2;
+const changeable = [
+  'homeTeamId',
+  'awayTeamId',
+  'homeOrigin',
+  'awayOrigin',
+  'number',
+  'kickOff',
+] as const;
+
+function sidesOf({ home, away }: Fixture): Sides {
+  return {
+    homeTeamId: home.team?.id ?? null,
+    awayTeamId: away.team?.id ?? null,
+    homeOrigin: home.origin ?? null,
+    awayOrigin: away.origin ?? null,
+  };
+}
+
+function turned({ homeTeamId, awayTeamId, homeOrigin, awayOrigin }: Sides): Sides {
+  return {
+    homeTeamId: awayTeamId,
+    awayTeamId: homeTeamId,
+    homeOrigin: awayOrigin,
+    awayOrigin: homeOrigin,
+  };
+}
+
+function likenessOf(one: Sides, other: Sides): number {
+  const isSame = (side: keyof Sides) => one[side] !== null && one[side] === other[side];
+  const teams = (['homeTeamId', 'awayTeamId'] as const).filter(isSame);
+  const origins = (['homeOrigin', 'awayOrigin'] as const).filter(isSame);
+  return teams.length * 3 + origins.length;
+}
+
+function originsOf({ homeOrigin, awayOrigin }: Sides): string | undefined {
+  return homeOrigin === null || awayOrigin === null
+    ? undefined
+    : [homeOrigin, awayOrigin].sort().join(' ');
 }
 
 function byKickOff(one: Timed, other: Timed): number {
@@ -51,10 +89,19 @@ function byKickOff(one: Timed, other: Timed): number {
 function withoutTwins(fixtures: readonly Fixture[]): Fixture[] {
   const once = new Map<string, Fixture>();
   for (const fixture of fixtures) {
-    const key = `${fixture.kickOff} ${meetingOf(pairOf(fixture)) ?? fixture.quote}`;
-    once.set(key, once.get(key) ?? fixture);
+    const key = `${fixture.kickOff} ${meetingOf(sidesOf(fixture)) ?? fixture.quote}`;
+    const twin = once.get(key) ?? fixture;
+    once.set(key, { ...twin, number: twin.number ?? fixture.number });
   }
   return [...once.values()].sort(byKickOff);
+}
+
+function roundFinder({ rounds }: SeasonPlan) {
+  const roundOf = rounds.flatMap((round) =>
+    Array.from<SeasonRound>({ length: round.matchCount }).fill(round)
+  );
+  return (number: number | undefined, among: readonly SeasonRound[]): SeasonRound | undefined =>
+    among.find((round) => number !== undefined && round === roundOf[number - 1]);
 }
 
 function entriesOf(fixtures: readonly Fixture[], season: SeasonSoFar): Entry[] {
@@ -66,8 +113,8 @@ function entriesOf(fixtures: readonly Fixture[], season: SeasonSoFar): Entry[] {
   let count = inTables.length;
   let end = Math.max(...inTables.map(({ kickOff }) => kickOff));
   for (const fixture of fixtures) {
-    const meeting = meetingOf(pairOf(fixture));
-    const [group, otherGroup] = teamsIn(pairOf(fixture)).map((id) => groupOf.get(id));
+    const meeting = meetingOf(sidesOf(fixture));
+    const [group, otherGroup] = teamsIn(sidesOf(fixture)).map((id) => groupOf.get(id));
     const isKnockout = fixture.heading?.stage === 'knockout' || group !== otherGroup;
     if (meeting !== undefined && !met.has(meeting) && !isKnockout) {
       met.add(meeting);
@@ -75,30 +122,65 @@ function entriesOf(fixtures: readonly Fixture[], season: SeasonSoFar): Entry[] {
       end = Math.max(end, fixture.kickOff);
     }
   }
-  return fixtures.map((fixture) => {
+  const entries = fixtures.map((fixture) => {
     const { heading, kickOff } = fixture;
-    const pair = pairOf(fixture);
-    const isLate = kickOff > end && (count >= size || !met.has(meetingOf(pair)));
-    const inStage = roundsOf(heading?.stage ?? (isLate ? 'knockout' : 'table'), season);
-    const rounds = inStage.filter(
+    const sides = sidesOf(fixture);
+    const isLate = kickOff > end && (count >= size || !met.has(meetingOf(sides)));
+    const stage = heading?.stage ?? (isLate ? 'knockout' : 'table');
+    const rounds = roundsOf(stage, season).filter(
       ({ kind, position }) =>
         (heading?.kind ?? kind) === kind && (heading?.position ?? position) === position
     );
-    return { fixture, pair, rounds };
+    return { fixture, sides, rounds, isKnockout: stage === 'knockout' };
+  });
+
+  const roundOf = roundFinder(season);
+  const named = new Set(fixtures.flatMap(({ home, away }) => [home.origin, away.origin]));
+  const isOwn = ({ fixture: { startsWith }, rounds }: (typeof entries)[number]) =>
+    roundOf(startsWith, rounds) !== undefined || named.has(`W${startsWith}`);
+  const strange = entries.filter(
+    (entry) => entry.isKnockout && entry.fixture.startsWith !== undefined && !isOwn(entry)
+  );
+  return entries.map((entry) => {
+    const { fixture, sides, rounds, isKnockout } = entry;
+    if (!isKnockout) {
+      const open = { ...sides, homeOrigin: null, awayOrigin: null };
+      return { fixture, sides: open, number: null, rounds };
+    }
+    const isListed = strange.length <= matchesNobodyNames && isOwn(entry);
+    const number = fixture.number ?? (isListed ? fixture.startsWith : undefined);
+    const round = roundOf(number, rounds);
+    return { fixture, sides, number: number ?? null, rounds: round ? [round] : rounds };
   });
 }
 
-function teamsAfter(match: Pair, read: Pair): Pair | undefined {
-  const had = teamsIn(match);
-  if (teamsIn(read).every((id) => had.includes(id))) {
-    return match;
-  }
+function sidesAfter(match: Sides, read: Sides): Sides | undefined {
+  const isTurned = likenessOf(turned(match), read) > likenessOf(match, read);
+  const own = isTurned ? turned(match) : match;
   const both = {
-    homeTeamId: read.homeTeamId ?? match.homeTeamId,
-    awayTeamId: read.awayTeamId ?? match.awayTeamId,
+    homeTeamId: read.homeTeamId ?? own.homeTeamId,
+    awayTeamId: read.awayTeamId ?? own.awayTeamId,
+    homeOrigin: read.homeOrigin ?? own.homeOrigin,
+    awayOrigin: read.awayOrigin ?? own.awayOrigin,
   };
-  return had.every((id) => teamsIn(both).includes(id)) ? both : undefined;
+  const had = teamsIn(match);
+  const has = teamsIn(both);
+  if (!had.every((id) => has.includes(id))) {
+    return undefined;
+  }
+  return isTurned && had.length === has.length ? turned(both) : both;
 }
+
+function areUnlike<Value>(one: Value | null | undefined, other: Value | null | undefined): boolean {
+  return one != null && other != null && one !== other;
+}
+
+const waysToKnow: readonly ((match: KnownMatch, entry: Entry) => boolean)[] = [
+  (match, { number }) => number !== null && match.number === number,
+  (match, { sides }) => originsOf(sides) !== undefined && originsOf(match) === originsOf(sides),
+  (match, { fixture, number }) =>
+    match.kickOff === fixture.kickOff && !areUnlike(match.number, number),
+];
 
 export function calendarOf(found: readonly Fixture[], season: SeasonSoFar): Calendar {
   const entries = entriesOf(withoutTwins(found), season);
@@ -108,9 +190,15 @@ export function calendarOf(found: readonly Fixture[], season: SeasonSoFar): Cale
   const refusals: Refusal[] = [];
   let unchanged = 0;
 
-  function claim({ rounds }: Entry, isIt: (match: KnownMatch) => boolean): KnownMatch | undefined {
+  function claim(
+    { rounds, sides }: Entry,
+    isIt: (match: KnownMatch) => boolean
+  ): KnownMatch | undefined {
     const match = [...waiting].find(
-      (one) => rounds.some(({ id }) => id === one.roundId) && isIt(one)
+      (one) =>
+        rounds.some(({ id }) => id === one.roundId) &&
+        sidesAfter(one, sides) !== undefined &&
+        isIt(one)
     );
     if (match !== undefined) {
       waiting.delete(match);
@@ -127,19 +215,19 @@ export function calendarOf(found: readonly Fixture[], season: SeasonSoFar): Cale
     return rule;
   }
 
-  function change(known: KnownMatch, { pair, fixture }: Entry): BrokenRule | undefined {
-    const { homeTeamId, awayTeamId } = teamsAfter(known, pair) ?? known;
-    const { kickOff } = fixture;
-    const isSame =
-      homeTeamId === known.homeTeamId &&
-      awayTeamId === known.awayTeamId &&
-      kickOff === known.kickOff;
-    if (known.hasResult || isSame) {
+  function change(known: KnownMatch, { fixture, sides, number }: Entry): BrokenRule | undefined {
+    const after = {
+      ...known,
+      ...sidesAfter(known, sides),
+      number: number ?? known.number,
+      kickOff: known.hasResult ? known.kickOff : fixture.kickOff,
+    };
+    if (changeable.every((field) => after[field] === known[field])) {
       unchanged += 1;
       return undefined;
     }
     planned.delete(known);
-    const rule = plan({ ...known, homeTeamId, awayTeamId, kickOff });
+    const rule = plan(after);
     if (rule !== undefined) {
       planned.add(known);
     }
@@ -149,23 +237,23 @@ export function calendarOf(found: readonly Fixture[], season: SeasonSoFar): Cale
   function add(entry: Entry): Refusal['rule'] | undefined {
     let rule: Refusal['rule'] = 'round_unknown';
     for (const { id: roundId } of entry.rounds) {
-      const { pair, fixture } = entry;
-      const broken = plan({ id: null, roundId, ...pair, kickOff: fixture.kickOff });
+      const { fixture, sides, number } = entry;
+      const broken = plan({ id: null, roundId, ...sides, number, kickOff: fixture.kickOff });
       if (broken === undefined) {
         return undefined;
       }
       rule = broken;
     }
-    const open =
-      rule === 'round_full'
-        ? claim(entry, (match) => teamsAfter(match, entry.pair) !== undefined)
-        : undefined;
+    const isOpen = (match: KnownMatch) =>
+      !areUnlike(match.number, entry.number) &&
+      !areUnlike(originsOf(match), originsOf(entry.sides));
+    const open = rule === 'round_full' ? claim(entry, isOpen) : undefined;
     return open === undefined ? rule : change(open, entry);
   }
 
   const known = new Map<Entry, KnownMatch | undefined>();
   for (const entry of entries) {
-    const meeting = meetingOf(entry.pair);
+    const meeting = meetingOf(entry.sides);
     const isTable = entry.rounds.some(({ stage }) => stage === 'table');
     const rounds = isTable ? roundsOf('table', season) : entry.rounds;
     known.set(
@@ -173,14 +261,10 @@ export function calendarOf(found: readonly Fixture[], season: SeasonSoFar): Cale
       claim({ ...entry, rounds }, (match) => meeting !== undefined && meetingOf(match) === meeting)
     );
   }
-  for (const entry of entries) {
-    const match =
-      known.get(entry) ??
-      claim(
-        entry,
-        (one) => one.kickOff === entry.fixture.kickOff && teamsAfter(one, entry.pair) !== undefined
-      );
-    known.set(entry, match);
+  for (const isKnown of waysToKnow) {
+    for (const entry of entries) {
+      known.set(entry, known.get(entry) ?? claim(entry, (match) => isKnown(match, entry)));
+    }
   }
   for (const [entry, match] of known) {
     const rule = match === undefined ? add(entry) : change(match, entry);

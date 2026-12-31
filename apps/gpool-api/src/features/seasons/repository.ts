@@ -11,7 +11,12 @@ import {
   stages,
   teams,
 } from '../../db/schema.ts';
-import { lacksResult, matchesWithoutResult, roundsOfSeason } from '../matches/repository.ts';
+import {
+  knockoutMatches,
+  lacksResult,
+  matchesWithoutResult,
+  roundsOfSeason,
+} from '../matches/repository.ts';
 import type { SeasonPlan } from './formats.ts';
 import { announceSeason } from './live.ts';
 import { lockSeason } from './lock.ts';
@@ -76,7 +81,7 @@ export function seasonsRepository(db: Database) {
     },
     async partsOf(seasonId: string) {
       const ofSeason = eq(stages.seasonId, seasonId);
-      const [stageRows, groupRows, roundRows, teamRows, unplayed] = await Promise.all([
+      const [stageRows, groupRows, roundRows, teamRows, unplayed, inKnockout] = await Promise.all([
         db.select().from(stages).where(ofSeason).orderBy(asc(stages.position)),
         db
           .select({ group: groups })
@@ -103,6 +108,7 @@ export function seasonsRepository(db: Database) {
           .where(eq(teams.seasonId, seasonId))
           .orderBy(asc(teams.id)),
         matchesWithoutResult(db, seasonId),
+        knockoutMatches(db, seasonId),
       ]);
       return {
         stages: stageRows,
@@ -110,6 +116,7 @@ export function seasonsRepository(db: Database) {
         rounds: roundRows.map(({ round, ...counts }) => ({ ...round, ...counts })),
         teams: teamRows,
         matchesWithoutResult: unplayed,
+        knockoutMatches: inKnockout,
       };
     },
     async hasCompetition(competitionId: string): Promise<boolean> {

@@ -274,7 +274,12 @@ describe('GET /api/v1/pools/{poolId}/rounds/{roundId}', () => {
   it('gives its matches by kick-off, whether each takes a pick, and what you picked', async () => {
     const roundId = cup.round('semi_finals');
     const later = await addMatch(cup, inHours(5), roundId, ['Italy', 'Germany']);
-    const [half] = await cup.save(cup.planned(roundId, ['Spain', null], inHours(1)));
+    const [half] = await cup.save({
+      ...cup.planned(roundId, ['Spain', null], inHours(1)),
+      number: 29,
+      homeOrigin: 'W25',
+      awayOrigin: 'W27',
+    });
     await pick(ada, later, '1-3');
 
     const round = await roundFor(ada, roundId);
@@ -291,10 +296,13 @@ describe('GET /api/v1/pools/{poolId}/rounds/{roundId}', () => {
     expect(round.matches).toEqual([
       {
         id: half?.id,
+        number: 29,
         kickOff: half?.kickOff,
         locksAt: half?.kickOff,
         homeTeam: cup.team('Spain'),
         awayTeam: null,
+        homeOrigin: 'W25',
+        awayOrigin: 'W27',
         result: null,
         open: false,
         pick: null,
@@ -302,10 +310,13 @@ describe('GET /api/v1/pools/{poolId}/rounds/{roundId}', () => {
       },
       {
         id: later.id,
+        number: null,
         kickOff: later.kickOff,
         locksAt: later.kickOff,
         homeTeam: cup.team('Italy'),
         awayTeam: cup.team('Germany'),
+        homeOrigin: null,
+        awayOrigin: null,
         result: null,
         open: true,
         pick: { home: 1, away: 3, updatedAt: expect.any(String) },
@@ -513,10 +524,13 @@ describe('GET /api/v1/pools/{poolId}/matches/{matchId}', () => {
 
     expect(await matchFor(ada, match)).toEqual({
       id: match.id,
+      number: null,
       kickOff: match.kickOff,
       locksAt: match.kickOff,
       homeTeam: cup.team('Italy'),
       awayTeam: cup.team('Germany'),
+      homeOrigin: null,
+      awayOrigin: null,
       result: null,
       open: true,
       pick: { home: 1, away: 3, updatedAt: expect.any(String) },

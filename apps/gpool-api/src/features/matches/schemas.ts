@@ -2,15 +2,31 @@ import * as z from 'zod';
 import { roundKinds, stageKinds } from '../../db/schema.ts';
 import { resultSchema } from '../results/schemas.ts';
 import { teamSchema } from '../teams/schemas.ts';
+import { originSign, tidySign } from './origins.ts';
 
 const team = teamSchema.nullable().describe('Null while nobody knows which team it is');
+
+const matchNumber = z
+  .int()
+  .min(1)
+  .max(999)
+  .nullable()
+  .describe('The number of a knockout match in the official list, or null');
+
+const placeOfTeam =
+  'Where the team of a knockout match comes from, or null: 1A is the first of group A, 3ABC the third of group A, B or C, W37 the winner of match 37 and L49 the loser of match 49';
+const signOfOrigin = z.string().regex(originSign, { message: 'is no place such as 1A or W37' });
+const origin = signOfOrigin.nullable().describe(placeOfTeam);
 
 export const matchSchema = z.object({
   id: z.uuid(),
   roundId: z.uuid(),
+  number: matchNumber,
   kickOff: z.iso.datetime(),
   homeTeam: team,
   awayTeam: team,
+  homeOrigin: origin,
+  awayOrigin: origin,
   result: resultSchema.nullable(),
   resultMissing: z
     .boolean()
@@ -90,9 +106,12 @@ export const matchesReadingSchema = z.object({
           .nullable()
           .describe('The match that Gpool has and the list changes, or null for a new one'),
         roundId: z.uuid(),
+        number: matchNumber,
         kickOff: z.iso.datetime(),
         homeTeamId: teamId,
         awayTeamId: teamId,
+        homeOrigin: origin,
+        awayOrigin: origin,
       })
     )
     .describe('What is new, by round and kick-off'),
@@ -110,6 +129,20 @@ export const matchesReadingSchema = z.object({
 export type MatchesReading = z.output<typeof matchesReadingSchema>;
 
 const kickOff = z.iso.datetime({ offset: true });
+const typedOrigin = signOfOrigin
+  .overwrite(tidySign)
+  .nullable()
+  .optional()
+  .describe(`${placeOfTeam}. Left out, it stays as it is`);
+const inTree = {
+  number: matchNumber
+    .optional()
+    .describe(
+      'The number of a knockout match in the official list, or null. Left out, it stays as it is'
+    ),
+  homeOrigin: typedOrigin,
+  awayOrigin: typedOrigin,
+};
 
 export const saveMatchesBody = z.strictObject({
   matches: z
@@ -120,6 +153,7 @@ export const saveMatchesBody = z.strictObject({
         kickOff,
         homeTeamId: teamId,
         awayTeamId: teamId,
+        ...inTree,
       })
     )
     .min(1)
@@ -135,6 +169,7 @@ export const updateMatchBody = z
     kickOff: kickOff.optional(),
     homeTeamId: teamId.optional(),
     awayTeamId: teamId.optional(),
+    ...inTree,
   })
   .refine((change) => Object.keys(change).length > 0, {
     message: 'names no field to change',

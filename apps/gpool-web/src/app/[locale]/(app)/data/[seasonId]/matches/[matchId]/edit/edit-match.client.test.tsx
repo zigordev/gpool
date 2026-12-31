@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from '../../../../../../../../../test/render.tsx';
 import {
   euro,
+  finalDetail,
   matchday,
   openerDetail,
   portugal,
@@ -40,6 +41,9 @@ const teams = [
 const home = page.getByRole('combobox', { name: t('matchForm.homeTeam') });
 const away = page.getByRole('combobox', { name: t('matchForm.awayTeam') });
 const kickOff = page.getByLabelText(t('matchForm.kickOff'));
+const number = page.getByRole('textbox', { name: t('matchForm.number') });
+const homeOrigin = page.getByRole('textbox', { name: t('matchForm.homeOrigin') });
+const awayOrigin = page.getByRole('textbox', { name: t('matchForm.awayOrigin') });
 const save = page.getByRole('button', { name: t('matchForm.save') });
 const opener = <EditMatch seasonId={euro.id} match={openerDetail} teams={teams} />;
 const semiFinal = <EditMatch seasonId={euro.id} match={semiFinalDetail} teams={teams} />;
@@ -124,7 +128,13 @@ describe('editing a match', () => {
     await vi.waitFor(() =>
       expect(api.update).toHaveBeenCalledExactlyOnceWith({
         params: { path: { matchId: semiFinalDetail.id } },
-        body: { homeTeamId: spain.id, awayTeamId: portugal.id },
+        body: {
+          homeTeamId: spain.id,
+          awayTeamId: portugal.id,
+          number: 29,
+          homeOrigin: 'W25',
+          awayOrigin: 'W27',
+        },
       })
     );
   });
@@ -153,6 +163,69 @@ describe('editing a match', () => {
         awayTeamId: null,
       })
     );
+  });
+
+  it('keeps the place of a knockout match in the bracket, however it is typed', async () => {
+    api.update.mockResolvedValue(semiFinalDetail);
+    await render(semiFinal);
+    await expect.element(number).toHaveValue('29');
+    await expect.element(homeOrigin).toHaveValue('W25');
+
+    await userEvent.clear(number);
+    await userEvent.fill(homeOrigin, '1a');
+    await userEvent.fill(awayOrigin, '3 d/e/f');
+    await userEvent.click(save);
+
+    await vi.waitFor(() =>
+      expect(api.update.mock.lastCall?.[0].body).toMatchObject({
+        number: null,
+        homeOrigin: '1A',
+        awayOrigin: '3DEF',
+      })
+    );
+  });
+
+  it('says how a place is written when nobody can read it', async () => {
+    await render(semiFinal);
+
+    await userEvent.fill(number, '1000');
+    await userEvent.fill(homeOrigin, 'the winner');
+    await userEvent.fill(awayOrigin, 'A3');
+    await userEvent.click(save);
+
+    await expect.element(number).toHaveAccessibleDescription(t('fields.matchNumber'));
+    await expect.element(homeOrigin).toHaveAccessibleDescription(t('fields.origin'));
+    await expect.element(awayOrigin).toHaveAccessibleDescription(t('fields.origin'));
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('changes only the place in the bracket of a match that has its result', async () => {
+    api.update.mockResolvedValue(finalDetail);
+    await render(<EditMatch seasonId={euro.id} match={finalDetail} teams={teams} />);
+    await expect.element(number).toBeVisible();
+    for (const field of [home, away, kickOff]) {
+      await expect.element(field).not.toBeInTheDocument();
+    }
+
+    await userEvent.fill(number, '31');
+    await userEvent.fill(homeOrigin, 'w29');
+    await userEvent.fill(awayOrigin, 'W30');
+    await userEvent.click(save);
+
+    await vi.waitFor(() =>
+      expect(api.update).toHaveBeenCalledExactlyOnceWith({
+        params: { path: { matchId: finalDetail.id } },
+        body: { number: 31, homeOrigin: 'W29', awayOrigin: 'W30' },
+      })
+    );
+  });
+
+  it('leaves the bracket out of a match of a group', async () => {
+    await render(opener);
+
+    await expect.element(kickOff).toBeVisible();
+    await expect.element(number).not.toBeInTheDocument();
+    await expect.element(homeOrigin).not.toBeInTheDocument();
   });
 
   it('warns that other teams delete the picks, and not when the two only swap sides', async () => {

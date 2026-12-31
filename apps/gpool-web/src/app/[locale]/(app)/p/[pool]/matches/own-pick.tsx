@@ -1,12 +1,12 @@
 import { Card, LinkButton, Pill } from '@zigordev/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { Link } from '../../../../../../lib/link.ts';
-import { titleOfMatch } from '../../../../../../lib/match-titles.ts';
 import type { NamedMoment } from '../../../../../../lib/moment-names.ts';
 import { stateOf } from '../../../../../../lib/pool-matches.ts';
 import type { PoolMatch } from '../../../../../../lib/pools.ts';
 import page from '../../../layout.module.css';
 import { useRuleTitle } from '../../../rule-lines.ts';
+import { useMatchTitle } from '../../../use-match-title.ts';
 import { Points } from './pool-match.tsx';
 
 export interface OwnPickProps {
@@ -19,13 +19,13 @@ export function OwnPick({ match, lock, picksPath }: OwnPickProps) {
   const t = useTranslations('matches');
   const words = useTranslations('match');
   const picks = useTranslations('picks');
-  const locale = useLocale();
+  const titleOf = useMatchTitle();
   const ruleTitle = useRuleTitle();
   const { pick, earned } = match;
   const { near, day, time } = lock;
 
   function toPicks() {
-    const title = titleOfMatch(match, locale, { one: words('open'), both: words('bothOpen') });
+    const title = titleOf(match);
     return (
       <LinkButton
         render={<Link href={picksPath} />}

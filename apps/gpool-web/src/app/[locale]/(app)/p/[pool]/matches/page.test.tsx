@@ -175,6 +175,21 @@ describe('the page of the matches', () => {
     expect(html).toMatch(new RegExp(`<a aria-label="${toPick}"[^>]* href="/p/k7qp4dxm/picks"`));
   });
 
+  it('numbers a knockout match, and says where its teams come from until they are known', async () => {
+    const t = textsIn('en');
+    const places = { number: 41, homeOrigin: 'W37', awayOrigin: '3DEF' };
+    const known = { ...tonight, ...places, number: 39 };
+    const over = { ...played, ...places, number: 38 };
+
+    const html = await open('2', { matches: [over, known, { ...waiting, ...places }] });
+
+    expect(cardsIn(html)).toEqual([
+      `16:00 · ${t('match.number', { number: 38 })} · ${t('matches.finished')} | Spain | 2–1 | Portugal | +10 | ${t('matches.yourPick', { home: 2, away: 1 })} · ${t('rules.exactScore')}`,
+      `19:00 · ${t('match.number', { number: 39 })} | Spain – Portugal | ${t('matches.yourPick', { home: 2, away: 1 })}`,
+      `16:00 · ${t('match.number', { number: 41 })} | Poland – 3rd in group D/E/F`,
+    ]);
+  });
+
   it('counts what a played round has brought, match by match and in all', async () => {
     const t = textsIn('en');
 

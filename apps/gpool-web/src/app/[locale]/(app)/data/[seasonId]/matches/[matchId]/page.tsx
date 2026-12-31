@@ -7,7 +7,7 @@ import { roundNames } from '../../../../../../../lib/round-names.ts';
 import { groupsOf, matchPath } from '../../../../../../../lib/seasons.ts';
 import { matchOf, playersOf } from '../../../../../../../lib/seasons-api.ts';
 import { LivePage } from '../../../../live-page.client.tsx';
-import { matchTitle } from '../../../match-title.ts';
+import { matchTitle } from '../../../../match-title.ts';
 import { trail } from '../../../trail.tsx';
 import { EnterResult, RemoveResult } from './enter-result.client.tsx';
 
@@ -26,13 +26,14 @@ export default async function MatchPage({ params }: MatchPageProps) {
   const nameOf = await roundNames();
   const format = await getFormatter();
   const locale = await getLocale();
-  const { homeTeam, awayTeam, round, stage, result } = match;
+  const { homeTeam, awayTeam, round, stage, number, result } = match;
   const title = await matchTitle(match);
   const kickOff = new Date(match.kickOff);
   const group = groupsOf(season).find(({ id }) => id === homeTeam?.groupId)?.name;
   const place = [
     ...(stage === 'table' && group ? [texts('group', { name: group })] : []),
     nameOf(round),
+    ...(number === null ? [] : [t('number', { number })]),
     format.dateTime(kickOff, kickOffWithYear),
   ].join(' · ');
   const address = { seasonId: season.id, roundId: round.id, matchId: match.id };

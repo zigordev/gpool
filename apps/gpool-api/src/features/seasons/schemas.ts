@@ -4,6 +4,7 @@ import { roundKinds, stageKinds } from '../../db/schema.ts';
 import { matchSchema } from '../matches/schemas.ts';
 import { listedTeamSchema, namesSchema } from '../teams/schemas.ts';
 import { tournamentSizes } from './formats.ts';
+import { treeFlaws } from './tree.ts';
 
 const count = z.int().nonnegative();
 const missingResults = count.describe(
@@ -50,12 +51,34 @@ export const stageSchema = z.object({
 
 export type Stage = z.output<typeof stageSchema>;
 
+export const bracketSchema = z.object({
+  flaws: z
+    .array(
+      z.object({
+        code: z
+          .enum(treeFlaws)
+          .describe(
+            'A round lacks matches, a match lacks its number or shares it, a side lacks its origin, names one that is not there or shares it, or a place goes to no match'
+          ),
+        roundId: z.uuid(),
+        match: matchSchema.nullable().describe('Null when no single match is meant'),
+        origin: z.string().nullable().describe('The origin that is meant, such as W37, or null'),
+      })
+    )
+    .describe('What is missing or wrong, by round. Empty once the matches make one whole tree'),
+});
+
+export type Bracket = z.output<typeof bracketSchema>;
+
 export const seasonDetailSchema = seasonSchema.extend({
   stages: z.array(stageSchema),
   teams: z.array(listedTeamSchema),
   matchesWithoutResult: z
     .array(matchSchema)
     .describe('The matches that wait for their result, the first one played first'),
+  bracket: bracketSchema
+    .nullable()
+    .describe('How its knockout matches follow from one another. Null without a knockout stage'),
 });
 
 export type SeasonDetail = z.output<typeof seasonDetailSchema>;

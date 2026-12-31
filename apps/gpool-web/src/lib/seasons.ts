@@ -26,6 +26,7 @@ export type RoundDetail = AnswerOf<operations['getRound']>;
 export type MatchDetail = AnswerOf<operations['getMatch']>;
 export type Match = SeasonDetail['matchesWithoutResult'][number];
 export type Result = NonNullable<Match['result']>;
+export type BracketFlaw = NonNullable<SeasonDetail['bracket']>['flaws'][number];
 export type MatchesReading = AnswerOf<operations['readMatches']>;
 export type MatchProblem = MatchesReading['problems'][number];
 export type ReadMatch = MatchesReading['matches'][number];

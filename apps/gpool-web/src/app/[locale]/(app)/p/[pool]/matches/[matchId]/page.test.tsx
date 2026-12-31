@@ -222,6 +222,16 @@ describe('the page of one match', () => {
     expect(html).toContain(asHtml(t('matches.hiddenTitle', lock)));
   });
 
+  it('says where a team comes from while it is unknown, and which match that was', async () => {
+    const inTree = { number: 41, homeTeam: null, homeOrigin: 'W37', awayOrigin: '1A' };
+
+    const html = await open({ ...waitingMatch, ...inTree });
+
+    const title = 'Winner of match 37 – 1st in group A';
+    expect(headIn(html)).toEqual([title, 'Sunday, June 18, 16:00 · Match 41']);
+    expect(html).toContain(`aria-current="page">${title}<`);
+  });
+
   it('names the moment its picks lock when that comes before the kick-off', async () => {
     const locksAt = '2028-06-14T18:00:00.000Z';
 

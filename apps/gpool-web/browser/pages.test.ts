@@ -93,6 +93,8 @@ import {
   openerDetail,
   pedri,
   portugal,
+  semiFinal,
+  semiFinalDetail,
   simon,
   spain,
   squadOfPortugal,
@@ -164,6 +166,7 @@ const forKeepers = new Map<string, unknown>([
   [`/api/v1/teams/${spain.id}/read-players`, playersReading],
   [`/api/v1/rounds/${finals.id}`, finals],
   [`/api/v1/matches/${opener.id}`, openerDetail],
+  [`/api/v1/matches/${semiFinal.id}`, semiFinalDetail],
   [`/api/v1/matches/${final.id}`, finalDetail],
 ]);
 
@@ -299,6 +302,7 @@ const visits: readonly Visit[] = [
   { path: roundPath(euro.id, finals.id), as: 'keeper', status: 200 },
   { path: matchPath(euro.id, final.id), as: 'keeper', status: 200 },
   { path: `${matchPath(euro.id, opener.id)}/edit`, as: 'keeper', status: 200 },
+  { path: `${matchPath(euro.id, semiFinal.id)}/edit`, as: 'keeper', status: 200 },
   { path: '/no-such-page', as: 'nobody', status: 404 },
 ];
 

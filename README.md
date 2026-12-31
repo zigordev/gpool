@@ -159,7 +159,7 @@ The API knows who is signed in, holds [the match data](#the-match-data) and [the
 | `GET /api/v1/me`                                     | `getMe`              | 200 with the person who is signed in, whether they are the keeper, and for the keeper how many matches of all seasons wait for their result                                                                                                                           |
 | `GET /api/v1/seasons`                                | `listSeasons`        | 200 with a page of seasons, the newest first                                                                                                                                                                                                                          |
 | `POST /api/v1/seasons`                               | `createSeason`       | 201 with the season and its `Location`, or 409 when its name or its competition's is taken                                                                                                                                                                            |
-| `GET /api/v1/seasons/{seasonId}`                     | `getSeason`          | 200 with the season, its stages, groups, rounds and teams, how many players and matches are there, and the matches that wait for a result, or 404                                                                                                                     |
+| `GET /api/v1/seasons/{seasonId}`                     | `getSeason`          | 200 with the season, its stages, groups, rounds and teams, how many players and matches are there, the matches that wait for a result, and what its bracket still lacks, or 404                                                                                       |
 | `PATCH /api/v1/seasons/{seasonId}`                   | `updateSeason`       | 200 with the season under its new names, 404, or 409 when a name is taken                                                                                                                                                                                             |
 | `DELETE /api/v1/seasons/{seasonId}`                  | `deleteSeason`       | 204, 404, or 409 while a pool follows it. A competition goes with its last season                                                                                                                                                                                     |
 | `POST /api/v1/seasons/{seasonId}/read-teams`         | `readTeams`          | 200 with the teams in a text, and the lines it could not use. It saves nothing                                                                                                                                                                                        |
@@ -175,7 +175,7 @@ The API knows who is signed in, holds [the match data](#the-match-data) and [the
 | `POST /api/v1/seasons/{seasonId}/save-matches`       | `saveMatches`        | 200 with the matches it added and changed, all of them or none, 404, or 409 when one breaks a rule of its round                                                                                                                                                       |
 | `GET /api/v1/rounds/{roundId}`                       | `getRound`           | 200 with the round and its matches by kick-off, or 404                                                                                                                                                                                                                |
 | `GET /api/v1/matches/{matchId}`                      | `getMatch`           | 200 with the match, its round and its result, or 404                                                                                                                                                                                                                  |
-| `PATCH /api/v1/matches/{matchId}`                    | `updateMatch`        | 200 with the match at its new time or with its new teams, 404, or 409                                                                                                                                                                                                 |
+| `PATCH /api/v1/matches/{matchId}`                    | `updateMatch`        | 200 with the match at its new time, with its new teams or at its new place in the bracket, 404, or 409                                                                                                                                                                |
 | `DELETE /api/v1/matches/{matchId}`                   | `removeMatch`        | 204, 404, or 409 while it has a result                                                                                                                                                                                                                                |
 | `PUT /api/v1/matches/{matchId}/result`               | `saveResult`         | 200 with the result, new or changed, 404, or 409 before the kick-off or while a team is open                                                                                                                                                                          |
 | `DELETE /api/v1/matches/{matchId}/result`            | `removeResult`       | 204, or 404                                                                                                                                                                                                                                                           |
@@ -264,23 +264,39 @@ The API checks it before it looks at the request, in `src/plugins/keeper.ts`: 40
 
 ### How a competition is kept
 
-| Table          | What one row is                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `competitions` | A competition, with its name in English and in Spanish                                                          |
-| `seasons`      | One edition of it, such as `2028`, and how many teams play in it                                                |
-| `stages`       | A part of a season, in order: a `table`, such as the group stage, or a `knockout`                               |
-| `groups`       | A group of a `table` stage, with its letter and how many teams it holds                                         |
-| `rounds`       | A round of a stage, in order: its kind, such as `matchday` or `semi_finals`, and how many matches it has        |
-| `teams`        | A team of one season, with its name in both languages and the group it starts in                                |
-| `players`      | A player of one team, with a name, a position and, once it is known, a shirt number                             |
-| `matches`      | A match of a round, with its kick-off and its two teams, each of them empty until it is known                   |
-| `results`      | The result of one match: the goals after 90 minutes, after extra time and in the shoot-out, and the best player |
+| Table          | What one row is                                                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `competitions` | A competition, with its name in English and in Spanish                                                                                                                      |
+| `seasons`      | One edition of it, such as `2028`, and how many teams play in it                                                                                                            |
+| `stages`       | A part of a season, in order: a `table`, such as the group stage, or a `knockout`                                                                                           |
+| `groups`       | A group of a `table` stage, with its letter and how many teams it holds                                                                                                     |
+| `rounds`       | A round of a stage, in order: its kind, such as `matchday` or `semi_finals`, and how many matches it has                                                                    |
+| `teams`        | A team of one season, with its name in both languages and the group it starts in                                                                                            |
+| `players`      | A player of one team, with a name, a position and, once it is known, a shirt number                                                                                         |
+| `matches`      | A match of a round, with its kick-off and its two teams, each of them empty until it is known. A knockout match also has its number, and where each of its teams comes from |
+| `results`      | The result of one match: the goals after 90 minutes, after extra time and in the shoot-out, and the best player                                                             |
 
 When the keeper adds a season, `tournamentPlan()` in `apps/gpool-api/src/features/seasons/formats.ts` turns two answers into its stages, groups and rounds: how many teams play, 16, 24, 32 or 48, and whether there is a match for third place. From then on nothing asks for the format, only for the rows that are there. [Record 0003](docs/adr/0003-the-shape-of-a-competition-is-data.md) says why, and a test keeps a league of 20 teams and 38 matchdays in the same tables.
 
 A squad belongs to a team of one season, so the players of the next one are other rows, and what this season's pools say about a player stays true.
 
 A match does not name its group, because its two teams do. A kick-off is one moment, and a page [shows it in the reader's own time zone](#the-time-zone).
+
+### How the knockout matches hang together
+
+Long before it starts, a tournament says where the teams of its knockout matches come from: the winner of group A meets the second of group C, and the winner of that match meets the winner of another. So every knockout match has a number, and each of its two sides has a short sign:
+
+| Sign    | Where the team comes from                    |
+| ------- | -------------------------------------------- |
+| `1A`    | The first of group A                         |
+| `3ADEF` | The third of one of the groups A, D, E and F |
+| `W37`   | The winner of match 37                       |
+| `L49`   | The loser of match 49                        |
+
+[Record 0013](docs/adr/0013-a-knockout-match-says-where-its-teams-come-from.md) says why. `origins.ts` in `apps/gpool-api/src/features/matches/` holds the signs, and `origins.ts` in `apps/gpool-web/src/lib/` turns them into words. A sign stays when the team is known, so the bracket of a tournament that is over still hangs together.
+
+- **How they get in.** [The pasted list of matches](#the-matches) brings them, or the keeper types them on the page of one match. Nothing refuses a knockout match that lacks them, because they may come later.
+- **What is still missing.** `flawsInTree()` in `apps/gpool-api/src/features/seasons/tree.ts` finds a round without all of its matches, a match without its number or one of its signs, a number or a sign that is there twice, a sign that names no place of this season, and a place or a winner that no later match takes. `getSeason` answers with them as `bracket`, and the page of the season names each one, with a link to where the keeper mends it. The final and the match for third place need no number, because no sign names them.
 
 ### How a pasted list is read
 
@@ -309,9 +325,10 @@ Below a group that does not exist, the answer names only the line of the group, 
 One list may hold the matches of a whole season, because web pages sort them by group or by date and not by round. `readMatches()` in `apps/gpool-api/src/features/matches/reading.ts` reads a typed list, such as `14 June 21:00 Spain - Croatia`, and a part copied from a web page, where one match takes several lines. On 2026-12-28 all 51 matches of the European Championship of 2024 and all 104 of the World Cup of 2026 came through from Wikipedia, each in one paste, copied in Chromium and in the engine of Safari.
 
 - **The day and the time**, in `moments.ts`. A date may have words or numbers, in English or in Spanish, and the day comes before the month in `14/6/2028`. A date on a line of its own counts for the matches below it. A year that is missing comes from the season's name. A time may name its zone, as in `12:00 UTC-4`, and a line such as `All times are BRT (UTC-3)` names it for the times below. Every other time is in the zone that the keeper chose on the page.
-- **The teams**, in `rows.ts` and `fixtures.ts`. A team has one of the names that Gpool knows for it. What is left over on a line, such as the score, the scorers, the referee or the stadium, is left out, and so is the country of a place, as in `Berlin, Germany`. The one exception is a line with a time that no match took, and with one known team only: the names beside that team count as teams that the season does not have, so a misspelt name never leaves a match out in silence. A side that is not known yet, such as `Winner Group A` or `A2`, leaves its place empty.
-- **The round**, in `calendar.ts`. A heading such as `Matchday 2` or `Octavos de final` names it. Without one, two teams of a group that have not met yet play in the first matchday with a place for both, and the matches after the last one of the groups fill the knockout rounds by their kick-off.
-- **The matches that are there already.** The list may be pasted again, with new times or with the teams that are known by now. A match is the same one when its two teams are, or when it starts at the same time and no team contradicts it. The answer holds what is new and what changes, and counts what stays as it is. A match with a result stays as it is.
+- **The teams**, in `rows.ts` and `fixtures.ts`. A team has one of the names that Gpool knows for it. What is left over on a line, such as the score, the scorers, the referee or the stadium, is left out, and so is the country of a place, as in `Berlin, Germany`. The one exception is a line with a time that no match took, and with one known team only: the names beside that team count as teams that the season does not have, so a misspelt name never leaves a match out in silence. A side that is not known yet, such as `Winner Group A` or `A2`, is kept as [the place that its team comes from](#how-the-knockout-matches-hang-together). One that names no such place, such as `Winner semi-final 1`, is left open.
+- **The number of a knockout match**, in `origins.ts` and `fixtures.ts`. It is named, as in `Match 37`, `Partido 37` or `M37`, or it starts the line, as in `38: 2A v 2B`. Many lists count their own lines in that way too. So a number at the start of a line counts only when it fits the round of its match or when another match names it, and none of them counts when more than two do not. A number on a line of its own belongs to the match above or below it, and is left out when both would fit. No number is better than a wrong one, because the page of the season says which are missing.
+- **The round**, in `calendar.ts`. A heading such as `Matchday 2` or `Octavos de final` names it. Without one, two teams of a group that have not met yet play in the first matchday with a place for both. A match after the last one of the groups is in the round that its number belongs to, and one without a number fills the knockout rounds by its kick-off.
+- **The matches that are there already.** The list may be pasted again, with new times or with the teams that are known by now. A match is the same one when its two teams are. A knockout match is also known by its number, then by its two signs, and last by its kick-off, as long as nothing else contradicts it. The answer holds what is new and what changes, and counts what stays as it is. A list never takes away a team, a number or a sign that it does not name. A match with a result keeps its teams and its kick-off, and takes only its number and its signs from a list.
 
 A list takes up to 50,000 characters, and the page says so when it cuts one. The whole World Cup of 2026 takes up to 47,000.
 
@@ -321,13 +338,13 @@ A list takes up to 50,000 characters, and the page says so when it cuts one. The
 
 - A round takes as many matches as it has, and a team plays once in it.
 - In a round of a table, both teams are known and in the same group, and they meet once. In a league they meet as often as its matchdays ask for.
-- In a knockout round, a team may be open.
+- In a knockout round, a team may be open. Only there, a match has a number and signs.
 
 Two keepers can save at the same time. So every write of a match or a result, and every removal of a season, a team or a player, first locks the season, in `src/features/seasons/lock.ts`. Then it checks the rules against what is there.
 
 A result needs both teams and a kick-off that has passed. It keeps the goals after 90 minutes and, for a match that needs a winner, the goals after extra time and the shoot-out. Every pool [counts the score after extra time](#the-rules), and the one after 90 minutes is there for a choice that can come later. `src/features/results/rules.ts` holds those rules, and `apps/gpool-web/src/lib/results.ts` the same ones for the form.
 
-- While a match has a result, its teams and its kick-off do not change, and it cannot be removed. The keeper removes the result first.
+- While a match has a result, its teams, its kick-off and its round do not change, and it cannot be removed. The keeper removes the result first. Its number and its signs may change at any time, because they say nothing about how the match went.
 - A team with matches cannot be removed or change its group, and the best player of a match cannot be removed.
 - A result counts as missing from two hours after the kick-off, `hoursUntilResult` in `src/features/matches/repository.ts`. The list of competitions, the page of a season and the page of a round say so.
 
@@ -438,6 +455,7 @@ Each pool has a choice of its own, as [record 0012](docs/adr/0012-an-admin-choos
 `p/[pool]/matches/` in the web app shows one round, day by day, with the person's own pick and points for each match. `matches/[matchId]/` below it shows one match with everyone's picks.
 
 - **Which round shows.** The one with the match whose kick-off is closest to now, before or after it, `nearest` in the API's answer. So the day after a round still shows its results, and the next round takes its place halfway to its first match. The arrows beside its name lead on to the round before it and the one after it that have a match, as in `/matches?round=3`. `round-pager.tsx` in `p/[pool]/` draws the name between its arrows, for this page, for Picks and for the page of one person, and `round-choice.ts` in `apps/gpool-web/src/lib/` chooses the round. An arrow with no round behind it is grey and leads nowhere, so the name stays in its place from round to round.
+- **A team that is not known yet.** The match then says where its teams come from, as in "Winner of match 25 – Winner of match 27", and a knockout match shows its number. `titleOfMatch()` in `apps/gpool-web/src/lib/match-titles.ts` makes that title, here and on the pages of the keeper.
 - **Who sees a pick.** Until a match has locked, `getPoolMatch` answers `null` in place of everyone's picks, for an admin too, so no page can show them by mistake. From then on it has a line for each member, the most points first. `getPoolRound` keeps the same rule for the round of another member, which [the page of one person](#the-page-of-one-person) shows. No other route tells what somebody else picked, and none tells when they did.
 - **What everyone picked.** The page says which share of the picks has each team winning, or a draw, and names up to three scores that more than one person picked. `spreadOf()` in `pool-matches.ts` counts them. `stateOf()` beside it says where a match stands: `waiting` for a team, `open`, `locked` or `finished`.
 - **Both pages move on by themselves.** They read themselves again when the next of their matches locks or starts, with `lock-watch.client.tsx`, which Picks has too. After a result the score shows first, and the points a moment later, because [a job counts them](#the-points-and-the-standings).
