@@ -47,24 +47,31 @@ export function hasLocked(match: Moment, pool: LockingPool): SQL<boolean> {
   return sql<boolean>`${locksAt(match, pool)} <= now()`;
 }
 
-function roundOfFirst(
+interface Search {
+  readonly value: SQLWrapper;
+  readonly by: SQLWrapper;
+  readonly among?: SQL;
+}
+
+function ofFirst<Value>(
   db: Database,
   seasonId: SQLWrapper,
-  { by, among }: { readonly by: SQLWrapper; readonly among?: SQL }
-): SQL<string | null> {
+  { value, by, among }: Search
+): SQL<Value | null> {
   const first = db
-    .select({ id: candidate.roundId })
+    .select({ value: sql`${value}` })
     .from(candidate)
     .innerJoin(rounds, eq(rounds.id, candidate.roundId))
     .innerJoin(stages, eq(stages.id, rounds.stageId))
     .where(and(eq(stages.seasonId, seasonId), among))
-    .orderBy(asc(by), asc(stages.position), asc(rounds.position))
+    .orderBy(asc(by), asc(stages.position), asc(rounds.position), asc(candidate.id))
     .limit(1);
   return sql`${first}`;
 }
 
 export function currentRound(db: Database, pool: FollowingPool): SQL<string | null> {
-  return roundOfFirst(db, pool.seasonId, {
+  return ofFirst(db, pool.seasonId, {
+    value: candidate.roundId,
     by: locksAt(candidate, pool),
     among: isOpen(candidate, pool),
   });
@@ -72,7 +79,22 @@ export function currentRound(db: Database, pool: FollowingPool): SQL<string | nu
 
 export function nearestRound(db: Database, seasonId: SQLWrapper): SQL<string | null> {
   const distance = sql`abs(extract(epoch from ${candidate.kickOff} - now()))`;
-  return roundOfFirst(db, seasonId, { by: distance });
+  return ofFirst(db, seasonId, { value: candidate.roundId, by: distance });
+}
+
+export function firstMatch(db: Database, seasonId: SQLWrapper): SQL<string | null> {
+  return ofFirst(db, seasonId, { value: candidate.id, by: candidate.kickOff });
+}
+
+export function bracketLocksAt(db: Database, pool: FollowingPool): SQL<Date | null> {
+  return ofFirst(db, pool.seasonId, {
+    value: locksAt(candidate, pool),
+    by: candidate.kickOff,
+  }).mapWith(matches.kickOff);
+}
+
+export function isBracketOpen(db: Database, pool: FollowingPool): SQL<boolean> {
+  return sql<boolean>`coalesce(${bracketLocksAt(db, pool)} > now(), true)`;
 }
 
 export function isDue(db: Database, roundId: SQLWrapper, pool: FollowingPool): SQL<boolean> {

@@ -7,6 +7,7 @@ import type { Logger } from '@zigordev/otel';
 import { type Config, kafkaOf, signInOf } from './config.ts';
 import { devices as devicesTable } from './db/schema.ts';
 import { account } from './features/account/routes.ts';
+import { bracket } from './features/bracket/routes.ts';
 import { forgetDevice } from './features/devices/repository.ts';
 import { devices } from './features/devices/routes.ts';
 import { poolEmailQueue } from './features/invitations/mail.ts';
@@ -148,6 +149,7 @@ export async function buildApp(options: AppOptions) {
   });
   await app.register(standings, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(picks, { prefix: '/api/v1/pools/:poolId', db });
+  await app.register(bracket, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(members, { prefix: '/api/v1', db, queue });
   await app.register(invitations, {
     prefix: '/api/v1',

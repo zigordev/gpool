@@ -1,4 +1,4 @@
-const oneSign = /^(?:[1-9][A-Z]{1,26}|[WL][1-9]\d{0,2})$/;
+import { originSign } from 'gpool-bracket';
 
 export interface Origin {
   readonly from: 'winner' | 'loser' | 'first' | 'second' | 'third' | 'other';
@@ -34,5 +34,5 @@ export function typedOrigin(text: string): string {
 }
 
 export function isOrigin(sign: string): boolean {
-  return oneSign.test(sign);
+  return originSign.test(sign);
 }

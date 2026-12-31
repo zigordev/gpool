@@ -4,6 +4,7 @@ import { found, isMissing } from './answers.ts';
 import { requireUser, signedInUser } from './auth.ts';
 import { getLogger } from './logger.ts';
 import {
+  type BracketPicks,
   type Invitation,
   type OpenSeason,
   type Pool,
@@ -109,6 +110,12 @@ export const roundOf = cache(
     return found(await api.GET('/api/v1/pools/{poolId}/rounds/{roundId}', { params }), 'the round');
   }
 );
+
+export async function bracketPicksOf(poolId: string): Promise<BracketPicks> {
+  const api = await serverApi();
+  const params = { path: { poolId } };
+  return found(await api.GET('/api/v1/pools/{poolId}/bracket-picks', { params }), 'the bracket');
+}
 
 export async function matchOf(poolId: string, matchId: string): Promise<PoolMatch | undefined> {
   const api = await serverApi();

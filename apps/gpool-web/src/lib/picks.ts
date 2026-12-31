@@ -19,30 +19,42 @@ export interface ShownPick {
   readonly made: boolean;
 }
 
-export interface AnsweredPick {
+export interface Answered<Picked> {
   readonly asOf: string;
-  readonly pick: PickedMatch['pick'];
+  readonly pick: Picked | null;
 }
+
+export type AnsweredPick = Answered<NonNullable<PickedMatch['pick']>>;
+
+type Kept = Pick<NonNullable<PickedMatch['pick']>, 'updatedAt'>;
+type Saved = Pick<SavedPick, 'updatedAt'>;
 
 export function pickKey({ matchId, homeTeamId, awayTeamId }: PickTarget): string {
   return [matchId, homeTeamId, awayTeamId].join(' ');
 }
 
-function knowsOf({ asOf, pick }: AnsweredPick, saved: SavedPick): boolean {
+function knowsOf({ asOf, pick }: Answered<Kept>, saved: Saved): boolean {
   if (pick?.updatedAt && pick.updatedAt >= saved.updatedAt) {
     return true;
   }
   return Date.parse(asOf) - Date.parse(saved.updatedAt) > settledAfterMs;
 }
 
+export function newerEntry<Value, Answer extends Saved>(
+  answered: Answered<Kept>,
+  entry: Entry<Value, Answer> | undefined
+): Entry<Value, Answer> | undefined {
+  const isKnown =
+    entry?.state === 'saved' && entry.answer !== undefined && knowsOf(answered, entry.answer);
+  return isKnown ? undefined : entry;
+}
+
 export function shownPick(answered: AnsweredPick, entry: PickEntry | undefined): ShownPick {
   const { pick } = answered;
-  if (
-    entry !== undefined &&
-    (entry.state !== 'saved' || entry.answer === undefined || !knowsOf(answered, entry.answer))
-  ) {
-    const made = pick !== null || entry.answer !== undefined;
-    return { goals: entry.value, state: entry.state, made };
+  const newer = newerEntry(answered, entry);
+  if (newer !== undefined) {
+    const made = pick !== null || newer.answer !== undefined;
+    return { goals: newer.value, state: newer.state, made };
   }
   return pick === null
     ? { goals: null, state: 'none', made: false }

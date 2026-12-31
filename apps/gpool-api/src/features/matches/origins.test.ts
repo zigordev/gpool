@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numbersIn, originIn, originOf, tidySign } from './origins.ts';
+import { numbersIn, originOf, tidySign } from './origins.ts';
 
 describe('where a team comes from', () => {
   it.each([
@@ -33,13 +33,6 @@ describe('where a team comes from', () => {
     ...['Winner Group A Runner-up Group B', 'Winner Match 37 Match 38'],
   ])('is nowhere to be read in %s', (name) => {
     expect(originOf(name)).toBeUndefined();
-  });
-
-  it('tells a place in a group from the winner or the loser of a match', () => {
-    expect(originIn('1A')).toEqual({ from: 'group', place: 1, groups: ['A'] });
-    expect(originIn('3ADEF')).toEqual({ from: 'group', place: 3, groups: ['A', 'D', 'E', 'F'] });
-    expect(originIn('W37')).toEqual({ from: 'winner', match: 37 });
-    expect(originIn('L101')).toEqual({ from: 'loser', match: 101 });
   });
 
   it('names each group once, in the order of the letters', () => {

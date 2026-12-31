@@ -17,7 +17,8 @@
   padding-inline: var(--ds-space-4);
 }
 
-.page:has(> .columns) {
+.page:has(> .columns),
+.page:has(.widest) {
   max-inline-size: var(--ds-size-container-lg);
 }
 

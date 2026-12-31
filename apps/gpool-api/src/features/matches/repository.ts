@@ -1,7 +1,16 @@
 import type { Database } from '@zigordev/events';
 import { and, asc, eq, exists, inArray, lt, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { matches, results, rounds, scorePicks, seasons, stages, teams } from '../../db/schema.ts';
+import {
+  matches,
+  results,
+  rounds,
+  scorePicks,
+  seasons,
+  stages,
+  teams,
+  winnerPicks,
+} from '../../db/schema.ts';
 import { fitPicksToTeams } from '../picks/teams.ts';
 import { announceSeason } from '../seasons/live.ts';
 import { lockSeason } from '../seasons/lock.ts';
@@ -118,8 +127,11 @@ export function matchesRepository(db: Database) {
       const [match] = await matchRows(db).where(eq(matches.id, matchId));
       return match;
     },
-    async picksOf(matchId: string): Promise<number> {
-      return db.$count(scorePicks, eq(scorePicks.matchId, matchId));
+    async picksOf(matchId: string) {
+      return {
+        pickCount: await db.$count(scorePicks, eq(scorePicks.matchId, matchId)),
+        winnerPickCount: await db.$count(winnerPicks, eq(winnerPicks.matchId, matchId)),
+      };
     },
     async write(
       seasonId: string,

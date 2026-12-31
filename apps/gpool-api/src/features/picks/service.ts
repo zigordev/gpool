@@ -1,13 +1,12 @@
 import { conflict, notFound, type Page } from '@zigordev/api';
 import { missingMatch } from '../matches/service.ts';
-import { noMember } from '../pools/membership.ts';
+import { type Membership, noMember } from '../pools/membership.ts';
 import { toResult } from '../results/service.ts';
 import { toTeam } from '../teams/service.ts';
 import type {
   LedgerRow,
   MatchForPick,
   MemberPickRow,
-  Membership,
   PickedMatchRow,
   Picker,
   PickRow,

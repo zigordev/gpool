@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { halfBracket } from '../../test/brackets.ts';
 import { bensRound, officeRound, officeRounds, playedMatch } from '../../test/picks.ts';
 import {
   askers,
@@ -14,6 +15,7 @@ import {
 } from '../../test/pools.ts';
 import type { Pool, PoolMember } from './pools.ts';
 import {
+  bracketPicksOf,
   everyMemberOf,
   invitationOf,
   matchOf,
@@ -210,6 +212,17 @@ describe('the rounds of a pool', () => {
 
     expect(await roundOf(office.id, bensRound.id, ben.id)).toEqual(bensRound);
     expect(asked).toEqual([`/api/v1/pools/${office.id}/rounds/${bensRound.id}?memberId=${ben.id}`]);
+  });
+});
+
+describe('the bracket of a person', () => {
+  it('comes with the tree and their picks in it, and is never taken for an empty one', async () => {
+    answer = { status: 200, body: halfBracket };
+    expect(await bracketPicksOf(office.id)).toEqual(halfBracket);
+    expect(asked).toEqual([`/api/v1/pools/${office.id}/bracket-picks`]);
+
+    answer = { status: 503, body: {} };
+    await expect(bracketPicksOf(office.id)).rejects.toThrow('the API answered 503 for the bracket');
   });
 });
 

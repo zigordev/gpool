@@ -21,6 +21,9 @@ export type Earned = NonNullable<PickedMatch['earned']>;
 export type PoolMatch = AnswerOf<operations['getPoolMatch']>;
 export type MemberPick = NonNullable<PoolMatch['picks']>[number];
 export type SavedPick = AnswerOf<operations['saveScorePick']>;
+export type BracketPicks = AnswerOf<operations['getBracketPicks']>;
+export type SavedGroupPick = AnswerOf<operations['saveGroupPick']>;
+export type SavedWinnerPick = AnswerOf<operations['saveWinnerPick']>;
 export type Rules = RuleSet['rules'];
 
 export const longestPoolName = 50;

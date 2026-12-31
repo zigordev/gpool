@@ -20,12 +20,14 @@ export function hasStarted({ kickOff }: Pick<PickedMatch, 'kickOff'>, asOf: stri
   return kickOff <= asOf;
 }
 
-export function nextLockIn(
-  matches: readonly Pick<PickedMatch, 'open' | 'locksAt'>[]
-): string | undefined {
-  return matches
-    .filter(({ open }) => open)
-    .map(({ locksAt }) => locksAt)
+export interface Locking {
+  readonly open: boolean;
+  readonly locksAt: string | null;
+}
+
+export function nextLockIn(picks: readonly Locking[]): string | undefined {
+  return picks
+    .flatMap(({ open, locksAt }) => (open && locksAt !== null ? [locksAt] : []))
     .sort()[0];
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { familyRounds, officeRounds, roundsDueTogether } from '../../test/picks.ts';
 import type { PoolRound } from './pools.ts';
 import {
+  bracketPath,
   chooseRound,
   duePicks,
   matchesPage,
@@ -49,6 +50,14 @@ describe('the round in the address', () => {
       '/p/k7qp4dxm/picks?round=3'
     );
     expect(pathTo(matchesPage, { shortId, rounds }, { id: 'gone' })).toBe('/p/k7qp4dxm/matches');
+  });
+});
+
+describe('the address of the bracket', () => {
+  it('names the step, and leaves out the first one', () => {
+    expect(bracketPath(shortId)).toBe('/p/k7qp4dxm/picks/bracket');
+    expect(bracketPath(shortId, 1)).toBe('/p/k7qp4dxm/picks/bracket');
+    expect(bracketPath(shortId, 2)).toBe('/p/k7qp4dxm/picks/bracket?round=2');
   });
 });
 

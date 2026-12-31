@@ -11,6 +11,11 @@ const api = vi.hoisted(() => ({ signedInPools: vi.fn(async (): Promise<unknown[]
 
 vi.mock('../../../../../lib/pools-api.ts', () => api);
 vi.mock('../../own-time-zone.client.tsx', () => ({ OwnTimeZone: () => <i>own times</i> }));
+vi.mock('./bracket-saver.client.tsx', () => ({
+  BracketSaver: ({ poolId, children }: Around & { readonly poolId: string }) => (
+    <section title={`bracket of ${poolId}`}>{children}</section>
+  ),
+}));
 vi.mock('./live-pool.client.tsx', () => ({
   LivePool: ({ pool, children }: Around & { readonly pool: object }) => (
     <section title={`live ${Object.values(pool).join(' ')}`}>{children}</section>
@@ -35,7 +40,8 @@ describe('the layout of a pool', () => {
   it("keeps a member's pages live and in their own time zone, saves their picks, and remembers the pool", async () => {
     api.signedInPools.mockResolvedValue([family, office]);
 
-    const around = `<section title="picks of ${office.id}"><p>the page</p></section>`;
+    const bracket = `<section title="bracket of ${office.id}"><p>the page</p></section>`;
+    const around = `<section title="picks of ${office.id}">${bracket}</section>`;
     expect(await show()).toBe(
       `<section title="live ${office.id} ${office.name}"><i>own times</i><i>k7qp4dxm</i>${around}</section>`
     );

@@ -13,7 +13,7 @@ import {
 } from '../../db/schema.ts';
 import { awayTeams, homeTeams } from '../matches/repository.ts';
 import { tellPerson } from '../pools/live.ts';
-import { holdMembership, membershipIn, theMember } from '../pools/membership.ts';
+import { holdMembership, type Membership, membershipIn, theMember } from '../pools/membership.ts';
 import { memberRows } from '../pools/repository.ts';
 import {
   currentRound,
@@ -28,11 +28,6 @@ import {
 } from './open.ts';
 import type { NewPick } from './schemas.ts';
 import type { MatchTeams } from './teams.ts';
-
-export interface Membership {
-  readonly poolId: string;
-  readonly userId: string;
-}
 
 export interface Picker {
   readonly id: string;

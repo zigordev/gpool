@@ -38,6 +38,7 @@
     "@zigordev/otel": "catalog:",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
+    "gpool-bracket": "workspace:*",
     "pg": "catalog:shipped",
     "pg-boss": "catalog:",
     "zod": "catalog:"

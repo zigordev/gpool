@@ -89,9 +89,9 @@ describe('the scripts', () => {
     expect(manifest.scripts['local:reset']).toBe(`${product} down --volumes && pnpm run local:up`);
   });
 
-  it('run the one app named on the command line with hot reload, and find it by its folder', () => {
+  it('run the one app named on the command line with hot reload, find it by its folder, and compile the packages it uses first', () => {
     expect(manifest.scripts.dev).toBe(
-      `sh -c 'test -n "$1" || { echo "Name the app: pnpm dev api, or pnpm dev web" >&2; exit 2; }; exec pnpm --fail-if-no-match --filter "./apps/*-$1" run dev' --`
+      `sh -c 'test -n "$1" || { echo "Name the app: pnpm dev api, or pnpm dev web" >&2; exit 2; }; pnpm --filter "{./apps/*-$1}^..." --if-present run build && exec pnpm --fail-if-no-match --filter "./apps/*-$1" run dev' --`
     );
   });
 

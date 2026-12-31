@@ -1,4 +1,4 @@
-import { originIn } from '../matches/origins.ts';
+import { originIn } from 'gpool-bracket';
 import type { RoundKind } from './formats.ts';
 
 export const treeFlaws = [

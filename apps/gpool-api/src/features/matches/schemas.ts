@@ -1,8 +1,9 @@
+import { originSign } from 'gpool-bracket';
 import * as z from 'zod';
 import { roundKinds, stageKinds } from '../../db/schema.ts';
 import { resultSchema } from '../results/schemas.ts';
 import { teamSchema } from '../teams/schemas.ts';
-import { originSign, tidySign } from './origins.ts';
+import { tidySign } from './origins.ts';
 
 const team = teamSchema.nullable().describe('Null while nobody knows which team it is');
 
@@ -47,6 +48,10 @@ export const matchDetailSchema = matchSchema.extend({
     .int()
     .nonnegative()
     .describe('How many picks of its score the pools hold, whoever made them'),
+  winnerPickCount: z
+    .int()
+    .nonnegative()
+    .describe('How many brackets of the pools name its winner, whoever filled them in'),
 });
 
 export type MatchDetail = z.output<typeof matchDetailSchema>;
