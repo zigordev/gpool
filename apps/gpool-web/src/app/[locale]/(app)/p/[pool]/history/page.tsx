@@ -6,6 +6,7 @@ import { changesOf, requirePool } from '../../../../../../lib/pools-api.ts';
 import { crumbs } from '../../../crumbs.tsx';
 import page from '../../../layout.module.css';
 import { ChangeList } from '../change-list.tsx';
+import { PoolTitle } from '../pool-title.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,7 @@ export default async function History({ params, searchParams }: HistoryProps) {
   const address = poolPath(pool.shortId, '/history');
   return (
     <>
+      <PoolTitle pool={pool} names={[t('title')]} />
       <PageHeader
         breadcrumbs={
           await crumbs([{ href: poolPath(pool.shortId), label: nav('pool') }], t('title'))

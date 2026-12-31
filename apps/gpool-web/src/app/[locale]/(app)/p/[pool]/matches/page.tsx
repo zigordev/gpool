@@ -57,9 +57,10 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
   const pool = await requirePool((await params).pool, pathAt(matchesPage, place));
   const { shortId } = pool;
   const rounds = await roundsOf(pool.id);
-  const { round, ...around } = chooseRound(matchesPage, { shortId, rounds }, place);
+  const { round, named, ...around } = chooseRound(matchesPage, { shortId, rounds }, place);
+  const nameOf = await roundNames();
   const nav = await getTranslations('nav');
-  const header = await poolHeader(pool, nav('matches'));
+  const header = await poolHeader(pool, nav('matches'), named && nameOf(named));
   if (round === undefined) {
     return (
       <>
@@ -77,7 +78,6 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
   ]);
   const { asOf, matches } = shown;
   const watched = [shown, ...askedDetails].flatMap((one) => one.matches);
-  const nameOf = await roundNames();
   const t = await getTranslations('matches');
   const ranking = await getTranslations('standings');
   const format = await getFormatter();

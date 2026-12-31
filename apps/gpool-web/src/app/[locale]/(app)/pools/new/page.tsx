@@ -1,11 +1,18 @@
 import { EmptyState, Icon, PageHeader } from '@zigordev/ui';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { requireUser } from '../../../../../lib/auth.ts';
 import { openSeasons, ruleSets } from '../../../../../lib/pools-api.ts';
+import { pageMetadata } from '../../../page-metadata.ts';
 import { crumbs } from '../../crumbs.tsx';
 import { MakePool } from './make-pool.client.tsx';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('pools');
+  return pageMetadata(t('make'));
+}
 
 export default async function NewPool() {
   await requireUser('/pools/new');

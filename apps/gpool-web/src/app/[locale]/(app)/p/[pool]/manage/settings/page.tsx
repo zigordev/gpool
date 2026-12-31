@@ -5,6 +5,7 @@ import { fewestPeople, peopleIn, poolPath } from '../../../../../../../lib/pools
 import { requirePool } from '../../../../../../../lib/pools-api.ts';
 import { titleOf } from '../../../../../../../lib/seasons.ts';
 import { crumbs } from '../../../../crumbs.tsx';
+import { PoolTitle } from '../../pool-title.tsx';
 import { EditSettings } from './edit-settings.client.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,7 @@ export default async function Settings({ params }: SettingsProps) {
   const t = await getTranslations('settings');
   return (
     <>
+      <PoolTitle pool={pool} names={[nav('settings')]} />
       <PageHeader
         breadcrumbs={
           await crumbs([{ href: poolPath(shortId), label: nav('pool') }], nav('settings'))
