@@ -7,6 +7,7 @@ import { crumbs } from '../../../crumbs.tsx';
 import page from '../../../layout.module.css';
 import { EditLink } from '../edit-link.tsx';
 import { LockRule } from '../lock-rule.tsx';
+import { PoolTitle } from '../pool-title.tsx';
 import { LastChanged } from './last-changed.tsx';
 import { MatchScoreLines } from './match-score-lines.tsx';
 
@@ -27,6 +28,7 @@ export default async function Rules({ params }: RulesProps) {
   const t = await getTranslations('rules');
   return (
     <>
+      <PoolTitle pool={pool} names={[t('title')]} />
       <PageHeader
         breadcrumbs={
           await crumbs([{ href: poolPath(pool.shortId), label: nav('pool') }], t('title'))

@@ -98,7 +98,7 @@ import {
   squadOfPortugal,
   squadOfSpain,
 } from '../test/seasons.ts';
-import { asHtml, textsIn } from '../test/texts.ts';
+import { asHtml, tabTitle, textsIn } from '../test/texts.ts';
 
 declare global {
   interface Window {
@@ -316,6 +316,7 @@ const streams = new Set<ServerResponse>();
 const savedPicks: string[] = [];
 const sessions = { refused: false };
 const resetLink = { opens: '' };
+const asked: { readonly path: string; readonly cookies: string }[] = [];
 const live: { changedAt: number; afterThePools: () => void } = {
   changedAt: 0,
   afterThePools: () => undefined,
@@ -394,6 +395,7 @@ function standInApi(): Server {
     const about = searchParams.get('memberId');
     const place = about === null ? path : `${path}?memberId=${about}`;
     const cookies = request.headers.cookie ?? '';
+    asked.push({ path, cookies });
     const signedIn = cookies.includes(`${sessionCookie}=`);
     const newcomer = cookies.includes(`${sessionCookie}=newcomer`);
     const keeper = cookies.includes(`${sessionCookie}=keeper`);
@@ -637,6 +639,109 @@ describe('every page', () => {
   );
 });
 
+async function firstTitles(path: string, as: Visitor): Promise<string[]> {
+  const response = await fetch(`${base}${path}`, {
+    headers: as === 'nobody' ? {} : { cookie: `${sessionCookie}=${as}` },
+  });
+  const [head = ''] = (await response.text()).split('</head>');
+  return [...head.matchAll(/<title>([^<]*)<\/title>/g)].map(([, title]) => title ?? '');
+}
+
+async function watchTitles(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.titles = [document.title];
+    new MutationObserver(() => {
+      if (document.title !== window.titles.at(-1)) {
+        window.titles.push(document.title);
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+describe('the title of a page', () => {
+  it.each(locales)('stands once in the first HTML, and no two are alike, in %s', async (locale) => {
+    const found = await Promise.all(
+      visits.map(async ({ path, as, status }) => ({
+        page: path.replace(/\?(token|error)=.*/, ''),
+        status,
+        titles: await firstTitles(addressIn(locale, path), as),
+      }))
+    );
+    const name = textsIn(locale)('app.name');
+    const says = ({ page, titles }: (typeof found)[number]) => `${page}: ${titles.join(' + ')}`;
+
+    expect(
+      found
+        .filter(({ titles: [title = ''], titles }) => {
+          return titles.length !== 1 || title === name || !title.includes(name);
+        })
+        .map(says)
+    ).toEqual([]);
+    const pages = found.filter(({ status }) => status === 200);
+    expect(
+      pages
+        .filter(({ page, titles: [title] }) =>
+          pages.some((other) => other.page !== page && other.titles[0] === title)
+        )
+        .map(says)
+    ).toEqual([]);
+  });
+
+  it('follows each move by a link, and a screen reader hears it', async () => {
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('en');
+    const main = page.getByRole('main');
+    const heard = page.locator('#__next-route-announcer__');
+    const hears = async (...names: readonly string[]) => {
+      await heard.getByText(tabTitle('en', ...names), { exact: true }).waitFor();
+      expect(await page.title()).toBe(tabTitle('en', ...names));
+    };
+    try {
+      await page.goto(`${base}/pools`, { waitUntil: 'networkidle' });
+      expect(await heard.textContent()).toBe('');
+
+      await main.getByRole('link', { name: office.name }).click();
+      await hears(t('nav.matches'), office.name);
+
+      const first = t('rounds.matchday', { number: 1 });
+      await main.getByRole('link', { name: first }).click();
+      await hears(t('nav.matches'), first, office.name);
+
+      await page.getByRole('link', { name: t('nav.standings') }).click();
+      await hears(t('nav.standings'), office.name);
+
+      await main.getByRole('link', { name: ben.name }).click();
+      await hears(ben.name, t('nav.standings'), office.name);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('asks the API for nothing of a pool before somebody opens it', async () => {
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'looks-ahead', url: base }]);
+    const page = await context.newPage();
+    const ofOnePool = () =>
+      asked
+        .filter(({ cookies }) => cookies.includes(`${sessionCookie}=looks-ahead`))
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith('/api/v1/pools/'));
+    try {
+      await page.goto(`${base}/pools`, { waitUntil: 'networkidle' });
+      expect(ofOnePool()).toEqual([]);
+
+      await page.getByRole('main').getByRole('link', { name: office.name }).click();
+      await page.waitForURL(`${base}${poolHome(office.shortId)}`);
+      expect(ofOnePool()).not.toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 function tooWideOn(page: Page): Promise<(string | null)[]> {
   return page.evaluate(() =>
     [document.documentElement, ...document.querySelectorAll('.ds-button')]
@@ -669,9 +774,14 @@ describe('the pages for a visitor', () => {
 
 describe('a page that could not load', () => {
   it.each([
-    { path: '/sign-in', opens: poolHome(office.shortId), title: 'nav.matches' },
-    { path: '/account', opens: '/account', title: 'account.title' },
-  ] as const)('says so at $path, and loads on a new try', async ({ path, opens, title }) => {
+    {
+      path: '/sign-in',
+      opens: poolHome(office.shortId),
+      title: 'nav.matches',
+      pool: [office.name],
+    },
+    { path: '/account', opens: '/account', title: 'account.title', pool: [] },
+  ] as const)('says so at $path, and loads on a new try', async ({ path, opens, title, pool }) => {
     const context = await watchedContext({ locale: 'en' });
     await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
     const page = await context.newPage();
@@ -682,6 +792,7 @@ describe('a page that could not load', () => {
 
       expect(response?.status()).toBe(500);
       await page.getByRole('heading', { level: 1, name: t('failure.title') }).waitFor();
+      expect(await page.title()).toBe(tabTitle('en', t('failure.title')));
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map((violation) => violation.id)).toEqual([]);
 
@@ -690,6 +801,7 @@ describe('a page that could not load', () => {
 
       await page.getByRole('heading', { level: 1, name: t(title) }).waitFor();
       expect(page.url()).toBe(`${base}${opens}`);
+      expect(await page.title()).toBe(tabTitle('en', t(title), ...pool));
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       sessions.refused = false;
@@ -2373,6 +2485,25 @@ describe('live updates', () => {
     });
   });
 
+  it('give an open page of a pool its new name in the tab too, and never an empty one', async () => {
+    await asSomeoneWhoStays(async (page) => {
+      const matches = textsIn('en')('nav.matches');
+      await listening(page, async () =>
+        page.goto(`${base}${poolHome(office.shortId)}`, { waitUntil: 'domcontentloaded' })
+      );
+      await watchTitles(page);
+
+      renameTheOffice();
+      announce(`pool:${office.id}`, 'pool.updated', office.id);
+
+      await page.getByText(renamed).first().waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => window.titles)).toEqual(
+        [office.name, renamed].map((name) => tabTitle('en', matches, name))
+      );
+    });
+  });
+
   it('catch up with a change that came after the top bar was drawn, and before the page was', async () => {
     await asSomeoneWhoStays(async (page) => {
       live.afterThePools = () => {
@@ -2429,21 +2560,16 @@ describe('live updates', () => {
       await listening(page, async () =>
         page.goto(`${base}/data`, { waitUntil: 'domcontentloaded' })
       );
-      await page.evaluate(() => {
-        window.titles = [document.title];
-        new MutationObserver(() => {
-          if (document.title !== window.titles.at(-1)) {
-            window.titles.push(document.title);
-          }
-        }).observe(document, { childList: true, subtree: true, characterData: true });
-      });
+      await watchTitles(page);
 
       seasons = [{ ...euro, name: '2032' }];
       announce('seasons', 'season.updated', euro.id);
 
       await page.getByText('European Championship 2032').waitFor({ timeout: 10_000 });
       await page.waitForTimeout(500);
-      expect(await page.evaluate(() => window.titles)).toEqual([textsIn('en')('app.name')]);
+      expect(await page.evaluate(() => window.titles)).toEqual([
+        tabTitle('en', textsIn('en')('data.title')),
+      ]);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       seasons = [euro, league];
@@ -2596,6 +2722,27 @@ describe('the language in the address', () => {
 });
 
 describe('browser monitoring', () => {
+  it('never sends the name of a pool, which stands in the title of its pages', async () => {
+    const context = await watchedContext({ locale: 'en' });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const posts: string[] = [];
+    await context.route(`${base}/rum`, async (route) => {
+      posts.push(route.request().postData() ?? '');
+      await route.fulfill({ status: 204 });
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}${poolHome(office.shortId)}`, { waitUntil: 'networkidle' });
+      expect(await page.title()).toContain(office.name);
+      await expect.poll(() => posts.length, { timeout: 10_000 }).toBeGreaterThan(0);
+
+      expect(posts.join('\n')).toContain(office.shortId);
+      expect(posts.join('\n')).not.toContain(office.name);
+    } finally {
+      await context.close();
+    }
+  });
+
   it("sends Faro's telemetry to the app's own address, naming the app, without the query", async () => {
     const context = await watchedContext();
     const posts: string[] = [];

@@ -34,6 +34,7 @@ export interface LinkedRound {
 
 export interface RoundChoice {
   readonly round: PoolRound | undefined;
+  readonly named: PoolRound | undefined;
   readonly before: LinkedRound | undefined;
   readonly after: LinkedRound | undefined;
 }
@@ -71,14 +72,15 @@ export function chooseRound(
   place: number | undefined
 ): RoundChoice {
   const { rounds } = pool;
-  const asked = place === undefined ? undefined : rounds[place - 1];
-  const round = asked ?? rounds.find((one) => one[page.opensOn]);
+  const named = place === undefined ? undefined : rounds[place - 1];
+  const round = named ?? rounds.find((one) => one[page.opensOn]);
   const at = round === undefined ? rounds.length : rounds.indexOf(round);
   const leadsTo = (one: PoolRound) => one[page.leadsTo] > 0;
   const linked = (one: PoolRound | undefined): LinkedRound | undefined =>
     one && { round: one, path: pathTo(page, pool, one) };
   return {
     round,
+    named,
     before: linked(rounds.slice(0, at).findLast(leadsTo)),
     after: linked(rounds.slice(at + 1).find(leadsTo)),
   };

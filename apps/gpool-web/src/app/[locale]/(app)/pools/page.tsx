@@ -9,15 +9,22 @@ import {
   PageHeader,
   Pill,
 } from '@zigordev/ui';
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireUser } from '../../../../lib/auth.ts';
 import { Link } from '../../../../lib/link.ts';
 import { poolHome } from '../../../../lib/pools.ts';
 import { myPools } from '../../../../lib/pools-api.ts';
 import { titleOf } from '../../../../lib/seasons.ts';
+import { pageMetadata } from '../../page-metadata.ts';
 import { LivePage } from '../live-page.client.tsx';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('pools');
+  return pageMetadata(t('title'));
+}
 
 export default async function Pools() {
   await requireUser('/pools');

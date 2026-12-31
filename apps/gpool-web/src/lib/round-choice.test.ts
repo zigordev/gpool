@@ -92,6 +92,17 @@ describe('the round on the page Picks', () => {
   });
 });
 
+describe('the round that the address names', () => {
+  it('is known apart from the one on show, which can be there without being named', () => {
+    const at = (place?: number) => chooseRound(picksPage, { shortId, rounds: officeRounds }, place);
+
+    expect(at(3)).toMatchObject({ round: officeRounds[2], named: officeRounds[2] });
+    for (const place of [undefined, 8]) {
+      expect(at(place)).toMatchObject({ round: officeRounds[1], named: undefined });
+    }
+  });
+});
+
 describe('the round on the page Matches', () => {
   it('is the nearest one, with the way to the rounds before and after it, also the played ones', () => {
     expect(pathsOn(matchesPage, officeRounds)).toEqual({

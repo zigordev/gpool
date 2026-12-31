@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale, testTimeZone } from '../../../../../../../test/locale.ts';
+import { titleIn } from '../../../../../../../test/markup.tsx';
 import {
   familyRound,
   familyRounds,
@@ -18,7 +19,7 @@ import {
   waiting,
 } from '../../../../../../../test/picks.ts';
 import { family, noStandings, office, officeStandings } from '../../../../../../../test/pools.ts';
-import { asHtml, textsIn } from '../../../../../../../test/texts.ts';
+import { asHtml, tabTitle, textsIn } from '../../../../../../../test/texts.ts';
 import { messagesOf } from '../../../../../../i18n/messages.ts';
 import type { Pool, PoolRound, PoolRoundDetail, Standings } from '../../../../../../lib/pools.ts';
 import { Providers } from '../../../providers.tsx';
@@ -135,6 +136,7 @@ describe('the page of the matches', () => {
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', '/matches');
     expect(new Set(api.roundOf.mock.calls.flat())).toEqual(new Set([office.id, officeRound.id]));
+    expect(titleIn(html)).toBe(tabTitle('en', t('nav.matches'), office.name));
     expect(html).toContain('Office pool · European Championship 2028');
     expect(headingsIn(html)).toEqual([
       t('nav.matches'),
@@ -179,6 +181,8 @@ describe('the page of the matches', () => {
     const html = await open('1');
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', '/matches?round=1');
+    const first = t('rounds.matchday', { number: 1 });
+    expect(titleIn(html)).toBe(tabTitle('en', t('nav.matches'), first, office.name));
     expect(cardsIn(html)).toEqual([
       `13:00 · ${t('matches.finished')} | Croatia | 0–0 | Hungary | +5 | ${t('matches.yourPick', { home: 1, away: 1 })} · ${t('rules.outcome')}`,
       `19:00 · ${t('matches.finished')} | Italy | 3–0 | Albania | 0 | ${t('matches.yourPick', { home: 0, away: 1 })}`,

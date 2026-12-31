@@ -1,9 +1,12 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { signedInPools } from '../../../../../lib/pools-api.ts';
 import { OwnTimeZone } from '../../own-time-zone.client.tsx';
 import { LivePool } from './live-pool.client.tsx';
 import { PickSaver } from './pick-saver.client.tsx';
 import { RememberPool } from './remember-pool.client.tsx';
+
+export const metadata: Metadata = { title: null };
 
 interface PoolLayoutProps {
   readonly children: ReactNode;

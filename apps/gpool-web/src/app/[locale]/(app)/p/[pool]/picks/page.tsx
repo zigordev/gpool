@@ -69,7 +69,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
   const pool = await requirePool((await params).pool, pathAt(picksPage, place));
   const [rounds, rules] = await Promise.all([roundsOf(pool.id), rulesOf(pool.id)]);
   const { shortId } = pool;
-  const { round, ...around } = chooseRound(picksPage, { shortId, rounds }, place);
+  const { round, named, ...around } = chooseRound(picksPage, { shortId, rounds }, place);
   const others = duePicks(rounds).filter((one) => one !== round);
   const [shown, otherDetails] = await Promise.all([
     round && roundOf(pool.id, round.id),
@@ -82,7 +82,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
   const menu = await getTranslations('nav');
   return (
     <>
-      {await poolHeader(pool, menu('picks'))}
+      {await poolHeader(pool, menu('picks'), named && nameOf(named))}
       <div className={page.columns}>
         <div className={page.column}>
           {shown === undefined ? (

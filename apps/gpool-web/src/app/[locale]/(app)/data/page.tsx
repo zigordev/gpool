@@ -9,15 +9,22 @@ import {
   PageHeader,
   Pill,
 } from '@zigordev/ui';
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireKeeper } from '../../../../lib/keeper.ts';
 import { Link } from '../../../../lib/link.ts';
 import { titleOf } from '../../../../lib/seasons.ts';
 import { seasonsPage } from '../../../../lib/seasons-api.ts';
+import { pageMetadata } from '../../page-metadata.ts';
 import styles from '../layout.module.css';
 import { LivePage } from '../live-page.client.tsx';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('data');
+  return pageMetadata(t('title'));
+}
 
 interface CompetitionDataProps {
   readonly searchParams: Promise<{ readonly cursor?: string | string[] }>;

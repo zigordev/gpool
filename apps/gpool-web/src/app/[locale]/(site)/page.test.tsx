@@ -66,7 +66,10 @@ describe('the front page', () => {
       asHtml(t('front.standingsText')),
       asHtml(t('front.rulesText')),
     ]);
-    expect(await generateMetadata()).toEqual({ description: t('front.description') });
+    expect(await generateMetadata()).toEqual({
+      title: `${t('app.name')} — ${t('front.title')}`,
+      description: t('front.description'),
+    });
   });
 
   it('shows a pool in a picture, that assistive technology reads as one', async () => {
@@ -92,7 +95,10 @@ describe('the front page', () => {
     expect(html).toContain(`<h1 class="ds-hero__title">${asHtml(t('front.title'))}</h1>`);
     expect(html).toContain('España – Italia');
     expect(linksIn(html)).toEqual(['/es/sign-up?next=%2Fpools%2Fnew', '/es/sign-in']);
-    expect(await generateMetadata()).toEqual({ description: t('front.description') });
+    expect(await generateMetadata()).toEqual({
+      title: `${t('app.name')} — ${t('front.title')}`,
+      description: t('front.description'),
+    });
   });
 
   it('opens the matches of the pool that someone signed in had open last', async () => {

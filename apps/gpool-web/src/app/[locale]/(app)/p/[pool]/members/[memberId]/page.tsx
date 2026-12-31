@@ -6,6 +6,7 @@ import { type Pool, type PoolMember, poolPath } from '../../../../../../../lib/p
 import { memberOf, requirePool } from '../../../../../../../lib/pools-api.ts';
 import { standingPage } from '../../../../../../../lib/round-choice.ts';
 import { crumbs } from '../../../../crumbs.tsx';
+import { PoolTitle } from '../../pool-title.tsx';
 import { Joined, LeaveLink } from '../people.tsx';
 import { ManageMember, StopBeingAdmin } from './manage-member.client.tsx';
 
@@ -32,6 +33,7 @@ export default async function MemberPage({ params }: MemberPageProps) {
   const name = member.you ? members('you', { name: member.name }) : member.name;
   return (
     <>
+      <PoolTitle pool={pool} names={[name, members('title')]} />
       <PageHeader
         breadcrumbs={
           await crumbs(

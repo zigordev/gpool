@@ -2,7 +2,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { testLocale } from '../../../../test/locale.ts';
-import { asHtml, textsIn } from '../../../../test/texts.ts';
+import { titleIn } from '../../../../test/markup.tsx';
+import { asHtml, tabTitle, textsIn } from '../../../../test/texts.ts';
 import { messagesOf } from '../../../i18n/messages.ts';
 import Failure from './error.tsx';
 import NotFound from './not-found.tsx';
@@ -18,6 +19,7 @@ describe('the pages for a missing page and a failure', () => {
       </NextIntlClientProvider>
     );
 
+    expect(titleIn(html)).toBe(asHtml(tabTitle('es', t('notFound.title'))));
     expect(html).toContain(`<h1 class="ds-page-header__title">${asHtml(t('notFound.title'))}</h1>`);
     expect(html).toContain(
       `<p class="ds-page-header__description">${asHtml(t('notFound.text'))}</p>`
@@ -34,6 +36,7 @@ describe('the pages for a missing page and a failure', () => {
       </NextIntlClientProvider>
     );
 
+    expect(titleIn(html)).toBe(asHtml(tabTitle('en', t('failure.title'))));
     expect(html).toContain(`<h1 class="ds-page-header__title">${asHtml(t('failure.title'))}</h1>`);
     expect(html).toContain(
       `<p class="ds-page-header__description">${asHtml(t('failure.text'))}</p>`
