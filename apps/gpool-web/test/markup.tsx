@@ -21,6 +21,10 @@ export function markupOf(node: ReactNode): string {
   );
 }
 
+export function titleIn(html: string): string | undefined {
+  return html.match(/<title>([^<]*)<\/title>/)?.[1];
+}
+
 export function linksIn(html: string): string[] {
   return [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href ?? '');
 }

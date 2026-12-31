@@ -6,6 +6,7 @@ import { everyMemberOf, requestsOf, requirePool } from '../../../../../../lib/po
 import forms from '../../../../forms.module.css';
 import { crumbs } from '../../../crumbs.tsx';
 import page from '../../../layout.module.css';
+import { PoolTitle } from '../pool-title.tsx';
 import { FullPool } from './full-pool.tsx';
 import { HowPeopleJoin } from './how-people-join.client.tsx';
 import { InviteLink } from './invite-link.client.tsx';
@@ -28,6 +29,7 @@ export default async function Members({ params }: MembersProps) {
   const t = await getTranslations('members');
   return (
     <>
+      <PoolTitle pool={pool} names={[t('title')]} />
       <PageHeader
         breadcrumbs={
           await crumbs([{ href: poolPath(pool.shortId), label: nav('pool') }], t('title'))

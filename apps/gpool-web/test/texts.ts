@@ -7,6 +7,11 @@ export function textsIn(locale: Locale) {
   return createTranslator({ locale, messages: messagesOf(locale), timeZone });
 }
 
+export function tabTitle(locale: Locale, ...names: readonly string[]): string {
+  const t = textsIn(locale);
+  return t('app.pageTitle', { page: names.join(' · '), product: t('app.name') });
+}
+
 type ShortLine = 'exactScoreInShort' | 'goalDifferenceInShort' | 'outcomeInShort';
 
 export function rulesInShort(locale: Locale, points: Partial<Record<ShortLine, number>>): string {

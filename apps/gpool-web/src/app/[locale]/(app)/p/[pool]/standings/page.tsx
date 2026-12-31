@@ -29,11 +29,12 @@ export default async function Standings({ params, searchParams }: StandingsProps
     byRound ? roundsOf(pool.id) : [],
   ]);
   const nameOf = await roundNames();
+  const round = byRound && latestRound !== null ? nameOf(latestRound) : undefined;
   const nav = await getTranslations('nav');
   const t = await getTranslations('standings');
   return (
     <>
-      {await poolHeader(pool, nav('standings'))}
+      {await poolHeader(pool, nav('standings'), round)}
       {latestRound === null ? (
         <EmptyState
           icon={<Icon name="trophy" />}

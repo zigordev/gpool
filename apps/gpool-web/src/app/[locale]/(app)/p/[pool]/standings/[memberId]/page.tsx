@@ -33,6 +33,7 @@ import { crumbs } from '../../../../crumbs.tsx';
 import page from '../../../../layout.module.css';
 import { LockWatch } from '../../lock-watch.client.tsx';
 import { Joined } from '../../members/people.tsx';
+import { PoolTitle } from '../../pool-title.tsx';
 import { RoundPager } from '../../round-pager.tsx';
 import styles from '../standings.module.css';
 import { MatchScores } from './match-scores.tsx';
@@ -47,7 +48,8 @@ interface MemberStandingProps {
   readonly searchParams: Promise<{ readonly round?: string | string[] }>;
 }
 
-async function headerOf({ shortId, role }: Pool, person: Person, count: number | null) {
+async function headerOf(pool: Pool, person: Person, count: number | null, round?: string) {
+  const { shortId, role } = pool;
   const nav = await getTranslations('nav');
   const people = await getTranslations('members');
   const pools = await getTranslations('pools');
@@ -55,38 +57,41 @@ async function headerOf({ shortId, role }: Pool, person: Person, count: number |
   const { id, name, you, position: place, points, joinedAt } = person;
   const who = you ? people('you', { name }) : name;
   return (
-    <PageHeader
-      breadcrumbs={
-        await crumbs([{ href: poolPath(shortId, '/standings'), label: nav('standings') }], who)
-      }
-      title={
-        <span className={styles.who}>
-          <Avatar name={name} size="lg" />
-          {who}
-        </span>
-      }
-      status={person.role === 'admin' ? <Pill tone="neutral">{pools('admin')}</Pill> : null}
-      description={
-        <>
-          {count === null ? t('emptyTitle') : t('summary', { place, count, points })}
-          {' · '}
-          <Joined at={joinedAt} />
-        </>
-      }
-      end={
-        role === 'admin' ? (
-          <LinkButton
-            render={<Link href={memberPath(shortId, id)} />}
-            variant="outline"
-            tone="neutral"
-            size="sm"
-            aria-label={t('manage', { name })}
-          >
-            {nav('manage')}
-          </LinkButton>
-        ) : null
-      }
-    />
+    <>
+      <PoolTitle pool={pool} names={[who, round, nav('standings')]} />
+      <PageHeader
+        breadcrumbs={
+          await crumbs([{ href: poolPath(shortId, '/standings'), label: nav('standings') }], who)
+        }
+        title={
+          <span className={styles.who}>
+            <Avatar name={name} size="lg" />
+            {who}
+          </span>
+        }
+        status={person.role === 'admin' ? <Pill tone="neutral">{pools('admin')}</Pill> : null}
+        description={
+          <>
+            {count === null ? t('emptyTitle') : t('summary', { place, count, points })}
+            {' · '}
+            <Joined at={joinedAt} />
+          </>
+        }
+        end={
+          role === 'admin' ? (
+            <LinkButton
+              render={<Link href={memberPath(shortId, id)} />}
+              variant="outline"
+              tone="neutral"
+              size="sm"
+              aria-label={t('manage', { name })}
+            >
+              {nav('manage')}
+            </LinkButton>
+          ) : null
+        }
+      />
+    </>
   );
 }
 
@@ -149,10 +154,16 @@ export default async function MemberStanding({ params, searchParams }: MemberSta
     return redirect({ href: poolPath(shortId, '/standings'), locale: await getLocale() });
   }
   const person = { ...member, ...standing };
-  const { round, ...around } = chooseRound(standingPage(member.id), { shortId, rounds }, place);
+  const { round, named, ...around } = chooseRound(
+    standingPage(member.id),
+    { shortId, rounds },
+    place
+  );
+  const nameOf = await roundNames();
+  const count = latestRound === null ? null : members.length;
   return (
     <>
-      {await headerOf(pool, person, latestRound === null ? null : members.length)}
+      {await headerOf(pool, person, count, named && nameOf(named))}
       {latestRound === null ? null : <MatchScores rules={rules} matchScores={person.matchScores} />}
       {round === undefined ? await noMatches() : await picksOf(person, pool, round, around)}
     </>

@@ -17,6 +17,7 @@ import { crumbs } from '../../../../crumbs.tsx';
 import page from '../../../../layout.module.css';
 import { matchTitle } from '../../../../match-title.ts';
 import { LockWatch } from '../../lock-watch.client.tsx';
+import { PoolTitle } from '../../pool-title.tsx';
 import { RulesCard } from '../../rules-card.tsx';
 import { EveryonesPicks } from '../everyones-picks.tsx';
 import { OwnPick } from '../own-pick.tsx';
@@ -43,11 +44,13 @@ export default async function MatchPage({ params }: MatchPageProps) {
   const start = momentName(match.kickOff);
   const lock = momentName(match.locksAt);
   const roundOn = (place: RoundsPage) => pathTo(place, { shortId, rounds }, match.round);
+  const title = await matchTitle(match);
   const nameOf = await roundNames();
   const nav = await getTranslations('nav');
   const t = await getTranslations('matches');
   return (
     <>
+      <PoolTitle pool={pool} names={[title, nameOf(match.round)]} />
       <LockWatch asOf={asOf} next={nextTurnIn([match], asOf)} />
       <PageHeader
         breadcrumbs={
@@ -56,7 +59,7 @@ export default async function MatchPage({ params }: MatchPageProps) {
               { href: poolHome(shortId), label: nav('matches') },
               { href: roundOn(matchesPage), label: nameOf(match.round) },
             ],
-            await matchTitle(match)
+            title
           )
         }
         title={<MatchTitle match={match} />}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale, testTimeZone } from '../../../../../../../test/locale.ts';
+import { titleIn } from '../../../../../../../test/markup.tsx';
 import {
   familyRounds,
   lockedRounds,
@@ -15,7 +16,7 @@ import {
   tonight,
 } from '../../../../../../../test/picks.ts';
 import { classic, family, fourThreeTwo, office } from '../../../../../../../test/pools.ts';
-import { asHtml, textsIn } from '../../../../../../../test/texts.ts';
+import { asHtml, tabTitle, textsIn } from '../../../../../../../test/texts.ts';
 import { messagesOf } from '../../../../../../i18n/messages.ts';
 import type { Pool, PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
 import { Providers } from '../../../providers.tsx';
@@ -122,6 +123,7 @@ describe('the page of the picks', () => {
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', '/picks');
     expect(api.roundsOf).toHaveBeenCalledWith(office.id);
     expect(api.roundOf).toHaveBeenCalledExactlyOnceWith(office.id, officeRound.id);
+    expect(titleIn(html)).toBe(tabTitle('en', t('nav.picks'), office.name));
     expect(headingsIn(html)).toEqual([
       t('nav.picks'),
       t('rounds.matchday', { number: 2 }),
@@ -180,10 +182,9 @@ describe('the page of the picks', () => {
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', '/picks?round=3');
     expect(api.roundOf).toHaveBeenCalledWith(office.id, officeNextRound.id);
-    expect(headingsIn(html).slice(1, 3)).toEqual([
-      t('rounds.matchday', { number: 3 }),
-      'Tuesday, January 2, 2029',
-    ]);
+    const third = t('rounds.matchday', { number: 3 });
+    expect(titleIn(html)).toBe(tabTitle('en', t('nav.picks'), third, office.name));
+    expect(headingsIn(html).slice(1, 3)).toEqual([third, 'Tuesday, January 2, 2029']);
     const [current, rules] = ['/p/k7qp4dxm/picks', '/p/k7qp4dxm/rules'];
     expect(linksIn(html)).toEqual([current, current, rules]);
   });

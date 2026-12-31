@@ -10,6 +10,7 @@ import {
   teamPath,
   titleOf,
 } from '../../../../lib/seasons.ts';
+import { PageTitle } from '../../page-title.tsx';
 import { crumbs } from '../crumbs.tsx';
 
 type SeasonOnTrail = Pick<Season, 'id' | 'name' | 'competition'>;
@@ -25,7 +26,7 @@ export interface TrailOptions {
 export async function trail({ season, team, round, match, current }: TrailOptions) {
   const data = await getTranslations('data');
   const locale = await getLocale();
-  const links: PageLink[] = [{ href: '/data', label: data('title') }];
+  const links: PageLink[] = [];
   if (season !== undefined) {
     links.push({ href: `/data/${season.id}`, label: titleOf(season, locale) });
     if (team !== undefined) {
@@ -39,5 +40,11 @@ export async function trail({ season, team, round, match, current }: TrailOption
       links.push({ href: matchPath(season.id, match.id), label: match.title });
     }
   }
-  return crumbs(links, current);
+  const names = [current, ...links.map(({ label }) => label).toReversed()];
+  return (
+    <>
+      <PageTitle>{names.join(' · ')}</PageTitle>
+      {await crumbs([{ href: '/data', label: data('title') }, ...links], current)}
+    </>
+  );
 }

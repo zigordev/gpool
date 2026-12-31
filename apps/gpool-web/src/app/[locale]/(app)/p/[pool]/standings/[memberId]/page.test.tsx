@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale, testTimeZone } from '../../../../../../../../test/locale.ts';
+import { titleIn } from '../../../../../../../../test/markup.tsx';
 import {
   bensFirstRound,
   bensRound,
@@ -22,7 +23,7 @@ import {
   office,
   officeStandings,
 } from '../../../../../../../../test/pools.ts';
-import { asHtml, textsIn } from '../../../../../../../../test/texts.ts';
+import { asHtml, tabTitle, textsIn } from '../../../../../../../../test/texts.ts';
 import { messagesOf } from '../../../../../../../i18n/messages.ts';
 import type {
   Pool,
@@ -149,6 +150,7 @@ describe('the page of one person in a pool', () => {
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', `/standings/${ben.id}`);
     expect(api.memberOf).toHaveBeenCalledWith(office.id, ben.id);
+    expect(titleIn(html)).toBe(tabTitle('en', ben.name, t('nav.standings'), office.name));
     expect(headIn(html)).toEqual([
       'Ben Carter',
       `${t('standings.summary', { place: 3, count: 6, points: 30 })} · ${t('members.joined', { when: 'Dec 28, 2026' })}`,
@@ -189,6 +191,8 @@ describe('the page of one person in a pool', () => {
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', `/standings/${ben.id}?round=1`);
     expect(api.roundOf).toHaveBeenCalledExactlyOnceWith(office.id, officeFirstRound.id, ben.id);
+    const first = t('rounds.matchday', { number: 1 });
+    expect(titleIn(html)).toBe(tabTitle('en', ben.name, first, t('nav.standings'), office.name));
     expect(html).toContain(`>${t('matches.gained', { points: 10 })}<`);
     expect(rowsIn(html)).toEqual([
       `Croatia | 0–0 | Hungary | ${t('matches.picked', { home: 2, away: 1 })} | 0`,

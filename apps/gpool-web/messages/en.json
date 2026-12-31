@@ -1,6 +1,7 @@
 {
   "app": {
     "name": "Gpool",
+    "pageTitle": "{page} — {product}",
     "home": "Gpool, the start page",
     "skipToContent": "Skip to content",
     "notices": "Notices",

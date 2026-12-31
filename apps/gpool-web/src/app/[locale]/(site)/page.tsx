@@ -14,8 +14,9 @@ import { Picture } from './picture.tsx';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
+  const app = await getTranslations('app');
   const t = await getTranslations('front');
-  return { description: t('description') };
+  return { title: `${app('name')} — ${t('title')}`, description: t('description') };
 }
 
 async function ownPages(): Promise<string> {

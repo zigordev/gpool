@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale, testTimeZone } from '../../../../../../../../test/locale.ts';
+import { titleIn } from '../../../../../../../../test/markup.tsx';
 import {
   missingMatch,
   officeRounds,
@@ -12,7 +13,7 @@ import {
   waitingMatch,
 } from '../../../../../../../../test/picks.ts';
 import { classic, office } from '../../../../../../../../test/pools.ts';
-import { asHtml, rulesInShort, textsIn } from '../../../../../../../../test/texts.ts';
+import { asHtml, rulesInShort, tabTitle, textsIn } from '../../../../../../../../test/texts.ts';
 import { messagesOf } from '../../../../../../../i18n/messages.ts';
 import type { PoolMatch } from '../../../../../../../lib/pools.ts';
 import { Providers } from '../../../../providers.tsx';
@@ -74,7 +75,7 @@ function headIn(html: string): string[] {
 }
 
 function sectionOf(html: string, title: string): string {
-  const [, inside = ''] = html.split(`<h2 class="ds-page-section__title">${asHtml(title)}</h2>`);
+  const [, inside = ''] = html.split(`>${asHtml(title)}</h2>`);
   return inside.split('</section>')[0] ?? '';
 }
 
@@ -96,6 +97,8 @@ describe('the page of one match', () => {
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', `/matches/${playedMatch.id}`);
     expect(api.matchOf).toHaveBeenCalledWith(office.id, playedMatch.id);
+    const first = t('rounds.matchday', { number: 1 });
+    expect(titleIn(html)).toBe(tabTitle('en', 'Spain – Portugal', first, office.name));
     expect(headIn(html)).toEqual([
       'Spain 2–1 Portugal',
       `${t('days.yesterday')}, 16:00 · ${t('matches.finished')}`,
