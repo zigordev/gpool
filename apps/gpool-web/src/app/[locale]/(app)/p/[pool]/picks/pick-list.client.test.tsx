@@ -9,7 +9,13 @@ import type { Locale } from '../../../../../../i18n/locales.ts';
 import type { PickedMatch } from '../../../../../../lib/pools.ts';
 import { PickSaver } from '../pick-saver.client.tsx';
 import type { MatchToPick } from './pick-card.client.tsx';
-import { type DayOfPicks, PickList, type PickListProps } from './pick-list.client.tsx';
+import {
+  type DayOfPicks,
+  PickList,
+  type PickListProps,
+  PicksPager,
+  type PicksPagerProps,
+} from './pick-list.client.tsx';
 
 const api = vi.hoisted(() => ({ put: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
@@ -19,9 +25,11 @@ vi.mock('../../../../../../lib/browser-api.ts', () => ({
 }));
 vi.mock('../live-pool.client.tsx', () => ({ usePoolRefresh: () => refresh }));
 
+type StageProps = PickListProps & PicksPagerProps;
+
 const { asOf } = officeRound;
 const t = textsIn('en');
-const title = 'Matchday 2';
+const around = { name: 'Matchday 2', before: undefined, after: undefined };
 const locks = t('locks.atKickOff');
 
 function secondsLater(seconds: number): string {
@@ -48,13 +56,14 @@ function daysWith(...matches: MatchToPick[]): DayOfPicks[] {
   return [{ name: 'Today', matches }];
 }
 
-let bring: (next: Partial<PickListProps>) => Promise<void>;
+let bring: (next: Partial<StageProps>) => Promise<void>;
 
-function Stage({ first }: { readonly first: PickListProps }) {
+function Stage({ first }: { readonly first: StageProps }) {
   const [props, set] = useState(first);
   bring = async (next) => act(async () => set({ ...props, ...next }));
   return (
     <PickSaver poolId={office.id}>
+      <PicksPager {...props} />
       <PickList {...props} />
     </PickSaver>
   );
@@ -62,9 +71,9 @@ function Stage({ first }: { readonly first: PickListProps }) {
 
 async function show(
   days: readonly DayOfPicks[],
-  { locale, ...props }: Partial<PickListProps> & { readonly locale?: Locale } = {}
+  { locale, ...props }: Partial<StageProps> & { readonly locale?: Locale } = {}
 ): Promise<void> {
-  const first = { title, locks, lockedAt: undefined, asOf, days, ...props };
+  const first = { ...around, locks, lockedAt: undefined, asOf, days, ...props };
   await render(<Stage first={first} />, locale);
 }
 
@@ -137,6 +146,27 @@ describe('the picks of a round', () => {
     await expect.element(goalsOf('Croatia').first()).toHaveValue('');
     expect(states()).toEqual([t('picks.saved'), t('picks.none'), t('picks.none')]);
     await expect.element(page.getByText('18:00')).toBeVisible();
+  });
+
+  it('stands under the name of the round, between the ways to the rounds around it', async () => {
+    const after = { name: 'Matchday 3', path: '/p/k7qp4dxm/picks?round=3' };
+    await show(daysWith(missing), { after });
+
+    const rounds = page.getByRole('navigation', { name: t('matches.rounds') });
+    const heading = rounds.getByRole('heading', { level: 2, name: around.name });
+    await expect.element(heading).toBeVisible();
+    await expect.element(rounds.getByText(t('picks.missing', { count: 1 }))).toBeVisible();
+    expect(rounds.getByRole('link').elements()).toHaveLength(1);
+    const next = rounds.getByRole('link', { name: after.name });
+    await expect.element(next).toHaveAttribute('href', after.path);
+    await expect.element(next).toHaveAttribute('rel', 'next');
+
+    const before = { name: 'Matchday 1', path: '/p/k7qp4dxm/picks?round=1' };
+    await bring({ before, after: undefined });
+    const back = rounds.getByRole('link', { name: before.name });
+    await expect.element(back).toHaveAttribute('href', before.path);
+    await expect.element(back).toHaveAttribute('rel', 'prev');
+    expect(rounds.getByRole('link').elements()).toHaveLength(1);
   });
 
   it('says when every pick is made, in Spanish too', async () => {

@@ -1,4 +1,4 @@
-import { Avatar, EmptyState, Icon, LinkButton, PageHeader, PageSection, Pill } from '@zigordev/ui';
+import { Avatar, EmptyState, Icon, LinkButton, PageHeader, Pill } from '@zigordev/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../../../../../i18n/navigation.ts';
 import { Link } from '../../../../../../../lib/link.ts';
@@ -8,7 +8,7 @@ import {
   memberPath,
   type Pool,
   type PoolMember,
-  type PoolRoundDetail,
+  type PoolRound,
   poolPath,
   type Standing,
 } from '../../../../../../../lib/pools.ts';
@@ -23,7 +23,9 @@ import {
 import {
   chooseRound,
   pathAt,
+  pathsAround,
   placeIn,
+  type RoundChoice,
   standingPage,
 } from '../../../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../../../lib/round-names.ts';
@@ -31,7 +33,7 @@ import { crumbs } from '../../../../crumbs.tsx';
 import page from '../../../../layout.module.css';
 import { LockWatch } from '../../lock-watch.client.tsx';
 import { Joined } from '../../members/people.tsx';
-import { RoundArrows } from '../../round-arrows.tsx';
+import { RoundPager } from '../../round-pager.tsx';
 import styles from '../standings.module.css';
 import { MatchScores } from './match-scores.tsx';
 import { MemberPicks } from './member-picks.tsx';
@@ -88,29 +90,45 @@ async function headerOf({ shortId, role }: Pool, person: Person, count: number |
   );
 }
 
-async function picksIn({ asOf, matches }: PoolRoundDetail, { you }: Person, { shortId }: Pool) {
+async function noMatches() {
+  const t = await getTranslations('matches');
+  return <EmptyState icon={<Icon name="calendar-days" />} title={t('emptyTitle')} />;
+}
+
+async function picksOf(
+  { id, you }: Person,
+  pool: Pool,
+  round: PoolRound,
+  around: Pick<RoundChoice, 'before' | 'after'>
+) {
+  const { asOf, matches } = await roundOf(pool.id, round.id, id);
+  const nameOf = await roundNames();
   const t = await getTranslations('matches');
   const standings = await getTranslations('standings');
-  if (matches.length === 0) {
-    return <EmptyState icon={<Icon name="calendar-days" />} title={t('emptyTitle')} />;
-  }
   const points = matches.reduce((sum, { earned }) => sum + (earned?.points ?? 0), 0);
+  const played = matches.some(({ result }) => result !== null);
   const hides = !you && matches.some((match) => stateOf(match, asOf) === 'open');
   return (
-    <>
+    <div className={`${page.column} ${page.wide}`}>
       <LockWatch asOf={asOf} next={nextTurnIn(matches, asOf)} />
-      {matches.some(({ result }) => result !== null) ? (
-        <p className={page.hint}>{t('gained', { points })}</p>
-      ) : null}
-      <MemberPicks
-        matches={matches}
-        asOf={asOf}
-        you={you}
-        shortId={shortId}
-        nameOf={await momentNames(asOf)}
+      <RoundPager
+        name={nameOf(round)}
+        detail={played ? t('gained', { points }) : null}
+        {...pathsAround(around, nameOf)}
       />
+      {matches.length === 0 ? (
+        await noMatches()
+      ) : (
+        <MemberPicks
+          matches={matches}
+          asOf={asOf}
+          you={you}
+          shortId={pool.shortId}
+          nameOf={await momentNames(asOf)}
+        />
+      )}
       {hides ? <p className={page.hint}>{standings('hiddenNote')}</p> : null}
-    </>
+    </div>
   );
 }
 
@@ -131,24 +149,12 @@ export default async function MemberStanding({ params, searchParams }: MemberSta
     return redirect({ href: poolPath(shortId, '/standings'), locale: await getLocale() });
   }
   const person = { ...member, ...standing };
-  const { round, before, after } = chooseRound(standingPage(member.id), { shortId, rounds }, place);
-  const nameOf = await roundNames();
-  const t = await getTranslations('matches');
+  const { round, ...around } = chooseRound(standingPage(member.id), { shortId, rounds }, place);
   return (
     <>
       {await headerOf(pool, person, latestRound === null ? null : members.length)}
       {latestRound === null ? null : <MatchScores rules={rules} matchScores={person.matchScores} />}
-      {round === undefined ? (
-        <EmptyState icon={<Icon name="calendar-days" />} title={t('emptyTitle')} />
-      ) : (
-        <PageSection
-          className={page.wide}
-          title={nameOf(round)}
-          end={<RoundArrows before={before} after={after} nameOf={nameOf} />}
-        >
-          {await picksIn(await roundOf(pool.id, round.id, member.id), person, pool)}
-        </PageSection>
-      )}
+      {round === undefined ? await noMatches() : await picksOf(person, pool, round, around)}
     </>
   );
 }

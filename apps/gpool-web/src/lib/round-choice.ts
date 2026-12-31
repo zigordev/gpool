@@ -38,6 +38,11 @@ export interface RoundChoice {
   readonly after: LinkedRound | undefined;
 }
 
+export interface NamedPath {
+  readonly name: string;
+  readonly path: string;
+}
+
 export function duePicks(rounds: readonly PoolRound[]): PoolRound[] {
   return rounds.filter(({ due, missingPicks }) => due && missingPicks > 0);
 }
@@ -77,4 +82,12 @@ export function chooseRound(
     before: linked(rounds.slice(0, at).findLast(leadsTo)),
     after: linked(rounds.slice(at + 1).find(leadsTo)),
   };
+}
+
+export function pathsAround(
+  { before, after }: Pick<RoundChoice, 'before' | 'after'>,
+  nameOf: (round: PoolRound) => string
+): { readonly before: NamedPath | undefined; readonly after: NamedPath | undefined } {
+  const named = (to: LinkedRound | undefined) => to && { name: nameOf(to.round), path: to.path };
+  return { before: named(before), after: named(after) };
 }

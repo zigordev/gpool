@@ -1,6 +1,9 @@
-import { ranked } from './ranking.ts';
-import type { StandingsRepository, TallyRow } from './repository.ts';
+import type { Database } from '@zigordev/events';
+import { movedBy, ranked } from './ranking.ts';
+import { type StandingsRepository, standingsRepository, type TallyRow } from './repository.ts';
 import type { Standing, Standings } from './schemas.ts';
+
+const asOfOneMoment = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 
 function standingsOf(rows: readonly TallyRow[]): Standing[] {
   return ranked(
@@ -11,20 +14,30 @@ function standingsOf(rows: readonly TallyRow[]): Standing[] {
   );
 }
 
-export function standingsService(repository: StandingsRepository) {
+async function readStandings(
+  repository: StandingsRepository,
+  poolId: string,
+  userId: string
+): Promise<Standings> {
+  const round = await repository.latestRound(poolId);
+  const members = standingsOf(await repository.tallies(poolId, userId));
+  if (round === undefined) {
+    return {
+      members: members.map((standing) => ({ ...standing, movement: null })),
+      latestRound: null,
+    };
+  }
+  const inRound = standingsOf(await repository.tallies(poolId, userId, round.id));
+  return { members: movedBy(inRound, members), latestRound: { ...round, members: inRound } };
+}
+
+export function standingsService(db: Database) {
   return {
-    async ofPool(poolId: string, userId: string): Promise<Standings> {
-      const round = await repository.latestRound(poolId);
-      return {
-        members: standingsOf(await repository.tallies(poolId, userId)),
-        latestRound:
-          round === undefined
-            ? null
-            : {
-                ...round,
-                members: standingsOf(await repository.tallies(poolId, userId, round.id)),
-              },
-      };
+    ofPool(poolId: string, userId: string): Promise<Standings> {
+      return db.transaction(
+        (tx) => readStandings(standingsRepository(tx), poolId, userId),
+        asOfOneMoment
+      );
     },
   };
 }

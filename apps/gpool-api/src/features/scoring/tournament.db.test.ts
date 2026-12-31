@@ -1,4 +1,4 @@
-import { asc, sql } from 'drizzle-orm';
+import { asc, type SQL, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { addCupWith, hoursAgo } from '../../../test/cup.ts';
 import { type Ending, saveResult } from '../../../test/picks.ts';
@@ -28,6 +28,7 @@ interface Count {
   readonly roundId: string | undefined;
   readonly overall: readonly Place[];
   readonly thisRound: readonly Place[];
+  readonly movement: Readonly<Record<string, number | null>>;
 }
 
 interface Points {
@@ -179,7 +180,7 @@ function placesOf(members: readonly Standing[]): Place[] {
 async function countInSql(
   set: RuleSetId,
   { exact, difference, outcome }: Points,
-  roundId: string | null
+  whichRounds: SQL
 ): Promise<Place[]> {
   const { rows } = await server.app.db.execute<Place & Record<string, unknown>>(sql`
     WITH ended AS (
@@ -188,7 +189,7 @@ async function countInSql(
         coalesce(home_goals_after_extra_time, home_goals) AS home,
         coalesce(away_goals_after_extra_time, away_goals) AS away
       FROM results JOIN matches ON matches.id = match_id
-      WHERE ${roundId}::uuid IS NULL OR round_id = ${roundId}::uuid
+      WHERE ${whichRounds}
     ), judged AS (
       SELECT
         member_id,
@@ -235,6 +236,7 @@ async function shownIn(set: RuleSetId): Promise<Count> {
     roundId: latestRound?.id,
     overall: placesOf(members),
     thisRound: placesOf(latestRound?.members ?? []),
+    movement: Object.fromEntries(members.map(({ name, movement }) => [name, movement])),
   };
 }
 
@@ -243,10 +245,20 @@ async function countedBy(
   set: RuleSetId,
   roundId: string | undefined
 ): Promise<Count> {
+  const latest = sql`${roundId ?? null}::uuid`;
+  const overall = await countInSql(set, worth[set], sql`true`);
+  const before = await countInSql(set, worth[set], sql`round_id <> ${latest}`);
+  const placeBefore = new Map(before.map(({ name, position }) => [name, position]));
+  const hadPoints = before.some(({ points }) => points > 0);
+  const movement = overall.map(({ name, position }): [string, number | null] => [
+    name,
+    hadPoints ? (placeBefore.get(name) ?? Number.NaN) - position : null,
+  ]);
   return {
     roundId,
-    overall: await countInSql(set, worth[set], null),
-    thisRound: await countInSql(set, worth[set], roundId ?? null),
+    overall,
+    thisRound: await countInSql(set, worth[set], sql`round_id = ${latest}`),
+    movement: Object.fromEntries(movement),
   };
 }
 
@@ -298,13 +310,16 @@ beforeAll(async () => {
 });
 
 describe('a whole tournament with made-up scores, played with each set of rules', () => {
-  it('gives everyone the points and the place of a count in SQL, after every round', () => {
+  it('gives everyone the points, the place and the movement of a count in SQL, after every round', () => {
     expect(matches).toHaveLength(104);
     expect(endings).toEqual(new Set(['', 'extraTime', 'extraTime and shootOut']));
     expect(compared).toHaveLength(rounds.length * sets.length);
     for (const { when, shown, counted } of compared) {
       expect(shown, when).toEqual(counted);
     }
+    const moves = compared.map(({ shown }) => Object.values(shown.movement));
+    expect(moves.slice(0, sets.length).flat()).toEqual(Array(25 * sets.length).fill(null));
+    expect(moves.slice(sets.length).flat()).not.toContain(null);
   });
 
   it('changes nothing when every match is counted once more', async () => {

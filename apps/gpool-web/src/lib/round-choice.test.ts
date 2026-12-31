@@ -6,6 +6,7 @@ import {
   duePicks,
   matchesPage,
   pathAt,
+  pathsAround,
   pathTo,
   picksPage,
   placeIn,
@@ -145,5 +146,22 @@ describe('the picks that are due', () => {
     expect(duePicks(roundsDueTogether)).toEqual([second, third]);
     expect(duePicks(inOrder(roundsDueTogether, {}, { missingPicks: 0 }))).toEqual([third]);
     expect(duePicks(familyRounds)).toEqual([]);
+  });
+});
+
+describe('the ways to the rounds around the one on show', () => {
+  it('have the name of the round that they lead to, and are left out where there is none', () => {
+    const nameOf = ({ position }: PoolRound) => `Matchday ${position}`;
+    const around = (place: number) =>
+      pathsAround(chooseRound(matchesPage, { shortId, rounds: officeRounds }, place), nameOf);
+
+    expect(around(1)).toEqual({
+      before: undefined,
+      after: { name: 'Matchday 2', path: '/p/k7qp4dxm/matches' },
+    });
+    expect(around(2)).toEqual({
+      before: { name: 'Matchday 1', path: '/p/k7qp4dxm/matches?round=1' },
+      after: { name: 'Matchday 3', path: '/p/k7qp4dxm/matches?round=3' },
+    });
   });
 });

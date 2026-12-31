@@ -112,7 +112,7 @@ function tilesIn(html: string): string[] {
 }
 
 function arrowsIn(html: string): string[] {
-  const arrows = html.matchAll(/<a rel="(\w+)" aria-label="([^"]*)"[^>]* href="([^"]*)"/g);
+  const arrows = html.matchAll(/<a rel="(\w+)"[^>]* aria-label="([^"]*)"[^>]* href="([^"]*)"/g);
   return [...arrows].map((arrow) => arrow.slice(1).join(' '));
 }
 
@@ -144,7 +144,6 @@ describe('the page of the matches', () => {
       'Saturday, June 17',
       'Sunday, June 18',
     ]);
-    expect(html).toContain(`<nav class="`);
     expect(html).toContain(`aria-label="${asHtml(t('matches.rounds'))}"`);
     expect(arrowsIn(html)).toEqual([
       `prev ${t('rounds.matchday', { number: 1 })} /p/k7qp4dxm/matches?round=1`,
@@ -415,7 +414,7 @@ describe('a competition of one round', () => {
     const html = await open(undefined, { rounds: officeRounds.slice(1, 2) });
 
     expect(cardsIn(html)).toHaveLength(6);
-    expect(html).not.toContain('<nav');
+    expect(arrowsIn(html)).toEqual([]);
   });
 });
 

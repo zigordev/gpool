@@ -290,6 +290,10 @@
     "thisRound": "Esta ronda",
     "byPoints": "Miembros por puntos",
     "place": "Puesto",
+    "movement": "Movimiento",
+    "up": "{count, plural, one {Sube un puesto} other {Sube # puestos}}",
+    "down": "{count, plural, one {Baja un puesto} other {Baja # puestos}}",
+    "same": "Mismo puesto",
     "member": "Miembro",
     "points": "Puntos",
     "ties": "Con los mismos puntos: primero más resultados exactos, después más pronósticos con puntos.",
@@ -307,7 +311,7 @@
     "tomorrow": "Mañana"
   },
   "matches": {
-    "rounds": "Otras rondas",
+    "rounds": "Rondas",
     "gained": "{points, plural, =0 {Sin puntos en esta ronda} one {+# punto en esta ronda} other {+# puntos en esta ronda}}",
     "placeOf": "{place} de {count}",
     "missing": "Pronósticos que faltan",
@@ -347,7 +351,6 @@
     "isLocked": "{match} ya está cerrado, así que tu último cambio no se ha guardado.",
     "hasChanged": "{match} ha cambiado, así que tu último pronóstico no se ha guardado.",
     "isLost": "Tu último pronóstico de {match} no se ha guardado. Vuelve a ponerlo.",
-    "rounds": "Otras rondas",
     "emptyTitle": "Ahora no hay nada que pronosticar",
     "emptyText": "Un partido sale aquí cuando se conocen sus dos equipos, y hasta que se cierra.",
     "lockedTitle": "Los pronósticos están cerrados",

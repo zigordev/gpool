@@ -1,13 +1,14 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCup, addPlayedMatch, type Cup, clearMatchData } from '../../../test/cup.ts';
+import { whileOpen } from '../../../test/locks.ts';
 import { addResult, pickScore, putInPool } from '../../../test/picks.ts';
 import { makePool, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { results } from '../../db/schema.ts';
 import type { Pool } from '../pools/schemas.ts';
 import { scoreMatch } from '../scoring/service.ts';
-import type { Standing, Standings } from './schemas.ts';
+import type { MovedStanding, Standing, Standings } from './schemas.ts';
 
 const { server, signIn } = useSignedInApp();
 let keeper: Call;
@@ -39,6 +40,10 @@ function linesOf(members: readonly Standing[] | undefined): string[] | undefined
   return members?.map(({ position, name, points }) => `${position} ${name} ${points}`);
 }
 
+function movesOf(members: readonly MovedStanding[]): string[] {
+  return members.map(({ name, movement }) => `${name} ${movement}`);
+}
+
 async function end(matchId: string, text: string): Promise<void> {
   await addResult(server.app, matchId, text);
   await scoreMatch(server.app.db, matchId);
@@ -54,6 +59,7 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
       position: 1,
       points: 0,
       matchScores: { exactScore: 0, goalDifference: 0, outcome: 0 },
+      movement: null,
     };
 
     expect(await standingsFor(grace, pool)).toEqual({
@@ -81,6 +87,11 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
     await pickScore(server.app, maryId, next, '1-0');
 
     await end(first, '2-1');
+    expect(movesOf((await standingsFor(ada, pool)).members)).toEqual([
+      'Ada null',
+      'Grace null',
+      'Mary null',
+    ]);
     await end(second, '2-0');
 
     const standings = await standingsFor(ada, pool);
@@ -92,6 +103,7 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
         position: 1,
         points: 7,
         matchScores: { exactScore: 1, goalDifference: 1, outcome: 0 },
+        movement: 1,
       },
       {
         id: pool.memberId,
@@ -100,6 +112,7 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
         position: 2,
         points: 6,
         matchScores: { exactScore: 1, goalDifference: 0, outcome: 1 },
+        movement: -1,
       },
       {
         id: maryId,
@@ -108,6 +121,7 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
         position: 3,
         points: 0,
         matchScores: { exactScore: 0, goalDifference: 0, outcome: 0 },
+        movement: 0,
       },
     ]);
     expect(standings.latestRound).toMatchObject({
@@ -127,15 +141,42 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
     await end(group, '2-1');
     await end(later, '1-0');
 
-    expect((await standingsFor(ada, pool)).latestRound).toMatchObject({ kind: 'quarter_finals' });
+    const withBoth = await standingsFor(ada, pool);
+    expect(withBoth.latestRound).toMatchObject({ kind: 'quarter_finals' });
+    expect(movesOf(withBoth.members)).toEqual(['Ada 0']);
 
     await server.app.db.delete(results).where(eq(results.matchId, later));
     await scoreMatch(server.app.db, later);
 
     const { members, latestRound } = await standingsFor(ada, pool);
     expect(linesOf(members)).toEqual(['1 Ada 10']);
+    expect(movesOf(members)).toEqual(['Ada null']);
     expect(latestRound).toMatchObject({ kind: 'matchday', position: 3 });
     expect(linesOf(latestRound?.members)).toEqual(['1 Ada 10']);
+  });
+
+  it('answers as of one moment, also when a result is counted in between', async () => {
+    const pool = await makePool(ada, cup.season.id);
+    const first = await addPlayedMatch(cup);
+    const second = await addPlayedMatch(cup, cup.round('matchday', 2), ['Spain', 'Italy']);
+    await pickScore(server.app, pool.memberId, first, '2-1');
+    await pickScore(server.app, pool.memberId, second, '2-0');
+    await end(first, '2-1');
+
+    const [standings] = await whileOpen(server.app, {
+      before: (tx) => tx.execute(sql`LOCK TABLE ledger_lines`),
+      calls: [() => standingsFor(ada, pool)],
+      after: async (tx) => {
+        await tx.insert(results).values({ matchId: second, homeGoals: 2, awayGoals: 0 });
+        await scoreMatch(tx, second);
+      },
+    });
+
+    expect(linesOf(standings.members)).toEqual(['1 Ada 10']);
+    expect(standings.latestRound).toMatchObject({ position: 1 });
+    const later = await standingsFor(ada, pool);
+    expect(linesOf(later.members)).toEqual(['1 Ada 20']);
+    expect(later.latestRound).toMatchObject({ position: 2 });
   });
 
   it('keeps the points of a person apart in each of their pools', async () => {

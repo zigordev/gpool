@@ -3,7 +3,6 @@ import { userOf } from '@zigordev/auth/fastify';
 import type { Database } from '@zigordev/events';
 import { onlyMembers } from '../pools/membership.ts';
 import { poolParams } from '../pools/schemas.ts';
-import { standingsRepository } from './repository.ts';
 import { standingsSchema } from './schemas.ts';
 import { standingsService } from './service.ts';
 
@@ -12,7 +11,7 @@ export interface StandingsOptions {
 }
 
 export const standings: ApiPlugin<StandingsOptions> = async (app, { db }) => {
-  const service = standingsService(standingsRepository(db));
+  const service = standingsService(db);
 
   app.addHook('preHandler', onlyMembers(db));
 

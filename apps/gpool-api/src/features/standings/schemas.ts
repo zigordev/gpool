@@ -23,8 +23,19 @@ export const standingSchema = poolMemberSchema.pick({ id: true, name: true, you:
 
 export type Standing = z.output<typeof standingSchema>;
 
+export const movedStandingSchema = standingSchema.extend({
+  movement: z
+    .int()
+    .nullable()
+    .describe(
+      'How many positions the latest round has moved them: above 0 for up, below 0 for down. Null while nobody has points from a round before it'
+    ),
+});
+
+export type MovedStanding = z.output<typeof movedStandingSchema>;
+
 export const standingsSchema = z.object({
-  members: z.array(standingSchema).describe('Everyone in the pool, the first position first'),
+  members: z.array(movedStandingSchema).describe('Everyone in the pool, the first position first'),
   latestRound: matchDetailSchema.shape.round
     .extend({
       members: z.array(standingSchema).describe('The same members, by what this round gave them'),

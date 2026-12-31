@@ -130,7 +130,7 @@ function tilesIn(html: string): string[] {
 }
 
 function arrowsIn(html: string): string[] {
-  const arrows = html.matchAll(/<a rel="(\w+)" aria-label="([^"]*)"[^>]* href="([^"]*)"/g);
+  const arrows = html.matchAll(/<a rel="(\w+)"[^>]* aria-label="([^"]*)"[^>]* href="([^"]*)"/g);
   return [...arrows].map((arrow) => arrow.slice(1).join(' '));
 }
 
