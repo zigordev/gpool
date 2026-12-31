@@ -25,7 +25,8 @@ export function ChangeList({ changes }: ChangeListProps) {
       .map((points) => t('fromTo', points));
   }
 
-  function textOf({ kind, by, about, rules }: PoolChange): string {
+  function textOf(change: PoolChange): string {
+    const { kind, by, about, rules } = change;
     const name = by ?? t('someone');
     const person = about ?? t('personGone');
     const changes = rules === null ? [] : changesIn(rules);
@@ -56,6 +57,14 @@ export function ChangeList({ changes }: ChangeListProps) {
         return t('adminPassedOn', { name: about ?? t('someone') });
       case 'rules_changed':
         return t('rulesChanged', { name, changes: format.list(changes) });
+      case 'name_changed':
+        return t('nameChanged', { name, ...change.name });
+      case 'limit_changed':
+        return t('limitChanged', { name, ...change.memberLimit });
+      case 'note_pinned':
+        return t('notePinned', { name });
+      case 'note_removed':
+        return t('noteRemoved', { name });
     }
   }
 

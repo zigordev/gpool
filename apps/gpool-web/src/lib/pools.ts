@@ -22,6 +22,9 @@ export type SavedPick = AnswerOf<operations['saveScorePick']>;
 export type Rules = RuleSet['rules'];
 
 export const longestPoolName = 50;
+export const longestNote = 500;
+export const fewestPeople = 2;
+export const mostPeople = 200;
 export const shortestCode = 8;
 export const ruleSetIds = [
   'classic',
@@ -30,6 +33,13 @@ export const ruleSetIds = [
 ] as const satisfies readonly RuleSet['id'][];
 
 export const lastPoolCookie = 'gpool.last-pool';
+
+export function peopleIn({
+  memberCount,
+  requestCount,
+}: Pick<Pool, 'memberCount' | 'requestCount'>): number {
+  return memberCount + (requestCount ?? 0);
+}
 
 export function poolPath(shortId: string, place = ''): string {
   return `/p/${shortId}${place}`;

@@ -17,7 +17,7 @@ import { rememberLanguage } from '../account/email-settings.ts';
 import { tellAdmins, tellPerson, tellPool } from '../pools/live.ts';
 import { lockPerson, lockPool } from '../pools/lock.ts';
 import { adminsOf, lockAsAdmin } from '../pools/membership.ts';
-import { type Listing, poolsOf, seasonColumns } from '../pools/repository.ts';
+import { type Listing, peopleIn, poolsOf, seasonColumns } from '../pools/repository.ts';
 import { sayNo } from './declining.ts';
 import { type QueuedEmail, type QueuePoolEmail, readerColumns } from './mail.ts';
 import type { Invitation } from './schemas.ts';
@@ -28,6 +28,7 @@ type Standing = Invitation['standing'];
 
 export interface Room {
   readonly people: number;
+  readonly memberLimit: number;
   readonly poolsOfPerson: number;
 }
 
@@ -56,11 +57,6 @@ async function standingOf(db: Database, poolId: string, userId: string): Promise
   }
   const request = and(eq(poolRequests.poolId, poolId), eq(poolRequests.userId, userId));
   return (await db.$count(poolRequests, request)) > 0 ? 'asked' : 'new';
-}
-
-async function peopleIn(db: Database, poolId: string): Promise<number> {
-  const members = await db.$count(poolMembers, eq(poolMembers.poolId, poolId));
-  return members + (await db.$count(poolRequests, eq(poolRequests.poolId, poolId)));
 }
 
 export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
@@ -114,6 +110,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
         shortId: pools.shortId,
         name: pools.name,
         joining: pools.joining,
+        memberLimit: pools.memberLimit,
         rules: pools.rules,
         ...seasonColumns,
       })
@@ -167,6 +164,7 @@ export function invitationsRepository(db: Database, queue: QueuePoolEmail) {
         const own = standing === 'asked' ? 1 : 0;
         checkRoom({
           people: (await peopleIn(tx, poolId)) - own,
+          memberLimit: pool.memberLimit,
           poolsOfPerson: (await poolsOf(tx, person.id)) - own,
         });
         await rememberLanguage(tx, person.id, language);

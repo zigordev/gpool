@@ -70,6 +70,7 @@ const roundsPath = `/api/v1/pools/${office.id}/rounds`;
 const membersPath = `/api/v1/pools/${office.id}/members`;
 const changesPath = `/api/v1/pools/${office.id}/changes`;
 const requestsPath = `/api/v1/pools/${office.id}/requests`;
+const settingsPage = '/p/k7qp4dxm/manage/settings';
 const scoringPage = '/p/k7qp4dxm/manage/scoring';
 const lessForTheWinner = { matchScores: { ...classic.matchScores, outcome: 4 } };
 const invitationPath = '/api/v1/invitations';
@@ -220,6 +221,7 @@ describe("a pool's own page", () => {
     expect(textOf(html)).toContain(
       [
         t('nav.manage'),
+        `${t('nav.settings')} ${t('pool.settings')}`,
         `${t('nav.members')} 8 members · 2 people ask to join`,
         `${t('nav.scoring')} ${t('pool.scoring')}`,
         t('pool.manageNote'),
@@ -233,7 +235,10 @@ describe("a pool's own page", () => {
     expect(textOf(html)).toContain('Ada Lovelace made the pool.');
     const members = '/p/k7qp4dxm/members';
     const [rules, history] = ['/p/k7qp4dxm/rules', '/p/k7qp4dxm/history'];
-    expect(linksIn(html)).toEqual([members, scoringPage, scoringPage, rules, members, history]);
+    expect(linksIn(html)).toEqual([
+      ...[settingsPage, members, scoringPage],
+      ...[settingsPage, scoringPage, rules, members, history],
+    ]);
   });
 
   it('lets every member invite, and shows only the admins what there is to manage', async () => {
@@ -251,9 +256,26 @@ describe("a pool's own page", () => {
     ]);
   });
 
+  it('shows the pinned note as it was written, with who pinned it and when', async () => {
+    const note = office.note as NonNullable<Pool['note']>;
+    const when = 'Dec 28, 21:00';
+    const byAda = t('pool.pinnedBy', { name: 'Ada Lovelace', when });
+
+    const html = await show();
+    expect(html).toContain(`>${note.text}</p>`);
+    expect(textOf(html)).toContain(`${byAda} ${t('pool.edit')} Spain – Italy tonight at 21:00.`);
+    expect(html).toContain(`aria-label="${t('pool.editNote')}"`);
+
+    answers.set(poolsPath, { items: [{ ...office, note: { ...note, by: null } }] });
+    expect(textOf(await show())).toContain(`${t('pool.pinned', { when })} ${t('pool.edit')} Spain`);
+
+    answers.set(poolsPath, { items: [{ ...office, note: null }] });
+    expect(await show()).not.toContain(asHtml(t('pool.editNote')));
+  });
+
   it('says in one line what a pick earns', async () => {
     const two = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
-    const links = `${t('rules.edit')} ${t('rules.all')}`;
+    const links = `${t('pool.edit')} ${t('rules.all')}`;
     expect(textOf(await show())).toContain(`${t('rules.title')} ${links} ${two}`);
 
     answers.set(rulesPath, fourThreeTwo);
@@ -321,13 +343,13 @@ describe('the rules of a pool', () => {
     const html = await show();
 
     expect(linksIn(html)).toEqual(['/p/k7qp4dxm', scoringPage]);
-    expect(textOf(html)).toContain(`${t('rules.what')} ${t('rules.edit')}`);
+    expect(textOf(html)).toContain(`${t('rules.what')} ${t('pool.edit')}`);
   });
 
   it('say who changed them last, and when', async () => {
     answers.set(changesPath, { items: [officeChanged], nextCursor: 'older' });
     expect(textOf(await show())).toContain(
-      `${t('rules.what')} Last changed Dec 29, 2026 by Ada Lovelace. ${t('rules.edit')}`
+      `${t('rules.what')} Last changed Dec 29, 2026 by Ada Lovelace. ${t('pool.edit')}`
     );
     expect(asked).toContain(`${changesPath}?limit=1&kind=rules_changed`);
 
@@ -345,6 +367,56 @@ describe('the rules of a pool', () => {
 
     answers.set(rulesPath, { matchScores: { exactScore: 0, goalDifference: 3, outcome: 2 } });
     expect(await show()).toContain(asHtml(t('rules.tiesWithoutExact')));
+  });
+});
+
+describe('changing the settings of a pool', () => {
+  async function open(): Promise<string> {
+    const { default: Settings } = await import('../p/[pool]/manage/settings/page.tsx');
+    return render(await Settings(params));
+  }
+
+  function fieldsIn(html: string): (string | undefined)[] {
+    const values = [...html.matchAll(/<input [^>]*/g)].map(
+      ([input]) => / value="([^"]*)"/.exec(input)?.[1]
+    );
+    return [...values, /<textarea [^>]*>([^<]*)</.exec(html)?.[1]];
+  }
+
+  it('starts an admin from what the pool has, and says what never changes', async () => {
+    const html = await open();
+
+    expect(auth.requireUser).toHaveBeenCalledWith(settingsPage);
+    expect(asked).toEqual([`${poolsPath}?limit=100`]);
+    expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
+    const season = 'European Championship 2028';
+    expect(textOf(html)).toContain(`${t('nav.settings')} ${t('settings.follows', { season })}`);
+    expect(html).toMatch(/<form [^>]*method="post"/);
+    expect(fieldsIn(html)).toEqual([office.name, '20', office.note?.text]);
+  });
+
+  it('offers no limit below the people who are in the pool or ask to join', async () => {
+    expect(await open()).toContain(asHtml(t('settings.limitHint', { least: 10, most: 200 })));
+
+    const alone = { ...office, memberCount: 1, requestCount: 0, memberLimit: 200, note: null };
+    answers.set(poolsPath, { items: [alone] });
+    testLocale.current = 'es';
+    const spanish = textsIn('es');
+
+    const html = await open();
+
+    expect(html).toContain(asHtml(spanish('settings.limitHint', { least: 2, most: 200 })));
+    expect(fieldsIn(html)).toEqual([office.name, '200', '']);
+    expect(linksIn(html)).toEqual(['/es/p/k7qp4dxm']);
+  });
+
+  it('leads anyone who is no admin back to the pool, without a question to the API', async () => {
+    answers.set(poolsPath, { items: [{ ...office, role: 'member', requestCount: null }] });
+
+    await expect(open()).rejects.toMatchObject({
+      digest: expect.stringContaining(';/p/k7qp4dxm;'),
+    });
+    expect(asked).toEqual([`${poolsPath}?limit=100`]);
   });
 });
 
@@ -574,6 +646,28 @@ describe('the members of a pool', () => {
 
     expect(html).toContain(asHtml(t('members.how')));
     expect(html).not.toContain(asHtml(t('members.asking')));
+  });
+
+  it('tell an admin when there is no room left, and lead to the limit unless it is the highest', async () => {
+    const full = { ...office, memberLimit: 10 };
+    answers.set(poolsPath, { items: [full] });
+    const html = await show();
+    expect(html).toContain(asHtml(t('members.full')));
+    expect(html).toContain(asHtml(t('members.fullText', { limit: 10 })));
+    expect(linksIn(html)).toContain(settingsPage);
+
+    answers.set(poolsPath, { items: [{ ...full, memberLimit: 11 }] });
+    expect(await show()).not.toContain(asHtml(t('members.full')));
+
+    answers.set(poolsPath, { items: [{ ...office, memberCount: 198, memberLimit: 200 }] });
+    const highest = await show();
+    expect(highest).toContain(asHtml(t('members.fullText', { limit: 200 })));
+    expect(linksIn(highest)).not.toContain(settingsPage);
+
+    answers.set(poolsPath, {
+      items: [{ ...full, role: 'member', memberCount: 10, requestCount: null }],
+    });
+    expect(await show()).not.toContain(asHtml(t('members.full')));
   });
 
   it('are there for every member, who may pass the link on and change nothing, in Spanish too', async () => {
@@ -928,6 +1022,16 @@ describe('the history of a pool', () => {
       { kind: 'rules_changed', by: null, rules: { before: classic, after: lessForTheWinner } },
       'Someone who has left Gpool changed Right winner or draw from 5 to 4, for every round.',
     ],
+    [
+      { kind: 'name_changed', name: { before: 'Office pool', after: 'Pool & friends' } },
+      'Ada Lovelace renamed the pool from “Office pool” to “Pool &amp; friends”.',
+    ],
+    [
+      { kind: 'limit_changed', memberLimit: { before: 200, after: 20 } },
+      'Ada Lovelace changed the member limit from 200 to 20.',
+    ],
+    [{ kind: 'note_pinned' }, 'Ada Lovelace pinned a note.'],
+    [{ kind: 'note_removed', by: null }, 'Someone who has left Gpool took the pinned note away.'],
   ] satisfies [Partial<PoolChange>, string][])('puts %j into words', async (change, words) => {
     answers.set(changesPath, { items: [{ ...officeMade, ...change }] });
 

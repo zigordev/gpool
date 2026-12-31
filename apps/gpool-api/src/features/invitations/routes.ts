@@ -5,7 +5,13 @@ import type { FastifyRequest } from 'fastify';
 import * as z from 'zod';
 import { languageIn } from '../../plugins/emails.ts';
 import { onlyAdmins } from '../pools/membership.ts';
-import { languageHeaders, mostPools, poolMemberSchema, poolParams } from '../pools/schemas.ts';
+import {
+  languageHeaders,
+  mostPeople,
+  mostPools,
+  poolMemberSchema,
+  poolParams,
+} from '../pools/schemas.ts';
 import { logEmails, type QueuePoolEmail } from './mail.ts';
 import { invitationsRepository } from './repository.ts';
 import {
@@ -15,7 +21,6 @@ import {
   letInBody,
   listInvitationsQuery,
   listPoolRequestsQuery,
-  mostPeople,
   poolRequestParams,
   poolRequestsPage,
 } from './schemas.ts';
@@ -141,7 +146,7 @@ export const invitations: ApiPlugin<InvitationsOptions> = async (app, options) =
       preHandler: limitEachCaller(app, acceptances),
       schema: {
         summary: 'Join a pool, or ask to join it',
-        description: `The person joins at once, or an admin of the pool gets an email and decides, as the pool chose. Sent again, it changes nothing. A pool takes ${mostPeople} people and a person ${mostPools} pools at most, and open requests count in both.`,
+        description: `The person joins at once, or an admin of the pool gets an email and decides, as the pool chose. Sent again, it changes nothing. A pool takes as many people as its limit says, ${mostPeople} at most, and a person can be in ${mostPools} pools. Open requests count in both.`,
         tags,
         operationId: 'acceptInvitation',
         headers: languageHeaders,

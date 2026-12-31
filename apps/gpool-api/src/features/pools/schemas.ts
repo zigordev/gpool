@@ -5,6 +5,10 @@ import { ruleSetSchema, rulesChangeSchema } from '../rules/schemas.ts';
 import { seasonSchema } from '../seasons/schemas.ts';
 
 export const mostPools = 50;
+export const mostPeople = 200;
+export const longestNote = 500;
+
+const memberLimit = z.int().min(2).max(mostPeople);
 
 export const openSeasonSchema = seasonSchema.pick({
   id: true,
@@ -29,6 +33,7 @@ export const poolSchema = z.object({
   joining: z
     .enum(poolJoining)
     .describe('Whether the invite link lets people in at once, or an admin does'),
+  memberLimit: memberLimit.describe('How many people it takes, the ones who ask to join included'),
   requestCount: z
     .int()
     .nonnegative()
@@ -45,6 +50,17 @@ export const poolSchema = z.object({
     .describe('Names the person who asks in this pool, as in the list of its members'),
   role: z.enum(poolRoles).describe('What the person who asks is in this pool'),
   joinedAt: z.iso.datetime().describe('Since when the person who asks is in it'),
+  note: z
+    .object({
+      text: z.string(),
+      by: z
+        .string()
+        .nullable()
+        .describe('The name of the admin who pinned it, or null once that account is gone'),
+      pinnedAt: z.iso.datetime(),
+    })
+    .nullable()
+    .describe('What an admin pinned for everyone in the pool, or null'),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -72,6 +88,14 @@ export const poolChangeSchema = z.object({
   rules: rulesChangeSchema
     .nullable()
     .describe('The rules before and after a change of them, or null for any other change'),
+  name: z
+    .object({ before: z.string(), after: z.string() })
+    .nullable()
+    .describe('The name of the pool before and after a new one, or null for any other change'),
+  memberLimit: z
+    .object({ before: memberLimit, after: memberLimit })
+    .nullable()
+    .describe('The limit before and after a change of it, or null for any other change'),
   createdAt: z.iso.datetime(),
 });
 
@@ -81,8 +105,10 @@ export const poolParams = z.strictObject({ poolId: z.uuid() });
 
 export type PoolParams = z.output<typeof poolParams>;
 
+const poolName = z.string().trim().min(1).max(50);
+
 export const createPoolBody = z.strictObject({
-  name: z.string().trim().min(1).max(50),
+  name: poolName,
   seasonId: z.uuid().describe('One of the open seasons'),
   ruleSet: ruleSetSchema.shape.id
     .default('classic')
@@ -91,9 +117,25 @@ export const createPoolBody = z.strictObject({
 
 export type CreatePool = z.output<typeof createPoolBody>;
 
-export const updatePoolBody = z.strictObject({ joining: poolSchema.shape.joining });
+export const updatePoolBody = z
+  .strictObject({
+    name: poolName.optional(),
+    joining: poolSchema.shape.joining.optional(),
+    memberLimit: poolSchema.shape.memberLimit.optional(),
+    note: z
+      .string()
+      .trim()
+      .min(1)
+      .max(longestNote)
+      .nullable()
+      .optional()
+      .describe('What to pin for everyone in the pool. Null takes it away'),
+  })
+  .refine((change) => Object.keys(change).length > 0, {
+    message: 'names no field to change',
+  });
 
-export type PoolChanges = z.output<typeof updatePoolBody>;
+export type PoolSettings = z.output<typeof updatePoolBody>;
 
 export const newInvitationSchema = z.object({ code: poolSchema.shape.inviteCode });
 

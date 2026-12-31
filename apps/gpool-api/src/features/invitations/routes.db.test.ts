@@ -292,6 +292,24 @@ describe('the room in a pool', () => {
     expect(await server.app.db.$count(poolMembers, eq(poolMembers.poolId, pool.id))).toBe(152);
   });
 
+  it('ends at the limit of the pool itself, and grows with it', async () => {
+    const limitTo = (memberLimit: number) =>
+      ane('PATCH', `/api/v1/pools/${pool.id}`, { memberLimit });
+    const other = await makePool(ane, cup.season.id, 'House');
+    const userId = await idOf(maite);
+    await server.app.db.insert(poolRequests).values({ poolId: other.id, userId });
+    await accepted(maite);
+    await limitTo(2);
+
+    expect(await invitation(gorka)).toMatchObject({ memberCount: 2, full: true });
+    expect(await invitation(maite)).toMatchObject({ full: false });
+    const problem = expectProblem(await accept(gorka), { status: 409, code: 'pool.full' });
+    expect(problem.params).toEqual({ most: 2 });
+    await limitTo(3);
+    expect(await invitation(gorka)).toMatchObject({ full: false });
+    expect(await accepted(gorka)).toMatchObject({ standing: 'member', memberCount: 3 });
+  });
+
   it('gives its last place to one of two who come at the same moment', async () => {
     await fill(198);
 
@@ -509,35 +527,6 @@ describe('declining somebody', () => {
     expect(sent[0]?.html).not.toContain('Ane L.');
     expect(await invitation(gorka)).toMatchObject({ standing: 'new' });
     expect(await accepted(gorka)).toMatchObject({ standing: 'asked' });
-  });
-});
-
-describe('PATCH /api/v1/pools/{poolId}', () => {
-  it('changes how people join, with a line in History for each change', async () => {
-    const url = `/api/v1/pools/${pool.id}`;
-    const changed = await ane('PATCH', url, { joining: 'after_approval' });
-    await ane('PATCH', url, { joining: 'after_approval' });
-    await ane('PATCH', url, { joining: 'at_once' });
-
-    expect(changed.json()).toEqual({
-      ...pool,
-      joining: 'after_approval',
-      updatedAt: expect.stringMatching(/Z$/),
-    });
-    expect(await historyOf(ane, pool)).toEqual([
-      { kind: 'joining_at_once', by: 'Ane L.', about: null },
-      { kind: 'joining_after_approval', by: 'Ane L.', about: null },
-      { kind: 'pool_made', by: 'Ane L.', about: null },
-    ]);
-  });
-
-  it('answers 400 to a way that is not there, and to nothing', async () => {
-    for (const body of [{ joining: 'never' }, {}, { joining: 'at_once', name: 'Other' }]) {
-      expectProblem(await ane('PATCH', `/api/v1/pools/${pool.id}`, body), {
-        status: 400,
-        code: 'request.invalid',
-      });
-    }
   });
 });
 

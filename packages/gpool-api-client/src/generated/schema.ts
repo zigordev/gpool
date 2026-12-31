@@ -3741,11 +3741,17 @@ export interface operations {
                             adminCount: number;
                             inviteCode: string;
                             joining: "at_once" | "after_approval";
+                            memberLimit: number;
                             requestCount: number | null;
                             missingPicks: number;
                             memberId: string;
                             role: "admin" | "member";
                             joinedAt: string;
+                            note: {
+                                text: string;
+                                by: string | null;
+                                pinnedAt: string;
+                            } | null;
                             createdAt: string;
                             updatedAt: string;
                         }[];
@@ -3834,11 +3840,17 @@ export interface operations {
                         adminCount: number;
                         inviteCode: string;
                         joining: "at_once" | "after_approval";
+                        memberLimit: number;
                         requestCount: number | null;
                         missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
                         joinedAt: string;
+                        note: {
+                            text: string;
+                            by: string | null;
+                            pinnedAt: string;
+                        } | null;
                         createdAt: string;
                         updatedAt: string;
                     };
@@ -3935,11 +3947,17 @@ export interface operations {
                         adminCount: number;
                         inviteCode: string;
                         joining: "at_once" | "after_approval";
+                        memberLimit: number;
                         requestCount: number | null;
                         missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
                         joinedAt: string;
+                        note: {
+                            text: string;
+                            by: string | null;
+                            pinnedAt: string;
+                        } | null;
                         createdAt: string;
                         updatedAt: string;
                     };
@@ -4013,7 +4031,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    joining: "at_once" | "after_approval";
+                    name?: string;
+                    joining?: "at_once" | "after_approval";
+                    memberLimit?: number;
+                    note?: string | null;
                 };
             };
         };
@@ -4042,11 +4063,17 @@ export interface operations {
                         adminCount: number;
                         inviteCode: string;
                         joining: "at_once" | "after_approval";
+                        memberLimit: number;
                         requestCount: number | null;
                         missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
                         joinedAt: string;
+                        note: {
+                            text: string;
+                            by: string | null;
+                            pinnedAt: string;
+                        } | null;
                         createdAt: string;
                         updatedAt: string;
                     };
@@ -4107,6 +4134,24 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        detail: string;
+                        instance: string;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4322,7 +4367,7 @@ export interface operations {
     listPoolChanges: {
         parameters: {
             query?: {
-                kind?: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed";
+                kind?: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed" | "name_changed" | "limit_changed" | "note_pinned" | "note_removed";
                 sort?: "createdAt" | "-createdAt";
                 limit?: number;
                 cursor?: string;
@@ -4343,7 +4388,7 @@ export interface operations {
                     "application/json": {
                         items: {
                             id: string;
-                            kind: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed";
+                            kind: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed" | "name_changed" | "limit_changed" | "note_pinned" | "note_removed";
                             by: string | null;
                             about: string | null;
                             rules: {
@@ -4361,6 +4406,14 @@ export interface operations {
                                         outcome: number;
                                     };
                                 };
+                            } | null;
+                            name: {
+                                before: string;
+                                after: string;
+                            } | null;
+                            memberLimit: {
+                                before: number;
+                                after: number;
                             } | null;
                             createdAt: string;
                         }[];

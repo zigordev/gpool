@@ -252,14 +252,24 @@ export const pools = pgTable(
       .$type<Rules>()
       .notNull()
       .default({ matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } }),
+    memberLimit: smallint().notNull().default(200),
+    note: text(),
+    noteBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    noteAt: timestamp({ withTimezone: true, precision: 3 }),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     check('pools_joining_known', sql`${table.joining} in ('at_once', 'after_approval')`),
+    check('pools_member_limit_possible', sql`${table.memberLimit} between 2 and 200`),
+    check(
+      'pools_note_whole',
+      sql`num_nulls(${table.note}, ${table.noteAt}) in (0, 2) and (${table.note} is not null or ${table.noteBy} is null)`
+    ),
     unique('pools_short_id_key').on(table.shortId),
     unique('pools_invite_code_key').on(table.inviteCode),
     index('pools_season_id_idx').on(table.seasonId),
+    index('pools_note_by_idx').on(table.noteBy),
   ]
 );
 
@@ -319,7 +329,16 @@ export const poolChangeKinds = [
   'member_left',
   'member_removed',
   'rules_changed',
+  'name_changed',
+  'limit_changed',
+  'note_pinned',
+  'note_removed',
 ] as const;
+
+export interface Change<Value> {
+  readonly before: Value;
+  readonly after: Value;
+}
 
 export const poolChanges = pgTable(
   'pool_changes',
@@ -332,17 +351,27 @@ export const poolChanges = pgTable(
     actorId: uuid().references(() => users.id, { onDelete: 'set null' }),
     subjectId: uuid().references(() => users.id, { onDelete: 'set null' }),
     rules: jsonb().$type<RulesChange>(),
+    name: jsonb().$type<Change<string>>(),
+    memberLimit: jsonb().$type<Change<number>>(),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     check(
       'pool_changes_kind_known',
-      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed', 'rules_changed')`
+      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed', 'rules_changed', 'name_changed', 'limit_changed', 'note_pinned', 'note_removed')`
     ),
     check(
       'pool_changes_rules_kept',
       sql`(${table.kind} = 'rules_changed') = (${table.rules} is not null)`
+    ),
+    check(
+      'pool_changes_name_kept',
+      sql`(${table.kind} = 'name_changed') = (${table.name} is not null)`
+    ),
+    check(
+      'pool_changes_member_limit_kept',
+      sql`(${table.kind} = 'limit_changed') = (${table.memberLimit} is not null)`
     ),
     index('pool_changes_pool_id_created_at_idx').on(table.poolId, table.createdAt, table.id),
     index('pool_changes_actor_id_idx').on(table.actorId),

@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '../../../../lib/link.ts';
 import { poolPath, type Rules } from '../../../../lib/pools.ts';
 import { RulesInShort } from '../../rules-in-short.tsx';
-import { EditRules } from './edit-rules.tsx';
+import { EditLink } from './edit-link.tsx';
 
 export interface RulesCardProps {
   readonly shortId: string;
@@ -18,7 +18,7 @@ export function RulesCard({ shortId, rules, canEdit = false }: RulesCardProps) {
       title={<h2>{t('title')}</h2>}
       end={
         <>
-          {canEdit ? <EditRules shortId={shortId} /> : null}
+          {canEdit ? <EditLink shortId={shortId} what="rules" /> : null}
           <LinkButton
             render={<Link href={poolPath(shortId, '/rules')} />}
             variant="outline"

@@ -9217,6 +9217,12 @@
                             "enum": ["at_once", "after_approval"],
                             "description": "Whether the invite link lets people in at once, or an admin does"
                           },
+                          "memberLimit": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 200,
+                            "description": "How many people it takes, the ones who ask to join included"
+                          },
                           "requestCount": {
                             "anyOf": [
                               {
@@ -9253,6 +9259,33 @@
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
                             "description": "Since when the person who asks is in it"
                           },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "by": {
+                                    "description": "The name of the admin who pinned it, or null once that account is gone",
+                                    "type": ["string", "null"]
+                                  },
+                                  "pinnedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": ["text", "by", "pinnedAt"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What an admin pinned for everyone in the pool, or null"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -9273,11 +9306,13 @@
                           "adminCount",
                           "inviteCode",
                           "joining",
+                          "memberLimit",
                           "requestCount",
                           "missingPicks",
                           "memberId",
                           "role",
                           "joinedAt",
+                          "note",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -9508,6 +9543,12 @@
                       "enum": ["at_once", "after_approval"],
                       "description": "Whether the invite link lets people in at once, or an admin does"
                     },
+                    "memberLimit": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 200,
+                      "description": "How many people it takes, the ones who ask to join included"
+                    },
                     "requestCount": {
                       "anyOf": [
                         {
@@ -9544,6 +9585,33 @@
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
                       "description": "Since when the person who asks is in it"
                     },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "description": "The name of the admin who pinned it, or null once that account is gone",
+                              "type": ["string", "null"]
+                            },
+                            "pinnedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["text", "by", "pinnedAt"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What an admin pinned for everyone in the pool, or null"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -9564,11 +9632,13 @@
                     "adminCount",
                     "inviteCode",
                     "joining",
+                    "memberLimit",
                     "requestCount",
                     "missingPicks",
                     "memberId",
                     "role",
                     "joinedAt",
+                    "note",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -9805,6 +9875,12 @@
                       "enum": ["at_once", "after_approval"],
                       "description": "Whether the invite link lets people in at once, or an admin does"
                     },
+                    "memberLimit": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 200,
+                      "description": "How many people it takes, the ones who ask to join included"
+                    },
                     "requestCount": {
                       "anyOf": [
                         {
@@ -9841,6 +9917,33 @@
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
                       "description": "Since when the person who asks is in it"
                     },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "description": "The name of the admin who pinned it, or null once that account is gone",
+                              "type": ["string", "null"]
+                            },
+                            "pinnedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["text", "by", "pinnedAt"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What an admin pinned for everyone in the pool, or null"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -9861,11 +9964,13 @@
                     "adminCount",
                     "inviteCode",
                     "joining",
+                    "memberLimit",
                     "requestCount",
                     "missingPicks",
                     "memberId",
                     "role",
                     "joinedAt",
+                    "note",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -10004,9 +10109,9 @@
       },
       "patch": {
         "operationId": "updatePool",
-        "summary": "Change how people join a pool",
+        "summary": "Change the settings of a pool",
         "tags": ["pools"],
-        "description": "Open requests stay open until an admin decides. Only an admin of the pool may do it. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
+        "description": "Its name, how people join it, how many it takes, and the note that every member reads on its page. A field that is left out stays as it is. Open requests stay open until an admin decides, and count for the limit, which never goes below the people who are there. Only an admin of the pool may do it. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10014,13 +10119,36 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
                   "joining": {
                     "type": "string",
                     "enum": ["at_once", "after_approval"],
                     "description": "Whether the invite link lets people in at once, or an admin does"
+                  },
+                  "memberLimit": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 200,
+                    "description": "How many people it takes, the ones who ask to join included"
+                  },
+                  "note": {
+                    "description": "What to pin for everyone in the pool. Null takes it away",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
-                "required": ["joining"],
                 "additionalProperties": false
               }
             }
@@ -10119,6 +10247,12 @@
                       "enum": ["at_once", "after_approval"],
                       "description": "Whether the invite link lets people in at once, or an admin does"
                     },
+                    "memberLimit": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 200,
+                      "description": "How many people it takes, the ones who ask to join included"
+                    },
                     "requestCount": {
                       "anyOf": [
                         {
@@ -10155,6 +10289,33 @@
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
                       "description": "Since when the person who asks is in it"
                     },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "by": {
+                              "description": "The name of the admin who pinned it, or null once that account is gone",
+                              "type": ["string", "null"]
+                            },
+                            "pinnedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["text", "by", "pinnedAt"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What an admin pinned for everyone in the pool, or null"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -10175,11 +10336,13 @@
                     "adminCount",
                     "inviteCode",
                     "joining",
+                    "memberLimit",
                     "requestCount",
                     "missingPicks",
                     "memberId",
                     "role",
                     "joinedAt",
+                    "note",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -10352,6 +10515,48 @@
                   "required": ["type", "title", "status", "detail", "instance", "code", "params"],
                   "additionalProperties": false,
                   "description": "Nothing exists at this address."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance", "code", "params"],
+                  "additionalProperties": false,
+                  "description": "The request conflicts with the current state."
                 }
               }
             }
@@ -10854,7 +11059,11 @@
                 "admin_stepped_down",
                 "member_left",
                 "member_removed",
-                "rules_changed"
+                "rules_changed",
+                "name_changed",
+                "limit_changed",
+                "note_pinned",
+                "note_removed"
               ]
             },
             "in": "query",
@@ -10937,7 +11146,11 @@
                               "admin_stepped_down",
                               "member_left",
                               "member_removed",
-                              "rules_changed"
+                              "rules_changed",
+                              "name_changed",
+                              "limit_changed",
+                              "note_pinned",
+                              "note_removed"
                             ]
                           },
                           "by": {
@@ -11029,13 +11242,68 @@
                             ],
                             "description": "The rules before and after a change of them, or null for any other change"
                           },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "before": {
+                                    "type": "string"
+                                  },
+                                  "after": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["before", "after"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the pool before and after a new one, or null for any other change"
+                          },
+                          "memberLimit": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "before": {
+                                    "type": "integer",
+                                    "minimum": 2,
+                                    "maximum": 200
+                                  },
+                                  "after": {
+                                    "type": "integer",
+                                    "minimum": 2,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": ["before", "after"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The limit before and after a change of it, or null for any other change"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["id", "kind", "by", "about", "rules", "createdAt"],
+                        "required": [
+                          "id",
+                          "kind",
+                          "by",
+                          "about",
+                          "rules",
+                          "name",
+                          "memberLimit",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -14897,7 +15165,7 @@
         "operationId": "acceptInvitation",
         "summary": "Join a pool, or ask to join it",
         "tags": ["invitations"],
-        "description": "The person joins at once, or an admin of the pool gets an email and decides, as the pool chose. Sent again, it changes nothing. A pool takes 200 people and a person 50 pools at most, and open requests count in both.",
+        "description": "The person joins at once, or an admin of the pool gets an email and decides, as the pool chose. Sent again, it changes nothing. A pool takes as many people as its limit says, 200 at most, and a person can be in 50 pools. Open requests count in both.",
         "requestBody": {
           "required": true,
           "content": {

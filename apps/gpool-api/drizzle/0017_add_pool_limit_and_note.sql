@@ -1,0 +1,14 @@
+ALTER TABLE "pool_changes" DROP CONSTRAINT "pool_changes_kind_known";
+ALTER TABLE "pool_changes" ADD COLUMN "name" jsonb;
+ALTER TABLE "pool_changes" ADD COLUMN "member_limit" jsonb;
+ALTER TABLE "pools" ADD COLUMN "member_limit" smallint DEFAULT 200 NOT NULL;
+ALTER TABLE "pools" ADD COLUMN "note" text;
+ALTER TABLE "pools" ADD COLUMN "note_by" uuid;
+ALTER TABLE "pools" ADD COLUMN "note_at" timestamp (3) with time zone;
+ALTER TABLE "pools" ADD CONSTRAINT "pools_note_by_users_id_fk" FOREIGN KEY ("note_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+CREATE INDEX "pools_note_by_idx" ON "pools" USING btree ("note_by");
+ALTER TABLE "pool_changes" ADD CONSTRAINT "pool_changes_name_kept" CHECK (("pool_changes"."kind" = 'name_changed') = ("pool_changes"."name" is not null));
+ALTER TABLE "pool_changes" ADD CONSTRAINT "pool_changes_member_limit_kept" CHECK (("pool_changes"."kind" = 'limit_changed') = ("pool_changes"."member_limit" is not null));
+ALTER TABLE "pool_changes" ADD CONSTRAINT "pool_changes_kind_known" CHECK ("pool_changes"."kind" in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed', 'rules_changed', 'name_changed', 'limit_changed', 'note_pinned', 'note_removed'));
+ALTER TABLE "pools" ADD CONSTRAINT "pools_member_limit_possible" CHECK ("pools"."member_limit" between 2 and 200);
+ALTER TABLE "pools" ADD CONSTRAINT "pools_note_whole" CHECK (num_nulls("pools"."note", "pools"."note_at") in (0, 2) and ("pools"."note" is not null or "pools"."note_by" is null));

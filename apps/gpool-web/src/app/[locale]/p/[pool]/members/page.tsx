@@ -1,11 +1,12 @@
 import { Card, PageHeader } from '@zigordev/ui';
 import { getTranslations } from 'next-intl/server';
 import { inviteLinkOf } from '../../../../../lib/invite-link.ts';
-import { poolPath } from '../../../../../lib/pools.ts';
+import { peopleIn, poolPath } from '../../../../../lib/pools.ts';
 import { everyMemberOf, requestsOf, requirePool } from '../../../../../lib/pools-api.ts';
 import { crumbs } from '../../../crumbs.tsx';
 import forms from '../../../forms.module.css';
 import page from '../../../layout.module.css';
+import { FullPool } from './full-pool.tsx';
 import { HowPeopleJoin } from './how-people-join.client.tsx';
 import { InviteLink } from './invite-link.client.tsx';
 import { Askers, MemberList } from './people.tsx';
@@ -35,6 +36,9 @@ export default async function Members({ params }: MembersProps) {
       />
       <div className={page.columns}>
         <div className={page.column}>
+          {admin && peopleIn(pool) >= pool.memberLimit ? (
+            <FullPool shortId={pool.shortId} memberLimit={pool.memberLimit} />
+          ) : null}
           <Card title={<h2>{t('inviteLink')}</h2>}>
             <div className={forms.form}>
               <InviteLink link={await inviteLinkOf(pool)} pool={pool.name} joining={pool.joining} />

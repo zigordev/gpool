@@ -91,19 +91,21 @@ const onePool: ApiPlugin<OnePoolOptions> = async (app, { db, service }) => {
     {
       preHandler: onlyAdmins(db),
       schema: {
-        summary: 'Change how people join a pool',
-        description: `Open requests stay open until an admin decides. ${forAdmins}`,
+        summary: 'Change the settings of a pool',
+        description: `Its name, how people join it, how many it takes, and the note that every member reads on its page. A field that is left out stays as it is. Open requests stay open until an admin decides, and count for the limit, which never goes below the people who are there. ${forAdmins}`,
         tags,
         operationId: 'updatePool',
         params: poolParams,
         body: updatePoolBody,
-        response: { 200: poolSchema, ...problemResponses(400, 401, 403, 404) },
+        response: { 200: poolSchema, ...problemResponses(400, 401, 403, 404, 409) },
       },
     },
     async (request) => {
       const { poolId } = request.params;
-      const pool = await service.update(poolId, request.body, userOf(request).id);
-      request.log.info({ event: 'pool.updated', poolId, joining: pool.joining });
+      const { pool, changes } = await service.update(poolId, request.body, userOf(request).id);
+      if (changes.length > 0) {
+        request.log.info({ event: 'pool.updated', poolId, changes });
+      }
       return pool;
     }
   );

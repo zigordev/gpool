@@ -11,7 +11,7 @@ import type {
   PoolRequestRow,
   Room,
 } from './repository.ts';
-import { type Invitation, mostPeople, type PoolRequest } from './schemas.ts';
+import type { Invitation, PoolRequest } from './schemas.ts';
 
 export interface AcceptedInvitation {
   readonly invitation: Invitation;
@@ -33,10 +33,10 @@ function noRequest(requestId: string): Error {
   });
 }
 
-function checkRoom({ people, poolsOfPerson }: Room): void {
-  if (people >= mostPeople) {
-    throw conflict('pool.full', `A pool takes ${mostPeople} people at most.`, {
-      most: mostPeople,
+function checkRoom({ people, memberLimit, poolsOfPerson }: Room): void {
+  if (people >= memberLimit) {
+    throw conflict('pool.full', `This pool takes ${memberLimit} people at most.`, {
+      most: memberLimit,
     });
   }
   checkPools(poolsOfPerson);
@@ -54,7 +54,7 @@ function toInvitation(row: InvitationRow, standing: Invitation['standing']): Inv
     joining: row.joining,
     rules: row.rules,
     admins: row.admins,
-    full: standing === 'new' && row.people >= mostPeople,
+    full: standing === 'new' && row.people >= row.memberLimit,
     standing,
     shortId: standing === 'member' ? row.shortId : null,
   };
