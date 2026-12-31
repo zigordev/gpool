@@ -144,6 +144,7 @@
     "accountThenAdmin": "Primero creas una cuenta. Después decide un admin de la porra.",
     "adminDecides": "Decide un admin de la porra, y recibes un correo.",
     "haveAccount": "Ya tengo cuenta",
+    "signedInAs": "Has entrado como {name}.",
     "asked": "Has pedido entrar. Decide un admin de la porra, y recibirás un correo.",
     "full": "En esta porra ya no cabe más gente.",
     "failed": "No ha funcionado. Vuelve a intentarlo en un momento.",
