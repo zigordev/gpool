@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from '../../../../../../../../test/render.tsx';
 import { euro, matchesReading } from '../../../../../../../../test/seasons.ts';
 import { textsIn } from '../../../../../../../../test/texts.ts';
+import { livesIn } from '../../../../../../../../test/time-zone.ts';
 import type { MatchesReading, MatchProblem } from '../../../../../../../lib/seasons.ts';
 import { AddMatches } from './add-matches.client.tsx';
 
@@ -18,8 +19,13 @@ vi.mock('../../../../../../../lib/browser-api.ts', () => ({
 }));
 vi.mock('../../../../../../../i18n/navigation.ts', () => ({ useRouter: () => router, Link: 'a' }));
 
+beforeEach(() => {
+  livesIn('UTC');
+});
+
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -79,6 +85,19 @@ describe('adding matches from a list', () => {
     await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith(`/data/${euro.id}`));
     expect(api.save).toHaveBeenCalledWith({ params, body: { matches: matchesReading.matches } });
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("reads the times in the browser's own zone, also while the page still shows another one", async () => {
+    livesIn('America/Bogota');
+    await render(form);
+
+    await checkThe(matchesReading);
+
+    await expect.element(saveTwo).toBeVisible();
+    expect(api.read).toHaveBeenCalledExactlyOnceWith({
+      params,
+      body: { text: '10 June', timeZone: 'America/Bogota' },
+    });
   });
 
   it('reads the times in the time zone of the stadium', async () => {

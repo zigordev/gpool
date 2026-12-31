@@ -9,12 +9,14 @@ import { signedInPools } from '../../../lib/pools-api.ts';
 import { titleOf } from '../../../lib/seasons.ts';
 import { HomeLink, LanguageChoice, SignInLink } from '../bar.tsx';
 import { Account } from './account-menu.client.tsx';
+import { DrawnAt } from './drawn-at.client.tsx';
 import styles from './layout.module.css';
 import { Navigation } from './navigation.client.tsx';
 import { PoolSwitcher } from './pool-switcher.client.tsx';
 import { Providers } from './providers.tsx';
 
 export default async function AppLayout({ children }: { readonly children: ReactNode }) {
+  const drawnAt = Date.now();
   const locale = await getLocale();
   const app = await getTranslations('app');
   const accountMenu = await getTranslations('accountMenu');
@@ -89,7 +91,9 @@ export default async function AppLayout({ children }: { readonly children: React
       }
     >
       <div className={styles.page}>
-        <Providers>{children}</Providers>
+        <Providers>
+          <DrawnAt time={drawnAt}>{children}</DrawnAt>
+        </Providers>
       </div>
     </AppShell>
   );

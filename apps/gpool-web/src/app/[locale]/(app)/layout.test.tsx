@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../../test/locale.ts';
 import { linksIn, markupOf } from '../../../../test/markup.tsx';
 import { family, office } from '../../../../test/pools.ts';
 import { asHtml, textsIn } from '../../../../test/texts.ts';
+import { useDrawnAt } from './drawn-at.client.tsx';
 import AppLayout from './layout.tsx';
 
 const ada = { name: 'Ada Lovelace', email: 'ada@example.com' };
@@ -38,10 +40,15 @@ afterEach(() => {
   request.user = null;
   request.pools = [];
   request.signedInKeeper.mockClear();
+  vi.useRealTimers();
 });
 
-async function layout(children: string): Promise<string> {
+async function layout(children: ReactNode): Promise<string> {
   return markupOf(await AppLayout({ children }));
+}
+
+function Drawn() {
+  return <time>{useDrawnAt()}</time>;
 }
 
 describe("the app's shell", () => {
@@ -148,6 +155,17 @@ describe("the app's shell", () => {
 
     expect(html).toContain('ds-group-switcher');
     expect(html).not.toContain('<nav');
+  });
+
+  it('tells its pages when it was drawn, which is before it asks for anything that can change', async () => {
+    vi.useFakeTimers({ now: 1_000, toFake: ['Date'] });
+    request.user = ada;
+    request.signedInKeeper.mockImplementationOnce(async () => {
+      vi.setSystemTime(2_000);
+      return false;
+    });
+
+    expect(await layout(<Drawn />)).toContain('<time>1000</time>');
   });
 
   it('says it all in Spanish when Spanish is chosen', async () => {

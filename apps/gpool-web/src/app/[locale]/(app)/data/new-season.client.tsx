@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../lib/browser-api.ts';
+import { useEarlyPress } from '../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../lib/field-errors.ts';
 import { newSeasonFields, zodResolver } from '../../../../lib/forms.ts';
 import { longest, type Season, type Size, sizes } from '../../../../lib/seasons.ts';
@@ -35,12 +36,13 @@ export function NewSeason({ start }: NewSeasonProps) {
     teams: start?.size ?? '24',
     thirdPlace: start?.thirdPlace ?? false,
   };
+  const form = useForm({ resolver: zodResolver(newSeasonFields), defaultValues: starting });
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(newSeasonFields), defaultValues: starting });
+  } = form;
   const choices: readonly { readonly size: Size; readonly text: string }[] = [
     { size: '16', text: t('teams16') },
     { size: '24', text: t('teams24') },
@@ -73,9 +75,10 @@ export function NewSeason({ start }: NewSeasonProps) {
       }
     }
   });
+  const early = useEarlyPress(form, save);
 
   return (
-    <form className={styles.form} onSubmit={save} noValidate>
+    <form className={styles.form} action={early} onSubmit={save} noValidate>
       {start === undefined ? (
         <>
           <TextField

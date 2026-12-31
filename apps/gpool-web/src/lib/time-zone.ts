@@ -20,6 +20,10 @@ export function timeZoneFrom(value: string | undefined): string {
   return isTimeZone(value) ? value : withoutCookie;
 }
 
+export function ownTimeZone(): string {
+  return timeZoneFrom(new Intl.DateTimeFormat().resolvedOptions().timeZone);
+}
+
 export function zoneName(timeZone: string, locale: string): string {
   if (timeZone === withoutCookie) {
     return timeZone;

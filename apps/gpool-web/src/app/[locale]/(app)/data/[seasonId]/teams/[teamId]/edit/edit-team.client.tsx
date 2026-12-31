@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../../../../lib/browser-api.ts';
+import { useEarlyPress } from '../../../../../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../../../../../lib/field-errors.ts';
 import { teamFields, zodResolver } from '../../../../../../../../lib/forms.ts';
 import { type Group, longest, type Team, teamPath } from '../../../../../../../../lib/seasons.ts';
@@ -28,12 +29,13 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
   const [groupId, setGroupId] = useState(team.groupId);
   const [failure, setFailure] = useState<string | null>(null);
   const starting = { nameEn: team.names.en, nameEs: team.names.es };
+  const form = useForm({ resolver: zodResolver(teamFields), defaultValues: starting });
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(teamFields), defaultValues: starting });
+  } = form;
   const choices = groups.flatMap(({ id, name }) =>
     name === null ? [] : [{ value: id, label: season('group', { name }) }]
   );
@@ -59,9 +61,10 @@ export function EditTeam({ seasonId, team, groups }: EditTeamProps) {
       }
     }
   });
+  const early = useEarlyPress(form, save);
 
   return (
-    <form className={styles.form} onSubmit={save} noValidate>
+    <form className={styles.form} action={early} onSubmit={save} noValidate>
       <TextField
         label={t('nameEn')}
         maxLength={longest.team}

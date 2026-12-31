@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { isTimeZone, offsetName, offsets, timeZoneFrom, zoneName } from './time-zone.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { livesIn } from '../../test/time-zone.ts';
+import {
+  isTimeZone,
+  offsetName,
+  offsets,
+  ownTimeZone,
+  timeZoneFrom,
+  zoneName,
+} from './time-zone.ts';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('the time zone of the page', () => {
   it('is any that the server knows, by its name or by its offset', () => {
@@ -15,6 +27,14 @@ describe('the time zone of the page', () => {
     expect(timeZoneFrom('America/Bogota')).toBe('America/Bogota');
     expect(timeZoneFrom('Mars/Olympus')).toBe('UTC');
     expect(timeZoneFrom(undefined)).toBe('UTC');
+  });
+
+  it("is the browser's own, and UTC for a browser that names none that exists", () => {
+    livesIn('America/Bogota');
+    expect(ownTimeZone()).toBe('America/Bogota');
+
+    livesIn('Etc/Unknown');
+    expect(ownTimeZone()).toBe('UTC');
   });
 
   it('has a name in both languages', () => {

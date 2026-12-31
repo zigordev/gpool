@@ -1,4 +1,4 @@
-import { Activity, useState } from 'react';
+import { Activity, act, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -25,6 +25,24 @@ function Letter({ text = '', urgent = false }: LetterProps) {
       <input type="checkbox" aria-label="Urgent" {...form.register('urgent')} />
       <input type="radio" aria-label="By post" value="post" {...form.register('by')} />
       <input type="radio" aria-label="By bike" value="bike" {...form.register('by')} />
+      <button type="submit">Send</button>
+    </form>
+  );
+}
+
+let rename: (title: string) => Promise<void>;
+
+function Shared() {
+  const [title, setTitle] = useState('Office');
+  rename = (next) => act(async () => setTitle(next));
+  const form = useForm({ values: { title }, resetOptions: { keepDirtyValues: true } });
+  const early = useEarlyPress(
+    form,
+    form.handleSubmit(async (values) => send(values))
+  );
+  return (
+    <form action={early}>
+      <input aria-label="Title" {...form.register('title')} />
       <button type="submit">Send</button>
     </form>
   );
@@ -83,6 +101,19 @@ describe('a press that React hands over, as it does with an early one', () => {
     await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith(letter));
     expect(field('Text').value).toBe('');
     expect(field('Urgent').checked).toBe(false);
+  });
+
+  it('counts as typed what it brought, which a change by somebody else then leaves alone', async () => {
+    await render(<Shared />);
+    await rename('Kitchen');
+    expect(field('Title').value).toBe('Kitchen');
+    field('Title').value = 'Garden';
+
+    await userEvent.click(page.getByRole('button', { name: 'Send' }));
+    await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({ title: 'Garden' }));
+    await rename('Cellar');
+
+    expect(field('Title').value).toBe('Garden');
   });
 
   it('goes once, also when the page is left and shown again', async () => {

@@ -11,7 +11,9 @@ export function useEarlyPress<Fields extends Record<string, string | boolean>>(
     for (const [name, value] of Object.entries(getValues())) {
       const given = typeof value === 'boolean' ? typed.has(name) : typed.get(name);
       if (given !== null) {
-        setValue(name as Path<Fields>, given as PathValue<Fields, Path<Fields>>);
+        setValue(name as Path<Fields>, given as PathValue<Fields, Path<Fields>>, {
+          shouldDirty: true,
+        });
       }
     }
     void send();

@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../../lib/browser-api.ts';
+import { useEarlyPress } from '../../../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../../../lib/field-errors.ts';
 import { seasonNamesFields, zodResolver } from '../../../../../../lib/forms.ts';
 import { longest, type Names } from '../../../../../../lib/seasons.ts';
@@ -26,12 +27,13 @@ export function EditSeason({ id, name, names }: EditSeasonProps) {
   const update = browserApi.useMutation('patch', '/api/v1/seasons/{seasonId}');
   const [failed, setFailed] = useState(false);
   const starting = { nameEn: names.en, nameEs: names.es, season: name };
+  const form = useForm({ resolver: zodResolver(seasonNamesFields), defaultValues: starting });
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(seasonNamesFields), defaultValues: starting });
+  } = form;
 
   const save = handleSubmit(async ({ nameEn, nameEs, season }) => {
     setFailed(false);
@@ -53,9 +55,10 @@ export function EditSeason({ id, name, names }: EditSeasonProps) {
       }
     }
   });
+  const early = useEarlyPress(form, save);
 
   return (
-    <form className={styles.form} onSubmit={save} noValidate>
+    <form className={styles.form} action={early} onSubmit={save} noValidate>
       <TextField
         label={t('nameEn')}
         maxLength={longest.competition}

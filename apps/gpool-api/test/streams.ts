@@ -3,6 +3,7 @@ import type { App } from '../src/app.ts';
 
 export interface Stream {
   readonly status: number;
+  readonly events: () => string[];
   readonly news: () => string[];
 }
 
@@ -13,7 +14,7 @@ async function readInto(messages: string[], body: NonNullable<Response['body']>)
   for await (const text of body.pipeThrough(new TextDecoderStream())) {
     const frames = (buffer + text).split('\n\n');
     buffer = frames.pop() ?? '';
-    messages.push(...frames.filter((frame) => frame.startsWith('event: change')));
+    messages.push(...frames.filter((frame) => frame.startsWith('event: ')));
   }
 }
 
@@ -26,14 +27,18 @@ export function useStreams(server: { readonly app: App }) {
     }
   });
 
-  return async function openStream(headers: Readonly<Record<string, string>>): Promise<Stream> {
+  return async function openStream(
+    headers: Readonly<Record<string, string>>,
+    drawnAt?: number
+  ): Promise<Stream> {
     if (!server.app.server.listening) {
       await server.app.listen({ port: 0, host: '127.0.0.1' });
     }
     const { port } = server.app.server.address() as { readonly port: number };
     const controller = new AbortController();
     leaving.push(controller);
-    const response = await fetch(`http://127.0.0.1:${port}/api/v1/live`, {
+    const query = drawnAt === undefined ? '' : `?drawnAt=${drawnAt}`;
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1/live${query}`, {
       headers,
       signal: controller.signal,
     });
@@ -43,7 +48,11 @@ export function useStreams(server: { readonly app: App }) {
     }
     return {
       status: response.status,
-      news: () => messages.map((message) => message.slice(message.indexOf('data: ') + 6)),
+      events: () => messages.map((message) => message.slice(7, message.indexOf('\n'))),
+      news: () =>
+        messages
+          .filter((message) => message.startsWith('event: change'))
+          .map((message) => message.slice(message.indexOf('data: ') + 6)),
     };
   };
 }

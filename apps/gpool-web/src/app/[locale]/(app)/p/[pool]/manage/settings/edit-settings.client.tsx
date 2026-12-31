@@ -16,6 +16,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../../../lib/browser-api.ts';
+import { useEarlyPress } from '../../../../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../../../../lib/field-errors.ts';
 import { settingsFields, zodResolver } from '../../../../../../../lib/forms.ts';
 import {
@@ -41,15 +42,16 @@ export function EditSettings({ pool, least }: EditSettingsProps) {
   const [starting] = useState({ name: pool.name, note: pool.note });
   const [chosenLimit, setChosenLimit] = useState<number>();
   const [failure, setFailure] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm({
+  const form = useForm({
     resolver: zodResolver(settingsFields),
     values: { name: pool.name, note: pool.note },
     resetOptions: { keepDirtyValues: true },
   });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = form;
   const memberLimit = chosenLimit ?? pool.memberLimit;
 
   const save = handleSubmit(async ({ name, note }) => {
@@ -69,9 +71,10 @@ export function EditSettings({ pool, least }: EditSettingsProps) {
     }
     router.refresh();
   });
+  const early = useEarlyPress(form, save);
 
   return (
-    <form className={styles.form} method="post" onSubmit={save} noValidate>
+    <form className={styles.form} action={early} onSubmit={save} noValidate>
       <TextField
         label={poolForm('name')}
         maxLength={longestPoolName}
