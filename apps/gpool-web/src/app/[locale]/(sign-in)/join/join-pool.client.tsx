@@ -6,7 +6,9 @@ import { useState, useTransition } from 'react';
 import { useRouter } from '../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../lib/browser-api.ts';
+import { useKeptPress } from '../../../../lib/early-press.client.ts';
 import { poolHome } from '../../../../lib/pools.ts';
+import styles from './join.module.css';
 
 export interface JoinPoolProps {
   readonly code: string;
@@ -54,12 +56,21 @@ export function JoinPool({ code, pool, atOnce }: JoinPoolProps) {
     }
   }
 
+  const early = useKeptPress(() => startJoining(join));
+
   return (
-    <>
-      <Button size="lg" loading={joining} onClick={() => startJoining(join)}>
+    <form
+      className={styles.ways}
+      action={early}
+      onSubmit={(event) => {
+        event.preventDefault();
+        startJoining(join);
+      }}
+    >
+      <Button type="submit" size="lg" loading={joining}>
         {atOnce ? t('join', { pool }) : t('ask', { pool })}
       </Button>
       {failure === null ? null : <Alert tone="danger">{failure}</Alert>}
-    </>
+    </form>
   );
 }

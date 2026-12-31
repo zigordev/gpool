@@ -9,7 +9,7 @@ import { problemCode } from '../../../../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../../../../lib/browser-api.ts';
 import { useFieldError } from '../../../../../../../../lib/field-errors.ts';
 import { kickOffFields, zodResolver } from '../../../../../../../../lib/forms.ts';
-import { momentOf, wallClockOf } from '../../../../../../../../lib/kick-offs.ts';
+import { latestWallClock, momentOf, wallClockOf } from '../../../../../../../../lib/kick-offs.ts';
 import { type MatchDetail, matchPath, roundPath } from '../../../../../../../../lib/seasons.ts';
 import { zoneName } from '../../../../../../../../lib/time-zone.ts';
 import styles from '../../../../../../forms.module.css';
@@ -114,6 +114,7 @@ function EditMatchIn(props: EditMatchProps & { readonly timeZone: string }) {
         label={t('kickOff')}
         description={t('kickOffHint', { zone: zoneName(timeZone, locale) })}
         type="datetime-local"
+        max={latestWallClock}
         error={fieldError(errors.kickOff?.message)}
         defaultValue={starting.kickOff}
         {...register('kickOff')}

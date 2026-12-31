@@ -65,6 +65,7 @@ describe('editing a match', () => {
     await expect
       .element(kickOff)
       .toHaveAccessibleDescription(t('matchForm.kickOffHint', { zone: 'Central European Time' }));
+    await expect.element(kickOff).toHaveAttribute('max', '9999-12-31T23:59');
 
     await userEvent.fill(kickOff, '2026-06-13T15:30');
     await userEvent.click(save);

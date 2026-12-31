@@ -42,6 +42,7 @@ import {
   roundPath,
   type TeamsReading,
   teamPath,
+  titleOf,
 } from '../src/lib/seasons.ts';
 import { listening } from '../test/listening.ts';
 import {
@@ -173,6 +174,7 @@ const rulesOfOffice = `${theOffice}/rules`;
 const settings = poolPath(office.shortId, '/manage/settings');
 const scoring = poolPath(office.shortId, '/manage/scoring');
 const locks = poolPath(office.shortId, '/manage/locks');
+const spanish = textsIn('es');
 
 function answersFor({ id }: PoolMatch): string {
   return `/api/v1/pools/${office.id}/matches/${id}`;
@@ -817,6 +819,14 @@ const earlyForms = [
     says: 'locks.failed',
   },
   {
+    path: joinPath(office.inviteCode),
+    as: 'newcomer',
+    button: 'invitation.ask',
+    asks: '/api/v1/invitations/acceptances',
+    sends: { code: office.inviteCode },
+    says: 'invitation.failed',
+  },
+  {
     path: '/data/new',
     as: 'keeper',
     button: 'seasonForm.add',
@@ -868,6 +878,51 @@ const forgetfulForms = [
   { path: scoring, as: 'person', button: 'scoring.save' },
 ] as const;
 
+const earlyChoices = [
+  {
+    path: locks,
+    as: 'person',
+    choices: [spanish('locks.date')],
+    opens: spanish('locks.dateLabel'),
+  },
+  {
+    path: '/pools/new',
+    as: 'person',
+    choices: [titleOf(league, 'es'), spanish('rules.fourThreeTwo')],
+    opens: null,
+  },
+  { path: '/data/new', as: 'keeper', choices: [spanish('seasonForm.teams48')], opens: null },
+];
+
+describe('a choice made before the scripts of its page have arrived', () => {
+  it.each(earlyChoices)('stays once they run, at $path', async ({ path, as, choices, opens }) => {
+    const context = await watchedContext({ locale: 'es' });
+    await context.addCookies([{ name: sessionCookie, value: as, url: base }]);
+    const page = await context.newPage();
+    const letScriptsIn = await holdScripts(page);
+    try {
+      await page.goto(`${base}/es${path}`, { waitUntil: 'commit' });
+      for (const name of choices) {
+        await page.getByRole('radio', { name }).check();
+      }
+      if (opens !== null) {
+        await page.getByLabel(opens).waitFor();
+      }
+
+      letScriptsIn();
+      await page.waitForLoadState('networkidle');
+
+      for (const name of choices) {
+        expect(await page.getByRole('radio', { name }).isChecked(), name).toBe(true);
+      }
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      letScriptsIn();
+      await context.close();
+    }
+  });
+});
+
 describe('a form sent before the scripts of its page have arrived', () => {
   it.each(
     earlyForms.flatMap((form) =>
@@ -896,7 +951,10 @@ describe('a form sent before the scripts of its page have arrived', () => {
       const address = `${base}${addressIn(locale, path)}`;
       try {
         await page.goto(address, { waitUntil: 'commit' });
-        const send = page.getByRole('button', { name: t(button), exact: true });
+        const send = page.getByRole('button', {
+          name: t(button, { pool: office.name }),
+          exact: true,
+        });
         await send.waitFor();
         const form = page.locator('form').filter({ has: send });
         await fillIn(form);
@@ -1958,27 +2016,6 @@ describe('when the picks lock', () => {
       expect(pools[0]?.picksLock).toEqual({ at: 'date', date: '2030-06-10T18:45:00.000Z' });
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
-      await context.close();
-    }
-  });
-
-  it('keeps the way that an admin chooses before the scripts arrive', async () => {
-    const context = await openPhone('UTC');
-    const page = await context.newPage();
-    const letScriptsIn = await holdScripts(page);
-    const t = textsIn('es');
-    const chosen = page.getByRole('radio', { name: t('locks.date') });
-    try {
-      await page.goto(`${base}/es${locks}`, { waitUntil: 'commit' });
-      await page.getByText(t('locks.date')).click();
-      await page.getByLabel(t('locks.dateLabel')).waitFor();
-
-      letScriptsIn();
-      await page.waitForLoadState('networkidle');
-
-      expect(await chosen.isChecked()).toBe(true);
-    } finally {
-      letScriptsIn();
       await context.close();
     }
   });
