@@ -582,9 +582,9 @@ const cases = visits.flatMap((visit) =>
 );
 
 describe('every page', () => {
-  it.each(cases)(
+  it.concurrent.for(cases)(
     '$path as $as in $locale and $scheme has no axe finding and breaks no rule of the policy',
-    async ({ path, as, status, locale, scheme }) => {
+    async ({ path, as, status, locale, scheme }, { expect }) => {
       const context = await watchedContext({ locale, colorScheme: scheme });
       if (as !== 'nobody') {
         await context.addCookies([{ name: sessionCookie, value: as, url: base }]);
@@ -648,18 +648,21 @@ const visitorPages = visits
   .flatMap(({ path }) => locales.map((locale) => ({ path, locale })));
 
 describe('the pages for a visitor', () => {
-  it.each(visitorPages)('fit the narrowest phone: $path in $locale', async ({ path, locale }) => {
-    const context = await watchedContext({ locale, viewport: { width: 320, height: 640 } });
-    const page = await context.newPage();
-    try {
-      await page.goto(`${base}${addressIn(locale, path)}`, { waitUntil: 'networkidle' });
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  it.concurrent.for(visitorPages)(
+    'fit the narrowest phone: $path in $locale',
+    async ({ path, locale }, { expect }) => {
+      const context = await watchedContext({ locale, viewport: { width: 320, height: 640 } });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${base}${addressIn(locale, path)}`, { waitUntil: 'networkidle' });
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
-      expect(await tooWideOn(page)).toEqual([]);
-    } finally {
-      await context.close();
+        expect(await tooWideOn(page)).toEqual([]);
+      } finally {
+        await context.close();
+      }
     }
-  });
+  );
 });
 
 describe('a page that could not load', () => {
