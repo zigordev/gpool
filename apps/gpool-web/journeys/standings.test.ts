@@ -108,6 +108,18 @@ async function choosePoints(page: Page): Promise<Speed> {
   return speed;
 }
 
+async function chooseLock(page: Page): Promise<Speed> {
+  await placeIn(page, t('nav.locks')).click();
+  await page.getByRole('heading', { level: 1, name: t('locks.title') }).waitFor();
+  await listening(page, async () => page.reload());
+  await page.getByRole('radio', { name: t('locks.roundStart') }).check();
+  const speed = await speedOf(page);
+  await page.getByRole('button', { name: t('locks.save') }).click();
+  await page.getByRole('heading', { level: 1, name: t('rules.title') }).waitFor();
+  await page.getByText(t('locks.atRoundStart')).waitFor();
+  return speed;
+}
+
 async function enter(page: Page, result: Readonly<Record<string, string>>): Promise<void> {
   for (const [team, goals] of Object.entries(result)) {
     await page.getByRole('textbox', { name: t('result.goals', { team }) }).fill(goals);
@@ -136,7 +148,7 @@ afterAll(async () => {
 });
 
 describe('the journey of a pick', () => {
-  it('is saved and hidden from everyone else until the match starts, and open windows show what each result of the match gives, also after an admin changes the points', async () => {
+  it('is saved and hidden from everyone else until the match starts, and open windows show what each result of the match gives, also after an admin changes the points and when the picks lock', async () => {
     const client = db as pg.Client;
     const { seasonId, matchId } = await addMatch(client, league, ['Spain', 'Croatia']);
     const match = new URL(matchPath(seasonId, matchId), site);
@@ -175,7 +187,7 @@ describe('the journey of a pick', () => {
         speeds['/p/[pool]/matches'] = await speedOf(watching);
         await watching.getByRole('link', { name: teams, exact: true }).click();
         await watching.getByRole('heading', { level: 1, name: teams }).waitFor();
-        await watching.getByText(t('matches.hiddenTitle')).waitFor();
+        await watching.getByText(t('matches.hiddenText')).waitFor();
         expect(await watching.getByText(keeper.name).count()).toBe(0);
       });
       await showing(about, async () => {
@@ -230,6 +242,7 @@ describe('the journey of a pick', () => {
       });
 
       speeds['/p/[pool]/manage/scoring'] = await choosePoints(players);
+      speeds['/p/[pool]/manage/locks'] = await chooseLock(players);
       await showing(watching, async () => {
         await showsEveryone(watching, {
           [player.name]: [playersPick, '+4'],
@@ -273,6 +286,7 @@ describe('the journey of a pick', () => {
       '/p/[pool]/matches/[matchId]',
       '/p/[pool]/standings/[memberId]',
       '/p/[pool]/manage/scoring',
+      '/p/[pool]/manage/locks',
       '/p/[pool]/standings',
     ]);
   });

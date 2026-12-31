@@ -373,6 +373,17 @@ describe('the picks that are missing', () => {
     expect(api.roundOf).toHaveBeenCalledWith(office.id, officeNextRound.id);
   });
 
+  it('leave the moment to the line of the round when all of it locks together', async () => {
+    const html = await open(undefined, { locksAt: '2028-06-14T18:00:00.000Z' });
+
+    const line = t('locks.together', { ...today, time: '18:00', count: 4 });
+    expect(html.split(asHtml(line))).toHaveLength(2);
+    expect(alertIn(html)).toEqual({
+      says: [t('picks.missing', { count: 3 }), t('matches.toPicks')],
+      leadsTo: '/p/k7qp4dxm/picks',
+    });
+  });
+
   it('are not brought up on a round that somebody opened to look at', async () => {
     const rounds = officeRounds.map((round, index) => ({ ...round, nearest: index === 0 }));
 
