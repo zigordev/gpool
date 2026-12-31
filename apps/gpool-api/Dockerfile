@@ -9,7 +9,7 @@ RUN pnpm fetch
 COPY . .
 RUN pnpm install --frozen-lockfile --ignore-scripts \
     && pnpm --filter "gpool-api^..." --if-present run build \
-    && pnpm --filter gpool-api deploy --prod /out
+    && pnpm --filter gpool-api deploy --prod --no-optional /out
 
 FROM node:26.15.1-alpine3.24
 RUN apk upgrade --no-cache \
