@@ -47,9 +47,15 @@
                     "keeper": {
                       "type": "boolean",
                       "description": "Whether this person keeps the match data"
+                    },
+                    "missingResults": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "For the keeper: how many matches of all seasons started two hours ago or earlier and have no result yet. For anyone else: 0"
                     }
                   },
-                  "required": ["id", "name", "email", "emailVerified", "keeper"],
+                  "required": ["id", "name", "email", "emailVerified", "keeper", "missingResults"],
                   "additionalProperties": false
                 }
               }

@@ -4,6 +4,7 @@ import { testLocale } from '../../../../test/locale.ts';
 import { linksIn, markupOf } from '../../../../test/markup.tsx';
 import { family, office } from '../../../../test/pools.ts';
 import { asHtml, textsIn } from '../../../../test/texts.ts';
+import type { Keeper } from '../../../lib/keeper.ts';
 import { useDrawnAt } from './drawn-at.client.tsx';
 import AppLayout from './layout.tsx';
 
@@ -14,7 +15,7 @@ const request = vi.hoisted(() => ({
   pathname: '/account',
   user: null as { readonly name: string; readonly email: string } | null,
   pools: [] as readonly unknown[],
-  signedInKeeper: vi.fn(async () => false),
+  signedInKeeper: vi.fn(async (): Promise<Keeper | undefined> => undefined),
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -120,6 +121,27 @@ describe("the app's shell", () => {
     expect(request.signedInKeeper).toHaveBeenCalledOnce();
   });
 
+  it('shows the keeper on their picture how many results are missing, and says it to a screen reader', async () => {
+    request.user = ada;
+    const t = textsIn('en');
+    const label = t('accountMenu.label', { name: ada.name });
+
+    request.signedInKeeper.mockResolvedValueOnce({ missingResults: 2 });
+    const waiting = await layout('page');
+
+    const said = `${label}, ${t('rounds.missingResults', { count: 2 })}`;
+    expect(waiting).toContain(`aria-label="${asHtml(said)}" class="ds-account-menu__trigger"`);
+    expect(waiting).toMatch(
+      /<span class="ds-badge [^"]+" data-kind="count" data-count="2"><\/span>/
+    );
+
+    request.signedInKeeper.mockResolvedValueOnce({ missingResults: 0 });
+    const done = await layout('page');
+
+    expect(done).toContain(`aria-label="${asHtml(label)}" class="ds-account-menu__trigger"`);
+    expect(done).not.toContain('ds-badge');
+  });
+
   it('gives someone in a pool the switcher after the logo, and the places of the pool on show', async () => {
     request.user = ada;
     request.pools = [office, family];
@@ -161,7 +183,7 @@ describe("the app's shell", () => {
     request.user = ada;
     request.signedInKeeper.mockImplementationOnce(async () => {
       vi.setSystemTime(2_000);
-      return false;
+      return undefined;
     });
 
     expect(await layout(<Drawn />)).toContain('<time>1000</time>');

@@ -414,7 +414,7 @@ function standInApi(): Server {
     } else if (path === '/health') {
       answer(response, { status: 'ok' });
     } else if (path === '/api/v1/me' && signedIn) {
-      answer(response, { ...session.user, keeper });
+      answer(response, { ...session.user, keeper, missingResults: keeper ? 3 : 0 });
     } else if (path === '/api/v1/live' && signedIn) {
       response.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
@@ -2121,9 +2121,9 @@ describe("the keeper's pages", () => {
       await page.goto(`${base}/`, { waitUntil: 'networkidle' });
 
       const t = textsIn('en');
-      await page
-        .getByRole('button', { name: t('accountMenu.label', { name: session.user.name }) })
-        .click();
+      const account = t('accountMenu.label', { name: session.user.name });
+      const missing = t('rounds.missingResults', { count: 3 });
+      await page.getByRole('button', { name: `${account}, ${missing}`, exact: true }).click();
       await page.getByRole('menuitem', { name: t('accountMenu.data') }).click();
       await page.getByRole('link', { name: 'European Championship 2028' }).click();
       await page.getByRole('link', { name: t('season.addTeams') }).click();

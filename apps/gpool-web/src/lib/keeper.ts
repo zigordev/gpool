@@ -4,26 +4,30 @@ import { requireUser } from './auth.ts';
 import { getLogger } from './logger.ts';
 import { serverApi } from './server-api.ts';
 
-const isKeeper = cache(async (): Promise<boolean> => {
+export interface Keeper {
+  readonly missingResults: number;
+}
+
+const keeperNow = cache(async (): Promise<Keeper | undefined> => {
   const { data, response } = await (await serverApi()).GET('/api/v1/me');
   if (data === undefined) {
     throw new Error(`the API answered ${response.status} for the account`);
   }
-  return data.keeper;
+  return data.keeper ? data : undefined;
 });
 
-export async function signedInKeeper(): Promise<boolean> {
+export async function signedInKeeper(): Promise<Keeper | undefined> {
   try {
-    return await isKeeper();
+    return await keeperNow();
   } catch (error) {
     getLogger().warn({ event: 'api.unreachable', error });
-    return false;
+    return undefined;
   }
 }
 
 export async function requireKeeper(returnTo: string): Promise<void> {
   await requireUser(returnTo);
-  if (!(await isKeeper())) {
+  if ((await keeperNow()) === undefined) {
     notFound();
   }
 }

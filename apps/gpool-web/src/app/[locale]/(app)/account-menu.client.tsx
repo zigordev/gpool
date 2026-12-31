@@ -1,6 +1,6 @@
 'use client';
 
-import { AccountMenu, type Place } from '@zigordev/ui';
+import { AccountMenu, type Place, type PlaceBadge } from '@zigordev/ui';
 import { useTransition } from 'react';
 import { getAuthClient } from '../../../lib/auth-client.ts';
 import { Link } from '../../../lib/link.ts';
@@ -23,6 +23,7 @@ export interface AccountProps {
   readonly email: string;
   readonly mode: Mode;
   readonly keeper: boolean;
+  readonly badge?: PlaceBadge;
   readonly texts: AccountTexts;
 }
 
@@ -30,13 +31,14 @@ function link(place: Place) {
   return <Link href={place.href} />;
 }
 
-export function Account({ name, email, mode, keeper, texts }: AccountProps) {
+export function Account({ name, email, mode, keeper, badge, texts }: AccountProps) {
   const [, startTransition] = useTransition();
   return (
     <AccountMenu
       label={texts.label}
       name={name}
       detail={email}
+      badge={badge}
       choices={[
         {
           label: texts.appearance,

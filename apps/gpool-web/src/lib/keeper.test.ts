@@ -19,7 +19,7 @@ let server: Server;
 let answer: { status: number; body: unknown };
 
 beforeEach(async () => {
-  answer = { status: 200, body: { keeper: true } };
+  answer = { status: 200, body: { keeper: true, missingResults: 3 } };
   server = createServer((_request, response) => {
     response.writeHead(answer.status, { 'content-type': 'application/json' });
     response.end(JSON.stringify(answer.body));
@@ -33,18 +33,18 @@ afterEach(async () => {
 });
 
 describe('whether the person signed in keeps the match data', () => {
-  it('is what the API says', async () => {
-    expect(await signedInKeeper()).toBe(true);
+  it('is what the API says, with how many results are missing', async () => {
+    expect(await signedInKeeper()).toMatchObject({ missingResults: 3 });
 
-    answer = { status: 200, body: { keeper: false } };
-    expect(await signedInKeeper()).toBe(false);
+    answer = { status: 200, body: { keeper: false, missingResults: 0 } };
+    expect(await signedInKeeper()).toBeUndefined();
     expect(log.warn).not.toHaveBeenCalled();
   });
 
   it('is no while the API cannot say, and the log says why', async () => {
     answer = { status: 503, body: {} };
 
-    expect(await signedInKeeper()).toBe(false);
+    expect(await signedInKeeper()).toBeUndefined();
 
     expect(log.warn).toHaveBeenCalledWith({
       event: 'api.unreachable',

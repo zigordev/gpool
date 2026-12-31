@@ -131,7 +131,7 @@ export async function buildApp(options: AppOptions) {
     addHealthComponent(app, events.topics);
     app.addHook('onClose', () => events.stop());
   }
-  await app.register(account, { prefix: '/api/v1', isKeeper });
+  await app.register(account, { prefix: '/api/v1', db, isKeeper });
   await app.register(devices, { prefix: '/api/v1/devices', db });
   await app.register(seasons, { prefix: '/api/v1/seasons', db, isKeeper });
   await app.register(teams, { prefix: '/api/v1', db, isKeeper });
