@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../lib/browser-api.ts';
+import { registerChoice } from '../../../../../lib/early-choice.client.ts';
 import { useEarlyPress } from '../../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../../lib/field-errors.ts';
 import { poolFields, zodResolver } from '../../../../../lib/forms.ts';
@@ -80,7 +81,7 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
             key={season.id}
             value={season.id}
             defaultChecked={season.id === starting.seasonId}
-            {...register('seasonId')}
+            {...registerChoice(form, 'seasonId')}
           >
             {titleOf(season, locale)}
           </RadioCard>
@@ -92,7 +93,7 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
             key={id}
             value={id}
             defaultChecked={id === starting.ruleSet}
-            {...register('ruleSet')}
+            {...registerChoice(form, 'ruleSet')}
           >
             {nameOf(id)}
             <span className={styles.detail}>

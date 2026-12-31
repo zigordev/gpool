@@ -35,7 +35,7 @@ A person who opens a page that needs an account, such as one of a pool, is asked
 
 The page for a forgotten password says the same for every address, so nobody learns from it who has an account. More than three requests in a minute from one place are refused for a moment. A link that was used already, or that is more than an hour old, says that it does not work and offers a new one. Somebody who always came in with Google gets a password this way too, and keeps Google. Whoever wants another password, without having forgotten theirs, signs out and does the same.
 
-A form sent while its page is still loading waits until the page is ready, and then goes once, with what was typed when the person sent it. Until then nothing shows that it waits, and nothing of it shows in the page's address. What the person types in between is lost. Three forms do not wait: what a pick earns, the result of a match, and its teams and kick-off. Sent too early, they save nothing, and the page shows again as it was.
+A form sent while its page is still loading waits until the page is ready, and then goes once, with what was typed when the person sent it. So does a press on "Join" or "Ask to join" on the page of an invite link. Until then nothing shows that it waits, and nothing of it shows in the page's address. What the person types in between is lost. Three forms do not wait: what a pick earns, the result of a match, and its teams and kick-off. Sent too early, they save nothing, and the page shows again as it was.
 
 A page that could not load says so. "Try again" on it asks for the page once more.
 

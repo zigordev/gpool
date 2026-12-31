@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../lib/browser-api.ts';
+import { registerChoice } from '../../../../lib/early-choice.client.ts';
 import { useEarlyPress } from '../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../lib/field-errors.ts';
 import { newSeasonFields, zodResolver } from '../../../../lib/forms.ts';
@@ -113,7 +114,7 @@ export function NewSeason({ start }: NewSeasonProps) {
             key={size}
             value={size}
             defaultChecked={starting.teams === size}
-            {...register('teams')}
+            {...registerChoice(form, 'teams')}
           >
             {text}
           </RadioCard>
