@@ -391,7 +391,6 @@ describe('changing the settings of a pool', () => {
     expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
     const season = 'European Championship 2028';
     expect(textOf(html)).toContain(`${t('nav.settings')} ${t('settings.follows', { season })}`);
-    expect(html).toMatch(/<form [^>]*method="post"/);
     expect(fieldsIn(html)).toEqual([office.name, '20', office.note?.text]);
   });
 

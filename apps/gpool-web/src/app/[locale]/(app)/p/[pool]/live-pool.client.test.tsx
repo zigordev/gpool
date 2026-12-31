@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import { office } from '../../../../../../test/pools.ts';
 import { cleanup, render } from '../../../../../../test/render.tsx';
 import { textsIn } from '../../../../../../test/texts.ts';
+import { DrawnAt } from '../../drawn-at.client.tsx';
 import { LivePool, usePoolRefresh } from './live-pool.client.tsx';
 
 const live = vi.hoisted(() => ({ options: undefined as UseLiveUpdatesOptions | undefined }));
@@ -47,12 +48,16 @@ function AskAgain() {
   );
 }
 
+const drawnAt = Date.UTC(2026, 11, 31, 12);
+
 beforeEach(async () => {
   api.get.mockResolvedValue(office);
   await render(
-    <LivePool pool={office}>
-      <AskAgain />
-    </LivePool>
+    <DrawnAt time={drawnAt}>
+      <LivePool pool={office}>
+        <AskAgain />
+      </LivePool>
+    </DrawnAt>
   );
 });
 
@@ -65,6 +70,10 @@ afterEach(() => {
 const notInIt = page.getByText(textsIn('en')('leaving.notInIt', { pool: office.name }));
 
 describe("a pool's live pages", () => {
+  it('say when they were drawn, so that they catch up with what came before their stream', () => {
+    expect(live.options?.drawnAt).toBe(drawnAt);
+  });
+
   it.each([
     ['on a change', left],
     ['after a gap', wake],

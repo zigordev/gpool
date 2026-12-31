@@ -29,7 +29,9 @@ let db: pg.Client | undefined;
 let browser: Browser | undefined;
 
 async function openYourPools(page: Page): Promise<void> {
-  const listening = page.waitForResponse((answer) => answer.url().endsWith('/api/v1/live'));
+  const listening = page.waitForResponse(
+    (answer) => new URL(answer.url()).pathname === '/api/v1/live'
+  );
   await page.goto(new URL('/pools', site).href);
   await page.getByText(t('pools.emptyTitle')).waitFor();
   await listening;

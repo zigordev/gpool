@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../../../../../lib/browser-api.ts';
+import { useEarlyPress } from '../../../../../../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../../../../../../lib/field-errors.ts';
 import { playerFields, zodResolver } from '../../../../../../../../../lib/forms.ts';
 import {
@@ -33,12 +34,13 @@ export function EditPlayer({ seasonId, teamId, player }: EditPlayerProps) {
   const [position, setPosition] = useState(player.position);
   const [failed, setFailed] = useState(false);
   const starting = { name: player.name, shirtNumber: `${player.shirtNumber ?? ''}` };
+  const form = useForm({ resolver: zodResolver(playerFields), defaultValues: starting });
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(playerFields), defaultValues: starting });
+  } = form;
   const labels = {
     goalkeeper: names('goalkeeper'),
     defender: names('defender'),
@@ -66,9 +68,10 @@ export function EditPlayer({ seasonId, teamId, player }: EditPlayerProps) {
       }
     }
   });
+  const early = useEarlyPress(form, save);
 
   return (
-    <form className={styles.form} onSubmit={save} noValidate>
+    <form className={styles.form} action={early} onSubmit={save} noValidate>
       <TextField
         label={t('name')}
         maxLength={longest.player}

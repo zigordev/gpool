@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from '../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../lib/browser-api.ts';
+import { useEarlyPress } from '../../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../../lib/field-errors.ts';
 import { poolFields, zodResolver } from '../../../../../lib/forms.ts';
 import {
@@ -38,11 +39,12 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
     seasonId: seasons[0]?.id ?? '',
     ruleSet: ruleSets[0]?.id ?? 'classic',
   });
+  const form = useForm({ resolver: zodResolver(poolFields), defaultValues: starting });
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(poolFields), defaultValues: starting });
+  } = form;
 
   const make = handleSubmit(async (body) => {
     setFailure(null);
@@ -60,9 +62,10 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
       }
     }
   });
+  const early = useEarlyPress(form, make);
 
   return (
-    <form className={styles.form} onSubmit={make} noValidate>
+    <form className={styles.form} action={early} onSubmit={make} noValidate>
       <TextField
         label={t('name')}
         description={t('nameHint')}

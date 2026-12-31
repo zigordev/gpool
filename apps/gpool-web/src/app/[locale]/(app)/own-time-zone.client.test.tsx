@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '../../../../test/render.tsx';
+import { livesIn } from '../../../../test/time-zone.ts';
 import { OwnTimeZone } from './own-time-zone.client.tsx';
 
 const action = vi.hoisted(() => ({ setTimeZone: vi.fn(async () => {}) }));
@@ -11,14 +12,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
-
-function livesIn(timeZone: string): void {
-  const options = new Intl.DateTimeFormat('en').resolvedOptions();
-  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
-    ...options,
-    timeZone,
-  });
-}
 
 describe('the time zone of the browser', () => {
   it('goes to the server when the page shows another one', async () => {

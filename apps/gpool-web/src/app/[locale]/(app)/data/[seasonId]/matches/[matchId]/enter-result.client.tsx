@@ -104,7 +104,7 @@ export function EnterResult(props: EnterResultProps) {
   }
 
   return (
-    <form className={forms.form} onSubmit={save} noValidate>
+    <form className={forms.form} method="post" onSubmit={save} noValidate>
       <Card title={<h2>{t('title')}</h2>}>
         <div className={forms.form}>
           <TeamGoals
