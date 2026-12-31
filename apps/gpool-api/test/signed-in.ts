@@ -13,6 +13,7 @@ import { readConfig } from '../src/config.ts';
 
 const appUrl = 'http://gpool.localhost';
 const password = 'correct horse battery staple';
+const anHour = 3600;
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -25,7 +26,10 @@ export interface SignedInAppOptions {
   readonly pollingIntervalSeconds?: number;
 }
 
-export function useSignedInApp({ pollingIntervalSeconds, ...tuning }: SignedInAppOptions = {}) {
+export function useSignedInApp({
+  pollingIntervalSeconds = anHour,
+  ...tuning
+}: SignedInAppOptions = {}) {
   const database = useTestDatabase();
   const kafka = useKafka();
   const logs = captureLogs();
@@ -55,7 +59,7 @@ export function useSignedInApp({ pollingIntervalSeconds, ...tuning }: SignedInAp
       }),
       logger: createLogger({ service: 'gpool-api', destination: logs }),
       notifications: { topics, ...tuning },
-      work: pollingIntervalSeconds === undefined ? {} : { pollingIntervalSeconds },
+      work: { pollingIntervalSeconds },
     })
   );
 
