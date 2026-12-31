@@ -101,16 +101,14 @@ export async function roundsOf(poolId: string): Promise<PoolRound[]> {
   return found(await api.GET('/api/v1/pools/{poolId}/rounds', { params }), 'the rounds').items;
 }
 
-export async function roundOf(
-  poolId: string,
-  roundId: string,
-  memberId?: string
-): Promise<PoolRoundDetail> {
-  const api = await serverApi();
-  const query = memberId === undefined ? {} : { memberId };
-  const params = { path: { poolId, roundId }, query };
-  return found(await api.GET('/api/v1/pools/{poolId}/rounds/{roundId}', { params }), 'the round');
-}
+export const roundOf = cache(
+  async (poolId: string, roundId: string, memberId?: string): Promise<PoolRoundDetail> => {
+    const api = await serverApi();
+    const query = memberId === undefined ? {} : { memberId };
+    const params = { path: { poolId, roundId }, query };
+    return found(await api.GET('/api/v1/pools/{poolId}/rounds/{roundId}', { params }), 'the round');
+  }
+);
 
 export async function matchOf(poolId: string, matchId: string): Promise<PoolMatch | undefined> {
   const api = await serverApi();

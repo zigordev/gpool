@@ -10,9 +10,7 @@ import {
   type ShownPick,
   shownPick,
 } from '../../../../../../lib/picks.ts';
-import { nextLockIn } from '../../../../../../lib/pool-matches.ts';
 import page from '../../../layout.module.css';
-import { LockWatch } from '../lock-watch.client.tsx';
 import { usePickSaving } from '../pick-saver.client.tsx';
 import { NothingToPick } from './nothing-to-pick.tsx';
 import { type MatchToPick, PickCard } from './pick-card.client.tsx';
@@ -24,6 +22,8 @@ export interface DayOfPicks {
 
 export interface PickListProps {
   readonly title: string;
+  readonly locks: string | null;
+  readonly lockedAt: string | undefined;
   readonly asOf: string;
   readonly days: readonly DayOfPicks[];
 }
@@ -46,7 +46,7 @@ function targetOf({ id, home, away }: MatchToPick): PickTarget {
   };
 }
 
-export function PickList({ title, asOf, days }: PickListProps) {
+export function PickList({ title, locks, lockedAt, asOf, days }: PickListProps) {
   const t = useTranslations('picks');
   const { entries, put } = usePickSaving();
   const matches = days.flatMap((day) => day.matches);
@@ -73,9 +73,13 @@ export function PickList({ title, asOf, days }: PickListProps) {
     );
   return (
     <>
-      <LockWatch asOf={asOf} next={nextLockIn(matches)} />
       <PageSection title={title} end={open.length === 0 ? null : summary}>
-        {shownDays.length === 0 ? <NothingToPick /> : <p className={page.hint}>{t('how')}</p>}
+        {shownDays.length === 0 ? <NothingToPick lockedAt={lockedAt} /> : null}
+        {locks === null ? null : (
+          <p className={page.hint}>
+            {locks} {t('how')}
+          </p>
+        )}
       </PageSection>
       {shownDays.map((day) => (
         <PageSection key={day.name} title={day.name} variant="label">

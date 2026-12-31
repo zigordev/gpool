@@ -127,6 +127,7 @@ describe('PUT /api/v1/pools/{poolId}/rules', () => {
       rules: { before: classic, after: own },
       name: null,
       memberLimit: null,
+      picksLock: null,
       createdAt: expect.stringMatching(/Z$/),
     });
     expect(logs.find('pool.rules_changed')).toEqual([expect.objectContaining({ poolId: pool.id })]);

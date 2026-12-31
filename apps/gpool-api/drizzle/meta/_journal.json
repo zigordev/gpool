@@ -127,6 +127,13 @@
       "when": 1798657930744,
       "tag": "0017_add_pool_limit_and_note",
       "breakpoints": false
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798714902831,
+      "tag": "0018_add_when_picks_lock",
+      "breakpoints": false
     }
   ]
 }

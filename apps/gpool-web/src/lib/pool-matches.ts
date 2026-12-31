@@ -3,19 +3,21 @@ import type { Score } from './results.ts';
 
 export type MatchState = 'waiting' | 'open' | 'locked' | 'finished';
 
-export function stateOf({
-  homeTeam,
-  awayTeam,
-  open,
-  result,
-}: Pick<PickedMatch, 'homeTeam' | 'awayTeam' | 'open' | 'result'>): MatchState {
+export function stateOf(
+  { open, locksAt, result }: Pick<PickedMatch, 'open' | 'locksAt' | 'result'>,
+  asOf: string
+): MatchState {
   if (result !== null) {
     return 'finished';
   }
-  if (homeTeam === null || awayTeam === null) {
-    return 'waiting';
+  if (open) {
+    return 'open';
   }
-  return open ? 'open' : 'locked';
+  return locksAt <= asOf ? 'locked' : 'waiting';
+}
+
+export function hasStarted({ kickOff }: Pick<PickedMatch, 'kickOff'>, asOf: string): boolean {
+  return kickOff <= asOf;
 }
 
 export function nextLockIn(
@@ -25,6 +27,39 @@ export function nextLockIn(
     .filter(({ open }) => open)
     .map(({ locksAt }) => locksAt)
     .sort()[0];
+}
+
+export function nextTurnIn(
+  matches: readonly Pick<PickedMatch, 'locksAt' | 'kickOff'>[],
+  asOf: string
+): string | undefined {
+  return matches
+    .flatMap(({ locksAt, kickOff }) => [locksAt, kickOff])
+    .filter((moment) => moment > asOf)
+    .sort()[0];
+}
+
+export interface LockPlan {
+  readonly how: 'at_kick_off' | 'together' | 'by_then';
+  readonly last: string;
+  readonly count: number;
+}
+
+export interface LockingRound {
+  readonly asOf: string;
+  readonly matches: readonly Pick<PickedMatch, 'open' | 'locksAt' | 'kickOff'>[];
+}
+
+export function lockPlanOf({ asOf, matches }: LockingRound): LockPlan | undefined {
+  const ahead = matches.filter(({ locksAt }) => locksAt > asOf);
+  const moments = ahead.map(({ locksAt }) => locksAt).sort();
+  const last = moments.at(-1);
+  if (last === undefined || !ahead.some(({ open }) => open)) {
+    return undefined;
+  }
+  const early = ahead.some(({ locksAt, kickOff }) => locksAt !== kickOff);
+  const together = moments[0] === last ? 'together' : 'by_then';
+  return { how: early ? together : 'at_kick_off', last, count: ahead.length };
 }
 
 export interface PopularScore extends Score {

@@ -6,11 +6,13 @@ import { testLocale, testTimeZone } from '../../../../../../../test/locale.ts';
 import {
   familyRound,
   familyRounds,
+  lockingAt,
   officeFirstRound,
   officeNextRound,
   officeRound,
   officeRounds,
   played,
+  roundsDueTogether,
   started,
   tonight,
   waiting,
@@ -43,30 +45,29 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const { asOf } = officeRound;
 const details = [officeFirstRound, officeRound, officeNextRound, familyRound];
+const toLocks = 'href="/p/k7qp4dxm/manage/locks"';
 
 interface Answers {
   readonly pool?: Pool;
   readonly rounds?: readonly PoolRound[];
   readonly matches?: PoolRoundDetail['matches'];
+  readonly locksAt?: string;
   readonly standings?: Standings;
 }
 
-async function open(
-  round?: string,
-  { pool = office, rounds = officeRounds, matches, standings = officeStandings }: Answers = {}
-): Promise<string> {
+async function open(round?: string, answers: Answers = {}): Promise<string> {
+  const { pool = office, rounds = officeRounds, standings = officeStandings } = answers;
+  const { matches, locksAt } = answers;
   api.requirePool.mockResolvedValue(pool);
   api.roundsOf.mockResolvedValue(rounds);
   api.standingsOf.mockResolvedValue(standings);
   api.roundOf.mockImplementation(async (_poolId: string, id: string) => {
     const asked = rounds.find((one) => one.id === id) as PoolRound;
     const planned = details.find((one) => one.id === id)?.matches ?? [];
-    return {
-      ...asked,
-      asOf: officeRound.asOf,
-      matches: matches ?? planned,
-    } satisfies PoolRoundDetail;
+    const detail: PoolRoundDetail = { ...asked, asOf, matches: matches ?? planned };
+    return locksAt === undefined ? detail : lockingAt(detail, locksAt);
   });
   return render(
     await Matches({
@@ -133,7 +134,7 @@ describe('the page of the matches', () => {
     const html = await open();
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', '/matches');
-    expect(api.roundOf).toHaveBeenCalledExactlyOnceWith(office.id, officeRound.id);
+    expect(new Set(api.roundOf.mock.calls.flat())).toEqual(new Set([office.id, officeRound.id]));
     expect(html).toContain('Office pool · European Championship 2028');
     expect(headingsIn(html)).toEqual([
       t('nav.matches'),
@@ -149,8 +150,8 @@ describe('the page of the matches', () => {
       `prev ${t('rounds.matchday', { number: 1 })} /p/k7qp4dxm/matches?round=1`,
       `next ${t('rounds.matchday', { number: 3 })} /p/k7qp4dxm/matches?round=3`,
     ]);
-    expect(html).toContain(asHtml(t('matches.how')));
-    expect(watchIn(html)).toBe(`${officeRound.asOf} ${tonight.locksAt}`);
+    expect(html).toContain(asHtml(t('locks.atKickOff')));
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.locksAt}`);
   });
 
   it('says of each match what a person can do with it, and leads to its own page', async () => {
@@ -191,8 +192,9 @@ describe('the page of the matches', () => {
       `${t('standings.place')}: ${t('matches.placeOf', { place: 2, count: 6 })}`,
       `${t('matches.missing')}: 3`,
     ]);
-    expect(html).not.toContain(asHtml(t('matches.how')));
-    expect(watchIn(html)).toBe(`${officeRound.asOf} undefined`);
+    expect(html).not.toContain(asHtml(t('locks.atKickOff')));
+    expect(html).not.toContain(toLocks);
+    expect(watchIn(html)).toBe(`${asOf} undefined`);
     expect(alertIn(html)).toBeUndefined();
     expect(headingsIn(html).slice(2)).toEqual([
       'Saturday, June 10',
@@ -259,6 +261,57 @@ describe('the page of the matches', () => {
   });
 });
 
+describe('the lock of a round', () => {
+  const t = textsIn('en');
+  const soon = '2028-06-14T18:00:00.000Z';
+  const tomorrow = '2028-06-15T12:00:00.000Z';
+  const anHourAgo = '2028-06-14T15:00:00.000Z';
+
+  it('is named when it comes before the matches start, and the page waits for it', async () => {
+    const html = await open(undefined, { locksAt: soon });
+
+    const words = { count: 5, near: 'today', day: '', time: '18:00' };
+    expect(html).toContain(asHtml(t('locks.together', words)));
+    expect(html).not.toContain(asHtml(t('locks.atKickOff')));
+    expect(watchIn(html)).toBe(`${asOf} ${soon}`);
+  });
+
+  it('is a last moment while some matches start before it', async () => {
+    const html = await open(undefined, { locksAt: tomorrow });
+
+    const words = { near: 'tomorrow', day: '', time: '12:00' };
+    expect(html).toContain(asHtml(t('locks.byThen', words)));
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.kickOff}`);
+  });
+
+  it('marks its matches as locked, and as started only from their kick-off on', async () => {
+    const html = await open(undefined, { locksAt: anHourAgo });
+
+    const locked = t('picks.locked');
+    expect(cardsIn(html).slice(0, 3)).toEqual([
+      `13:00 · ${t('matches.started')} | Italy – Albania | ${locked} | ${t('matches.yourPick', { home: 2, away: 0 })}`,
+      `19:00 | Spain – Portugal | ${locked} | ${t('matches.yourPick', { home: 2, away: 1 })}`,
+      `19:00 | Croatia – Hungary | ${locked} | ${t('matches.noPick')}`,
+    ]);
+    expect(cardsIn(html).at(-1)).toBe(
+      `16:00 | Poland – ${t('match.open')} | ${locked} | ${t('matches.noPick')}`
+    );
+    expect(html).not.toContain(toLocks);
+    expect(alertIn(html)).toBeUndefined();
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.kickOff}`);
+  });
+
+  it('leads only an admin to the page that changes it', async () => {
+    const toAdmin = await open();
+    const toMember = await open(undefined, { pool: { ...office, role: 'member' } });
+
+    expect(toAdmin).toContain(`aria-label="${t('pool.editLocks')}"`);
+    expect(toAdmin).toContain(toLocks);
+    expect(toMember).toContain(asHtml(t('locks.atKickOff')));
+    expect(toMember).not.toContain(toLocks);
+  });
+});
+
 describe('the picks that are missing', () => {
   const t = textsIn('en');
   const today = { near: 'today', day: '', time: '19:00' };
@@ -267,7 +320,7 @@ describe('the picks that are missing', () => {
     expect(alertIn(await open())).toEqual({
       says: [
         t('picks.missing', { count: 3 }),
-        t('matches.firstLock', { ...today, count: 3 }),
+        t('matches.firstLock', { ...today, which: 'first' }),
         t('matches.toPicks'),
       ],
       leadsTo: '/p/k7qp4dxm/picks',
@@ -280,7 +333,7 @@ describe('the picks that are missing', () => {
     expect(alertIn(await open('3'))).toEqual({
       says: [
         t('picks.missing', { count: 1 }),
-        t('matches.firstLock', { near: 'other', day, time: '19:00', count: 1 }),
+        t('matches.firstLock', { near: 'other', day, time: '19:00', which: 'one' }),
         t('matches.toPicks'),
       ],
       leadsTo: '/p/k7qp4dxm/picks?round=3',
@@ -293,7 +346,7 @@ describe('the picks that are missing', () => {
     const html = await open(undefined, { rounds });
 
     expect(headingsIn(html)[1]).toBe(t('rounds.matchday', { number: 1 }));
-    const firstLock = t('matches.firstLock', { ...today, count: 3 });
+    const firstLock = t('matches.firstLock', { ...today, which: 'first' });
     expect(alertIn(html)).toEqual({
       says: [
         t('picks.missing', { count: 3 }),
@@ -302,7 +355,33 @@ describe('the picks that are missing', () => {
       ],
       leadsTo: '/p/k7qp4dxm/picks',
     });
-    expect(watchIn(html)).toBe(`${officeRound.asOf} ${tonight.locksAt}`);
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.locksAt}`);
+  });
+
+  it('are counted over every round that locks next, and lead to the first of them', async () => {
+    const html = await open(undefined, {
+      rounds: roundsDueTogether,
+      locksAt: '2028-06-14T18:00:00.000Z',
+    });
+
+    const rounds = [2, 3].map((number) => t('rounds.matchday', { number })).join(' and ');
+    const lock = t('matches.firstLock', { ...today, time: '18:00', which: 'all' });
+    expect(alertIn(html)).toEqual({
+      says: [t('picks.missing', { count: 4 }), `${rounds} · ${lock}`, t('matches.toPicks')],
+      leadsTo: '/p/k7qp4dxm/picks',
+    });
+    expect(api.roundOf).toHaveBeenCalledWith(office.id, officeNextRound.id);
+  });
+
+  it('leave the moment to the line of the round when all of it locks together', async () => {
+    const html = await open(undefined, { locksAt: '2028-06-14T18:00:00.000Z' });
+
+    const line = t('locks.together', { ...today, time: '18:00', count: 5 });
+    expect(html.split(asHtml(line))).toHaveLength(2);
+    expect(alertIn(html)).toEqual({
+      says: [t('picks.missing', { count: 3 }), t('matches.toPicks')],
+      leadsTo: '/p/k7qp4dxm/picks',
+    });
   });
 
   it('are not brought up on a round that somebody opened to look at', async () => {
@@ -316,16 +395,18 @@ describe('the picks that are missing', () => {
 
     const says = alertIn(await open(undefined, { matches }))?.says;
 
-    const day = 'Saturday, June 17';
-    expect(says).toContain(t('matches.firstLock', { near: 'other', day, time: '16:00', count: 3 }));
+    const lock = { which: 'one', near: 'other', day: 'Saturday, June 17', time: '16:00' };
+    expect(says).toContain(t('picks.missing', { count: 1 }));
+    expect(says).toContain(t('matches.firstLock', lock));
   });
 
   it('are none once every pick of the round is made, or a match has locked since', async () => {
-    const complete = officeRounds.map((round) => ({ ...round, missingPicks: 0 }));
-    const matches = [{ ...started, pick: null }, tonight];
+    const rounds = officeRounds.map((round) => ({ ...round, missingPicks: 0 }));
+    const complete = officeRound.matches.map((match) => ({ ...match, pick: tonight.pick }));
+    const lockedSince = [{ ...started, pick: null }, tonight];
 
-    expect(alertIn(await open(undefined, { rounds: complete }))).toBeUndefined();
-    expect(alertIn(await open(undefined, { matches }))).toBeUndefined();
+    expect(alertIn(await open(undefined, { rounds, matches: complete }))).toBeUndefined();
+    expect(alertIn(await open(undefined, { matches: lockedSince }))).toBeUndefined();
   });
 });
 

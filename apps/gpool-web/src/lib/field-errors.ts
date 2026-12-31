@@ -33,6 +33,8 @@ export function useFieldError(): FieldErrorText {
         return t('shirtNumber');
       case 'invite-code':
         return t('inviteCode');
+      case 'date-passed':
+        return t('datePassed');
       default:
         return t('invalid');
     }

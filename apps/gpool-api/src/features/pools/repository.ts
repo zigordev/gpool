@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { afterCursor, type CursorValue, keysetOrder, type SortDirection } from '@zigordev/api';
 import type { Language } from '@zigordev/email';
 import type { Database } from '@zigordev/events';
@@ -17,7 +18,9 @@ import {
 } from '../../db/schema.ts';
 import { rememberLanguage } from '../account/email-settings.ts';
 import { roundsOfSeason } from '../matches/repository.ts';
-import { currentRound, missingPicks } from '../picks/open.ts';
+import { keepLocks } from '../picks/kept-locks.ts';
+import { lockColumns, type PicksLock, toPicksLock } from '../picks/lock.ts';
+import { isDue, missingPicks } from '../picks/open.ts';
 import { readyMade } from '../rules/ready-made.ts';
 import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
@@ -40,9 +43,13 @@ export interface Making {
 export interface Changing {
   readonly adminId: string;
   readonly checkLimit: (memberLimit: number, people: number) => void;
+  readonly checkLock: (picksLock: PicksLock) => void;
 }
 
-type HistoryLine = Pick<typeof poolChanges.$inferInsert, 'kind' | 'name' | 'memberLimit'>;
+type HistoryLine = Pick<
+  typeof poolChanges.$inferInsert,
+  'kind' | 'name' | 'memberLimit' | 'picksLock'
+>;
 
 const tries = 5;
 const actors = alias(users, 'actors');
@@ -78,8 +85,10 @@ function poolRows(db: Database) {
       inviteCode: pools.inviteCode,
       joining: pools.joining,
       memberLimit: pools.memberLimit,
+      picksLock: pools.picksLock,
+      picksLockAt: pools.picksLockAt,
       requestCount: db.$count(poolRequests, eq(poolRequests.poolId, pools.id)),
-      missingPicks: missingPicks(db, currentRound(db, pools.seasonId)),
+      missingPicks: missingPicks(db, isDue(db, matches.roundId, pools), pools),
       memberId: poolMembers.id,
       role: poolMembers.role,
       joinedAt: poolMembers.createdAt,
@@ -121,7 +130,7 @@ export async function peopleIn(db: Database, poolId: string): Promise<number> {
 
 function historyOf(
   before: LockedPool,
-  { name, joining, memberLimit, note }: PoolSettings
+  { name, joining, memberLimit, picksLock, note }: PoolSettings
 ): HistoryLine[] {
   const lines: HistoryLine[] = [];
   if (name !== undefined && name !== before.name) {
@@ -133,6 +142,12 @@ function historyOf(
   if (memberLimit !== undefined && memberLimit !== before.memberLimit) {
     const limits = { before: before.memberLimit, after: memberLimit };
     lines.push({ kind: 'limit_changed', memberLimit: limits });
+  }
+  if (picksLock !== undefined) {
+    const locks = { before: toPicksLock(before), after: toPicksLock(lockColumns(picksLock)) };
+    if (!isDeepStrictEqual(locks.before, locks.after)) {
+      lines.push({ kind: 'lock_changed', picksLock: locks });
+    }
   }
   if (note !== undefined && note !== before.note) {
     lines.push({ kind: note === null ? 'note_removed' : 'note_pinned' });
@@ -231,9 +246,9 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
     async update(
       poolId: string,
       settings: PoolSettings,
-      { adminId, checkLimit }: Changing
+      { adminId, checkLimit, checkLock }: Changing
     ): Promise<PoolChange['kind'][]> {
-      const { name, joining, memberLimit, note } = settings;
+      const { name, joining, memberLimit, picksLock, note } = settings;
       return db.transaction(async (tx) => {
         const pool = await lockAsAdmin(tx, poolId, adminId);
         if (memberLimit !== undefined) {
@@ -243,10 +258,22 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
         if (lines.length === 0) {
           return [];
         }
+        const newLock = lines.find(({ kind }) => kind === 'lock_changed') && picksLock;
+        if (newLock !== undefined) {
+          checkLock(newLock);
+          await keepLocks(tx, poolId);
+        }
         const newNote = note === undefined || note === pool.note ? {} : pinnedBy(adminId, note);
         await tx
           .update(pools)
-          .set({ name, joining, memberLimit, ...newNote, updatedAt: sql`now()` })
+          .set({
+            name,
+            joining,
+            memberLimit,
+            ...(newLock && lockColumns(newLock)),
+            ...newNote,
+            updatedAt: sql`now()`,
+          })
           .where(eq(pools.id, poolId));
         await tx
           .insert(poolChanges)
@@ -286,6 +313,7 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
           rules: poolChanges.rules,
           name: poolChanges.name,
           memberLimit: poolChanges.memberLimit,
+          picksLock: poolChanges.picksLock,
           createdAt: poolChanges.createdAt,
         })
         .from(poolChanges)

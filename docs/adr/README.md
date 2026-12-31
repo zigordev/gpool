@@ -19,5 +19,6 @@ To add one, use the `write-decision-record` skill, or copy [its template](../../
 | [0007](0007-a-pool-always-has-an-admin-and-passes-on-by-itself.md)          | A pool always has an admin, and passes on by itself                | 2026-12-29 | accepted                            |
 | [0008](0008-each-pool-keeps-its-own-rules-as-one-document.md)               | Each pool keeps its own rules, as one document                     | 2026-12-29 | accepted                            |
 | [0009](0009-a-job-counts-the-points-of-a-match-again-after-every-result.md) | A job counts the points of a match again after every result        | 2026-12-29 | accepted                            |
-| [0010](0010-a-pick-is-open-until-its-match-starts-and-names-its-teams.md)   | A pick is open until its match starts, and names its teams         | 2026-12-30 | accepted                            |
+| [0010](0010-a-pick-is-open-until-its-match-starts-and-names-its-teams.md)   | A pick is open until its match starts, and names its teams         | 2026-12-30 | accepted, partly superseded by 0012 |
 | [0011](0011-a-change-to-a-pools-points-counts-for-every-round.md)           | A change to a pool's points counts for every round                 | 2026-12-30 | accepted                            |
+| [0012](0012-an-admin-chooses-when-the-picks-lock.md)                        | An admin chooses when the picks lock                               | 2026-12-31 | accepted                            |

@@ -2,6 +2,7 @@ import { ActivityItem, ActivityList } from '@zigordev/ui';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { PoolChange } from '../../../../../lib/pools.ts';
 import { matchScoreLines, useLineTitles } from '../../rule-lines.ts';
+import { useLockLabel } from './lock-rule.tsx';
 import { useMoments } from './moments.ts';
 
 export interface ChangeListProps {
@@ -13,6 +14,7 @@ export function ChangeList({ changes }: ChangeListProps) {
   const format = useFormatter();
   const { momentOf } = useMoments();
   const titles = useLineTitles();
+  const lockLabel = useLockLabel();
 
   function changesIn({ before, after }: NonNullable<PoolChange['rules']>): string[] {
     return matchScoreLines
@@ -23,6 +25,10 @@ export function ChangeList({ changes }: ChangeListProps) {
       }))
       .filter((points) => points.before !== points.after)
       .map((points) => t('fromTo', points));
+  }
+
+  function locksIn(locks: PoolChange['picksLock']) {
+    return locks && { before: lockLabel(locks.before), after: lockLabel(locks.after) };
   }
 
   function textOf(change: PoolChange): string {
@@ -61,6 +67,8 @@ export function ChangeList({ changes }: ChangeListProps) {
         return t('nameChanged', { name, ...change.name });
       case 'limit_changed':
         return t('limitChanged', { name, ...change.memberLimit });
+      case 'lock_changed':
+        return t('lockChanged', { name, ...locksIn(change.picksLock) });
       case 'note_pinned':
         return t('notePinned', { name });
       case 'note_removed':

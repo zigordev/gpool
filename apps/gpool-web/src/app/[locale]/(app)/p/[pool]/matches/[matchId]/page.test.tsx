@@ -40,6 +40,7 @@ afterEach(() => {
 });
 
 const t = textsIn('en');
+const todayAt = (time: string) => ({ near: 'today', day: '', time });
 
 async function open(match: PoolMatch | undefined, id = match?.id ?? 'gone'): Promise<string> {
   api.requirePool.mockResolvedValue(office);
@@ -175,8 +176,16 @@ describe('the page of one match', () => {
   });
 
   it.each([
-    ['with your pick', openMatch, ['2–1', t('matches.change'), t('matches.untilKickOff')]],
-    ['without one', missingMatch, [t('matches.noPick'), t('matches.pick'), t('matches.pickUntil')]],
+    [
+      'with your pick',
+      openMatch,
+      ['2–1', t('matches.change'), t('matches.changeUntil', todayAt('19:00'))],
+    ],
+    [
+      'without one',
+      missingMatch,
+      [t('matches.noPick'), t('matches.pick'), t('matches.pickUntil', todayAt('19:00'))],
+    ],
   ])('keeps the picks of the others hidden before the start, %s', async (_what, match, yours) => {
     const html = await open(match);
 
@@ -185,7 +194,7 @@ describe('the page of one match', () => {
     expect(textsOf(own)).toEqual(yours);
     expect(own).toContain('href="/p/k7qp4dxm/picks"');
     const everyone = sectionOf(html, t('matches.everyone'));
-    expect(everyone).toContain(asHtml(t('matches.hiddenTitle')));
+    expect(everyone).toContain(asHtml(t('matches.hiddenTitle', todayAt('19:00'))));
     expect(everyone).toContain(asHtml(t('matches.hiddenText')));
     expect(everyone).not.toContain('ds-list');
     expect(html).toContain(`<data value="${match.asOf} ${match.locksAt}"`);
@@ -205,8 +214,33 @@ describe('the page of one match', () => {
     const html = await open(waitingMatch);
 
     expect(headIn(html)).toEqual([`Poland – ${t('match.open')}`, 'Sunday, June 18, 16:00']);
-    expect(textsOf(sectionOf(html, t('matches.yours')))).toEqual([t('matches.teamsFirst')]);
-    expect(html).toContain(asHtml(t('matches.hiddenTitle')));
+    const lock = { near: 'other', day: 'Sunday, June 18', time: '16:00' };
+    expect(textsOf(sectionOf(html, t('matches.yours')))).toEqual([t('matches.teamsFirst', lock)]);
+    expect(html).toContain(asHtml(t('matches.hiddenTitle', lock)));
+  });
+
+  it('names the moment its picks lock when that comes before the kick-off', async () => {
+    const locksAt = '2028-06-14T18:00:00.000Z';
+
+    const html = await open({ ...openMatch, locksAt });
+
+    expect(headIn(html)[1]).toBe(`${t('days.today')}, 19:00`);
+    expect(sectionOf(html, t('matches.yours'))).toContain(
+      asHtml(t('matches.changeUntil', todayAt('18:00')))
+    );
+    expect(html).toContain(asHtml(t('matches.hiddenTitle', todayAt('18:00'))));
+    expect(html).toContain(`<data value="${openMatch.asOf} ${locksAt}"`);
+  });
+
+  it("shows everyone's picks once they are locked, also before the match starts", async () => {
+    const locked = { open: false, locksAt: '2028-06-14T15:00:00.000Z', picks: startedMatch.picks };
+
+    const html = await open({ ...openMatch, ...locked });
+
+    expect(headIn(html)[1]).toBe(`${t('days.today')}, 19:00`);
+    expect(textsOf(sectionOf(html, t('matches.yours')))).toEqual(['2–1', t('picks.locked')]);
+    expect(peopleIn(sectionOf(html, t('matches.everyone')))).toHaveLength(6);
+    expect(html).toContain(`<data value="${openMatch.asOf} ${openMatch.kickOff}"`);
   });
 
   it('shows who is in the pool when a match has started without its teams or a pick', async () => {

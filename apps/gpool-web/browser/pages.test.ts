@@ -20,7 +20,7 @@ import {
   type Locator,
   type Page,
 } from 'playwright';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Invitation,
   joinPath,
@@ -52,6 +52,8 @@ import {
   familyRound,
   familyRounds,
   hungary,
+  lockedRounds,
+  lockingAt,
   missingMatch,
   officeEmptyRound,
   officeFirstRound,
@@ -60,6 +62,7 @@ import {
   officeRounds,
   openMatch,
   playedMatch,
+  roundsDueTogether,
   startedMatch,
 } from '../test/picks.ts';
 import {
@@ -169,6 +172,7 @@ const membersOfOffice = `${theOffice}/members`;
 const rulesOfOffice = `${theOffice}/rules`;
 const settings = poolPath(office.shortId, '/manage/settings');
 const scoring = poolPath(office.shortId, '/manage/scoring');
+const locks = poolPath(office.shortId, '/manage/locks');
 
 function answersFor({ id }: PoolMatch): string {
   return `/api/v1/pools/${office.id}/matches/${id}`;
@@ -253,6 +257,7 @@ const visits: readonly Visit[] = [
   { path: poolPath(family.shortId, '/rules'), as: 'person', status: 200 },
   { path: settings, as: 'person', status: 200 },
   { path: scoring, as: 'person', status: 200 },
+  { path: locks, as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/members'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/members'), as: 'person', status: 200 },
   { path: memberPath(office.shortId, ada.id), as: 'person', status: 200 },
@@ -374,9 +379,9 @@ async function saveRules(request: IncomingMessage, response: ServerResponse): Pr
 }
 
 async function saveSettings(request: IncomingMessage, response: ServerResponse): Promise<void> {
-  const { note: text, ...others } = (await json(request)) as { readonly note: string };
+  const { note: text, ...others } = (await json(request)) as { readonly note?: string };
   const note = { text, by: ada.name, pinnedAt: officeRound.asOf };
-  const changed = { ...office, ...others, note };
+  const changed = { ...office, ...others, ...(text === undefined ? {} : { note }) } as Pool;
   pools = [changed, family];
   answer(response, changed);
 }
@@ -698,21 +703,35 @@ function fieldsOf(form: Locator): Promise<(string | boolean)[]> {
     );
 }
 
-const early = { email: 'early@example.com', text: 'typed much too soon', shirt: '7' } as const;
+const early = {
+  email: 'early@example.com',
+  text: 'typed much too soon',
+  shirt: '7',
+  date: '2030-06-10T18:00',
+} as const;
+
+async function whatFits(field: Locator): Promise<string> {
+  const type = await field.getAttribute('type');
+  if (type === 'email') {
+    return early.email;
+  }
+  if (type === 'datetime-local') {
+    return early.date;
+  }
+  return (await field.getAttribute('inputmode')) === 'numeric' ? early.shirt : early.text;
+}
 
 async function fillIn(form: Locator): Promise<void> {
-  const typed = 'input:not([type="checkbox"], [type="radio"], [readonly], [aria-hidden="true"])';
-  for (const field of await form.locator(`${typed}, textarea`).all()) {
-    const isEmail = (await field.getAttribute('type')) === 'email';
-    const isNumber = (await field.getAttribute('inputmode')) === 'numeric';
-    await field.fill(isEmail ? early.email : isNumber ? early.shirt : early.text);
+  const radio = form.page().getByRole('radio');
+  for (const choice of await form.getByRole('group').filter({ has: radio }).all()) {
+    await choice.getByRole('radio').last().check();
   }
   for (const box of await form.getByRole('checkbox').all()) {
     await box.check();
   }
-  const radio = form.page().getByRole('radio');
-  for (const choice of await form.getByRole('group').filter({ has: radio }).all()) {
-    await choice.getByRole('radio').last().check();
+  const typed = 'input:not([type="checkbox"], [type="radio"], [readonly], [aria-hidden="true"])';
+  for (const field of await form.locator(`${typed}, textarea`).all()) {
+    await field.fill(await whatFits(field));
   }
 }
 
@@ -788,6 +807,14 @@ const earlyForms = [
     asks: theOffice,
     sends: { name: early.text, note: early.text },
     says: 'settings.failed',
+  },
+  {
+    path: locks,
+    as: 'person',
+    button: 'locks.save',
+    asks: theOffice,
+    sends: { picksLock: { at: 'date', date: '2030-06-10T23:00:00.000Z' } },
+    says: 'locks.failed',
   },
   {
     path: '/data/new',
@@ -1574,26 +1601,29 @@ describe('the matches of a pool', () => {
     }
   });
 
-  it('show the picks of everyone in an open window as soon as the match starts', async () => {
+  it('show the picks of everyone in an open window as soon as they lock', async () => {
     const { asOf } = openMatch;
     const locksAt = new Date(Date.parse(asOf) + 1_000).toISOString();
     forMembers.set(answersFor(openMatch), { ...openMatch, locksAt });
-    const context = await watchedContext({ locale: 'en' });
+    const context = await watchedContext({ locale: 'en', timezoneId: 'UTC' });
     await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
     const page = await context.newPage();
     const t = textsIn('en');
+    const hidden = page.getByText(
+      t('matches.hiddenTitle', { near: 'today', day: '', time: '16:00' })
+    );
     try {
       await page.goto(`${base}${poolMatchPath(office.shortId, openMatch.id)}`, {
         waitUntil: 'load',
       });
-      await page.getByText(t('matches.hiddenTitle')).waitFor();
+      await hidden.waitFor();
       expect(await page.content()).not.toContain(ben.name);
 
       const { picks } = startedMatch;
-      forMembers.set(answersFor(openMatch), { ...openMatch, open: false, picks });
+      forMembers.set(answersFor(openMatch), { ...openMatch, locksAt: asOf, open: false, picks });
 
       await page.getByText(ben.name).waitFor({ timeout: 10_000 });
-      expect(await page.getByText(t('matches.hiddenTitle')).count()).toBe(0);
+      expect(await hidden.count()).toBe(0);
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
       forMembers.set(answersFor(openMatch), openMatch);
@@ -1853,6 +1883,131 @@ describe('what the picks earn', () => {
     } finally {
       letScriptsIn();
       forMembers.set(rulesOfOffice, classic);
+      await context.close();
+    }
+  });
+});
+
+describe('when the picks lock', () => {
+  const allRounds = `${theOffice}/rounds`;
+  const rounds = [officeRound, officeNextRound];
+
+  function lockAt(moment: string, listed: readonly PoolRound[], date: string): void {
+    pools = [{ ...office, picksLock: { at: 'date', date } }, family];
+    forMembers.set(allRounds, { items: listed });
+    for (const round of rounds) {
+      forMembers.set(`${allRounds}/${round.id}`, lockingAt(round, moment));
+    }
+  }
+
+  afterEach(() => {
+    pools = [office, family];
+    forMembers.set(allRounds, { items: officeRounds });
+    for (const round of rounds) {
+      forMembers.set(`${allRounds}/${round.id}`, round);
+    }
+  });
+
+  async function check(page: Page): Promise<void> {
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(
+      violations.map(
+        (violation) =>
+          `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`
+      )
+    ).toEqual([]);
+  }
+
+  async function openPhone(timezoneId: string): Promise<BrowserContext> {
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      timezoneId,
+      viewport: { width: 390, height: 844 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    return context;
+  }
+
+  it('is chosen on a phone by an admin, who reads that the date is missing, under the policy', async () => {
+    const context = await openPhone('Europe/Madrid');
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const date = page.getByLabel(t('locks.dateLabel'));
+    const save = page.getByRole('button', { name: t('locks.save') });
+    try {
+      await page.goto(`${base}/es${poolPath(office.shortId)}`, { waitUntil: 'networkidle' });
+      const row = page.getByRole('main').getByRole('link', {
+        name: new RegExp(`^${t('locks.title')}`),
+      });
+      await row.click();
+      await page.waitForURL(`${base}/es${locks}`);
+      await save.waitFor();
+      expect(await date.isVisible()).toBe(false);
+
+      await page.getByText(t('locks.date')).click();
+      await save.click();
+      await page.getByText(t('fields.required')).waitFor();
+      await check(page);
+
+      await date.fill('2030-06-10T20:45');
+      await save.click();
+      await page.waitForURL(`${base}/es${poolPath(office.shortId, '/rules')}`);
+      await page.getByText(t('locks.atDate', { moment: '10 jun 2030, 20:45' })).waitFor();
+      expect(pools[0]?.picksLock).toEqual({ at: 'date', date: '2030-06-10T18:45:00.000Z' });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('keeps the way that an admin chooses before the scripts arrive', async () => {
+    const context = await openPhone('UTC');
+    const page = await context.newPage();
+    const letScriptsIn = await holdScripts(page);
+    const t = textsIn('es');
+    const chosen = page.getByRole('radio', { name: t('locks.date') });
+    try {
+      await page.goto(`${base}/es${locks}`, { waitUntil: 'commit' });
+      await page.getByText(t('locks.date')).click();
+      await page.getByLabel(t('locks.dateLabel')).waitFor();
+
+      letScriptsIn();
+      await page.waitForLoadState('networkidle');
+
+      expect(await chosen.isChecked()).toBe(true);
+    } finally {
+      letScriptsIn();
+      await context.close();
+    }
+  });
+
+  it('is named beside the picks of every round, and shows them all once it is over', async () => {
+    const context = await openPhone('UTC');
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const main = page.getByRole('main');
+    const at = { near: 'today', day: '', time: '18:00' };
+    try {
+      lockAt('2028-06-14T18:00:00.000Z', roundsDueTogether, '2099-06-14T18:00:00.000Z');
+      await page.goto(`${base}/es${poolPath(office.shortId, '/picks')}`, {
+        waitUntil: 'networkidle',
+      });
+      await main.getByText(t('locks.together', { ...at, count: 5 })).waitFor();
+      await main.getByText(t('matches.firstLock', { ...at, which: 'one' })).waitFor();
+      await check(page);
+
+      lockAt('2028-06-14T15:00:00.000Z', lockedRounds, '2026-06-14T15:00:00.000Z');
+      await page.reload({ waitUntil: 'networkidle' });
+      await main.getByText(t('picks.lockedTitle')).waitFor();
+      await check(page);
+
+      await page.goto(`${base}/es${poolHome(office.shortId)}`, { waitUntil: 'networkidle' });
+      expect(await main.getByText(t('picks.locked'), { exact: true }).count()).toBe(6);
+      await check(page);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
       await context.close();
     }
   });

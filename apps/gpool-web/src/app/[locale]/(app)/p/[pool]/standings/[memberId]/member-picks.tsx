@@ -1,27 +1,27 @@
 import { Card, Icon, List, ListRow, Pill } from '@zigordev/ui';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { NamedDay } from '../../../../../../../lib/day-names.ts';
-import { timeFormat } from '../../../../../../../lib/kick-offs.ts';
 import { Link } from '../../../../../../../lib/link.ts';
-import { stateOf } from '../../../../../../../lib/pool-matches.ts';
+import type { NamedMoment } from '../../../../../../../lib/moment-names.ts';
+import { hasStarted, stateOf } from '../../../../../../../lib/pool-matches.ts';
 import { type PickedMatch, poolMatchPath } from '../../../../../../../lib/pools.ts';
 import { useRuleTitle } from '../../../../rule-lines.ts';
 import { MatchTitle } from '../../matches/pool-match.tsx';
 
 export interface MemberPicksProps {
   readonly matches: readonly PickedMatch[];
+  readonly asOf: string;
   readonly you: boolean;
   readonly shortId: string;
-  readonly dayOf: (moment: string) => NamedDay;
+  readonly nameOf: (moment: string) => NamedMoment;
 }
 
-export function MemberPicks({ matches, you, shortId, dayOf }: MemberPicksProps) {
+export function MemberPicks(props: MemberPicksProps) {
+  const { matches, asOf, you, shortId, nameOf } = props;
   const t = useTranslations('standings');
   const words = useTranslations('matches');
   const picks = useTranslations('picks');
   const format = useFormatter();
   const ruleTitle = useRuleTitle();
-  const timeOf = (moment: string) => format.dateTime(new Date(moment), timeFormat);
 
   function pickOf({ pick }: PickedMatch): string {
     if (pick === null) {
@@ -32,14 +32,15 @@ export function MemberPicks({ matches, you, shortId, dayOf }: MemberPicksProps) 
   }
 
   function hiddenUntil(moment: string): string {
-    const { near, date } = dayOf(moment);
-    return t('hidden', { near: near ?? 'other', day: date, time: timeOf(moment) });
+    const { near, day, time } = nameOf(moment);
+    return t('hidden', { near, day, time });
   }
 
   function partsOf(match: PickedMatch) {
     const { earned, kickOff, locksAt } = match;
-    const moment = `${dayOf(kickOff).title}, ${timeOf(kickOff)}`;
-    switch (stateOf(match)) {
+    const start = nameOf(kickOff);
+    const moment = `${start.title}, ${start.time}`;
+    switch (stateOf(match, asOf)) {
       case 'finished':
         return {
           detail: [pickOf(match), ...(earned === null ? [] : [ruleTitle(earned.rule)])],
@@ -47,7 +48,7 @@ export function MemberPicks({ matches, you, shortId, dayOf }: MemberPicksProps) 
         };
       case 'locked':
         return {
-          detail: [pickOf(match), words('started')],
+          detail: [pickOf(match), hasStarted(match, asOf) ? words('started') : moment],
           end: <Pill tone="neutral">{picks('locked')}</Pill>,
         };
       case 'open':

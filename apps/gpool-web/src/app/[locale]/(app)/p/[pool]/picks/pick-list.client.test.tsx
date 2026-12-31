@@ -21,6 +21,8 @@ vi.mock('../live-pool.client.tsx', () => ({ usePoolRefresh: () => refresh }));
 
 const { asOf } = officeRound;
 const t = textsIn('en');
+const title = 'Matchday 2';
+const locks = t('locks.atKickOff');
 
 function secondsLater(seconds: number): string {
   return new Date(Date.parse(asOf) + seconds * 1000).toISOString();
@@ -58,8 +60,12 @@ function Stage({ first }: { readonly first: PickListProps }) {
   );
 }
 
-async function show(days: readonly DayOfPicks[], locale?: Locale): Promise<void> {
-  await render(<Stage first={{ title: 'Matchday 2', asOf, days }} />, locale);
+async function show(
+  days: readonly DayOfPicks[],
+  { locale, ...props }: Partial<PickListProps> & { readonly locale?: Locale } = {}
+): Promise<void> {
+  const first = { title, locks, lockedAt: undefined, asOf, days, ...props };
+  await render(<Stage first={first} />, locale);
 }
 
 const teams = {
@@ -125,7 +131,7 @@ describe('the picks of a round', () => {
       'Saturday, June 17',
     ]);
     await expect.element(page.getByText(t('picks.missing', { count: 2 }))).toBeVisible();
-    await expect.element(page.getByText(t('picks.how'))).toBeVisible();
+    await expect.element(page.getByText(`${locks} ${t('picks.how')}`)).toBeVisible();
     await expect.element(goalsOf('Spain')).toHaveValue('2');
     await expect.element(goalsOf('Portugal')).toHaveValue('1');
     await expect.element(goalsOf('Croatia').first()).toHaveValue('');
@@ -134,14 +140,15 @@ describe('the picks of a round', () => {
   });
 
   it('says when every pick is made, in Spanish too', async () => {
-    await show(daysWith(picked), 'es');
+    await show(daysWith(picked), { locale: 'es' });
 
     await expect.element(page.getByText(textsIn('es')('picks.complete'))).toBeVisible();
     await expect.element(said(textsIn('es')('picks.saved'))).toBeVisible();
   });
 
   it('says so when no match takes a pick, and leaves out the ones that were locked before', async () => {
-    await show(daysWith({ ...picked, open: false }, { ...missing, open: false }));
+    const days = daysWith({ ...picked, open: false }, { ...missing, open: false });
+    await show(days, { locks: null });
 
     await expect.element(page.getByText(t('picks.emptyTitle'))).toBeVisible();
     await expect.element(page.getByText(t('picks.how'))).not.toBeInTheDocument();
@@ -272,6 +279,17 @@ describe('the picks while the page stays open', () => {
     await expect.element(page.getByText(t('picks.emptyTitle'))).not.toBeInTheDocument();
   });
 
+  it('say when they locked, once the one date of the pool is over', async () => {
+    await show([], { locks: null });
+    await expect.element(page.getByText(t('picks.emptyTitle'))).toBeVisible();
+
+    await bring({ lockedAt: '2026-06-14T15:00:00.000Z' });
+
+    await expect.element(page.getByText(t('picks.lockedTitle'))).toBeVisible();
+    await expect.element(page.getByText(t('picks.how'))).not.toBeInTheDocument();
+    await expect.element(page.getByText(t('picks.emptyTitle'))).not.toBeInTheDocument();
+  });
+
   it('say what became of a pick that was on its way when its match locked', async () => {
     api.put.mockRejectedValue(new TypeError('Failed to fetch'));
     await show(daysWith(missing));
@@ -281,23 +299,6 @@ describe('the picks while the page stays open', () => {
     await bring({ days: daysWith({ ...missing, open: false }) });
 
     await expect.element(said(t('picks.unsaved'))).toBeVisible();
-  });
-
-  it('ask for the page when the next match locks', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    await show(
-      daysWith(
-        { ...picked, locksAt: secondsLater(120) },
-        { ...missing, locksAt: secondsLater(60) },
-        toPick(alsoTonight, { id: 'before', open: false, locksAt: secondsLater(-60) })
-      )
-    );
-
-    await vi.advanceTimersByTimeAsync(59_999);
-    expect(refresh).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it('start afresh for a match whose teams have changed', async () => {

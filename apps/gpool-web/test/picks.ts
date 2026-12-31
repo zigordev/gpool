@@ -85,6 +85,7 @@ function roundsOf(season: typeof euro, now: Readonly<Record<string, Partial<Pool
         position,
         stage,
         current: false,
+        due: false,
         nearest: false,
         knownMatches,
         openMatches: 0,
@@ -97,9 +98,29 @@ function roundsOf(season: typeof euro, now: Readonly<Record<string, Partial<Pool
 
 export const officeRounds = roundsOf(euro, {
   [id('11')]: { knownMatches: 4 },
-  [id('12')]: { current: true, nearest: true, knownMatches: 6, openMatches: 4, missingPicks: 3 },
+  [id('12')]: {
+    current: true,
+    due: true,
+    nearest: true,
+    knownMatches: 6,
+    openMatches: 4,
+    missingPicks: 3,
+  },
   [id('13')]: { knownMatches: 1, openMatches: 1, missingPicks: 1 },
 });
+
+export const roundsDueTogether = officeRounds.map((round) => ({
+  ...round,
+  due: round.openMatches > 0,
+}));
+
+export const lockedRounds = officeRounds.map((round) => ({
+  ...round,
+  current: false,
+  due: false,
+  openMatches: 0,
+  missingPicks: 0,
+}));
 
 export const familyRounds = roundsOf(league, { [id('32')]: { nearest: true } });
 
@@ -190,6 +211,14 @@ export const officeNextRound: PoolRoundDetail = {
     matchOf('da', '2029-01-02T19:00:00.000Z', [hungary, known(spain)], { open: true, pick: null }),
   ],
 };
+
+export function lockingAt(round: PoolRoundDetail, moment: string): PoolRoundDetail {
+  const matches = round.matches.map((match) => {
+    const locksAt = match.kickOff < moment ? match.kickOff : moment;
+    return { ...match, locksAt, open: match.open && locksAt > round.asOf };
+  });
+  return { ...round, matches };
+}
 
 const [, familySecond] = familyRounds as [PoolRound, PoolRound];
 

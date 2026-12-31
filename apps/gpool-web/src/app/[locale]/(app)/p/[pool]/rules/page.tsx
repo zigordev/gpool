@@ -6,6 +6,7 @@ import { changesOf, requirePool, rulesOf } from '../../../../../../lib/pools-api
 import { crumbs } from '../../../crumbs.tsx';
 import page from '../../../layout.module.css';
 import { EditLink } from '../edit-link.tsx';
+import { LockRule } from '../lock-rule.tsx';
 import { LastChanged } from './last-changed.tsx';
 import { MatchScoreLines } from './match-score-lines.tsx';
 
@@ -22,6 +23,7 @@ export default async function Rules({ params }: RulesProps) {
     changesOf(pool.id, { limit: 1, kind: 'rules_changed' }),
   ]);
   const nav = await getTranslations('nav');
+  const locks = await getTranslations('locks');
   const t = await getTranslations('rules');
   return (
     <>
@@ -48,6 +50,15 @@ export default async function Rules({ params }: RulesProps) {
           <MatchScoreLines rules={rules} />
         </Card>
         <p className={page.hint}>{t('bestLine')}</p>
+      </PageSection>
+      <PageSection
+        title={locks('title')}
+        end={pool.role === 'admin' ? <EditLink shortId={pool.shortId} what="locks" /> : null}
+      >
+        <p>
+          <LockRule picksLock={pool.picksLock} />
+        </p>
+        <p className={page.hint}>{locks('fromNextRound')}</p>
       </PageSection>
       <PageSection title={t('ties')}>
         <p>{rules.matchScores.exactScore > 0 ? t('tiesText') : t('tiesWithoutExact')}</p>

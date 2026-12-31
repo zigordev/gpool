@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { PicksLock } from '../features/picks/lock.ts';
 import type { Rules, RulesChange } from '../features/rules/schemas.ts';
 
 export const devicePlatforms = ['android', 'ios'] as const;
@@ -237,6 +238,8 @@ export const results = pgTable(
 
 export const poolJoining = ['at_once', 'after_approval'] as const;
 
+export const lockRules = ['kick_off', 'round_start', 'date'] as const;
+
 export const pools = pgTable(
   'pools',
   {
@@ -253,6 +256,8 @@ export const pools = pgTable(
       .notNull()
       .default({ matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } }),
     memberLimit: smallint().notNull().default(200),
+    picksLock: text({ enum: lockRules }).notNull().default('kick_off'),
+    picksLockAt: timestamp({ withTimezone: true, precision: 3 }),
     note: text(),
     noteBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     noteAt: timestamp({ withTimezone: true, precision: 3 }),
@@ -262,6 +267,11 @@ export const pools = pgTable(
   (table) => [
     check('pools_joining_known', sql`${table.joining} in ('at_once', 'after_approval')`),
     check('pools_member_limit_possible', sql`${table.memberLimit} between 2 and 200`),
+    check('pools_picks_lock_known', sql`${table.picksLock} in ('kick_off', 'round_start', 'date')`),
+    check(
+      'pools_picks_lock_whole',
+      sql`(${table.picksLock} = 'date') = (${table.picksLockAt} is not null)`
+    ),
     check(
       'pools_note_whole',
       sql`num_nulls(${table.note}, ${table.noteAt}) in (0, 2) and (${table.note} is not null or ${table.noteBy} is null)`
@@ -270,6 +280,35 @@ export const pools = pgTable(
     unique('pools_invite_code_key').on(table.inviteCode),
     index('pools_season_id_idx').on(table.seasonId),
     index('pools_note_by_idx').on(table.noteBy),
+  ]
+);
+
+export const roundLocks = pgTable(
+  'round_locks',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    poolId: uuid()
+      .notNull()
+      .references(() => pools.id, { onDelete: 'cascade' }),
+    roundId: uuid()
+      .notNull()
+      .references(() => rounds.id, { onDelete: 'cascade' }),
+    picksLock: text({ enum: lockRules }).notNull(),
+    picksLockAt: timestamp({ withTimezone: true, precision: 3 }),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'round_locks_picks_lock_known',
+      sql`${table.picksLock} in ('kick_off', 'round_start', 'date')`
+    ),
+    check(
+      'round_locks_picks_lock_whole',
+      sql`(${table.picksLock} = 'date') = (${table.picksLockAt} is not null)`
+    ),
+    unique('round_locks_pool_id_round_id_key').on(table.poolId, table.roundId),
+    index('round_locks_round_id_idx').on(table.roundId),
   ]
 );
 
@@ -333,6 +372,7 @@ export const poolChangeKinds = [
   'limit_changed',
   'note_pinned',
   'note_removed',
+  'lock_changed',
 ] as const;
 
 export interface Change<Value> {
@@ -353,13 +393,14 @@ export const poolChanges = pgTable(
     rules: jsonb().$type<RulesChange>(),
     name: jsonb().$type<Change<string>>(),
     memberLimit: jsonb().$type<Change<number>>(),
+    picksLock: jsonb().$type<Change<PicksLock>>(),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     check(
       'pool_changes_kind_known',
-      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed', 'rules_changed', 'name_changed', 'limit_changed', 'note_pinned', 'note_removed')`
+      sql`${table.kind} in ('pool_made', 'member_joined', 'member_let_in', 'joining_at_once', 'joining_after_approval', 'link_replaced', 'admin_passed_on', 'admin_named', 'admin_revoked', 'admin_stepped_down', 'member_left', 'member_removed', 'rules_changed', 'name_changed', 'limit_changed', 'note_pinned', 'note_removed', 'lock_changed')`
     ),
     check(
       'pool_changes_rules_kept',
@@ -372,6 +413,10 @@ export const poolChanges = pgTable(
     check(
       'pool_changes_member_limit_kept',
       sql`(${table.kind} = 'limit_changed') = (${table.memberLimit} is not null)`
+    ),
+    check(
+      'pool_changes_picks_lock_kept',
+      sql`(${table.kind} = 'lock_changed') = (${table.picksLock} is not null)`
     ),
     index('pool_changes_pool_id_created_at_idx').on(table.poolId, table.createdAt, table.id),
     index('pool_changes_actor_id_idx').on(table.actorId),

@@ -29,8 +29,8 @@ import type {
 import { isSamePair } from './teams.ts';
 
 function toRound(row: RoundRow): PoolRound {
-  const { round, current, nearest, knownMatches, openMatches, missingPicks } = row;
-  return { ...round, current, nearest, knownMatches, openMatches, missingPicks };
+  const { round, current, due, nearest, knownMatches, openMatches, missingPicks } = row;
+  return { ...round, current, due, nearest, knownMatches, openMatches, missingPicks };
 }
 
 function toPick({ homeGoals, awayGoals, updatedAt }: PickRow): Pick {
@@ -109,7 +109,7 @@ export function picksService(repository: PicksRepository) {
       }
       const picker =
         memberId === undefined
-          ? { id: row.memberId, you: true }
+          ? { id: row.memberId, you: true, poolId: membership.poolId }
           : await pickerOf(membership, memberId);
       const matches = await repository.matchesOf(roundId, picker);
       return {

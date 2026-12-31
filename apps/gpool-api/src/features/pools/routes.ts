@@ -92,7 +92,7 @@ const onePool: ApiPlugin<OnePoolOptions> = async (app, { db, service }) => {
       preHandler: onlyAdmins(db),
       schema: {
         summary: 'Change the settings of a pool',
-        description: `Its name, how people join it, how many it takes, and the note that every member reads on its page. A field that is left out stays as it is. Open requests stay open until an admin decides, and count for the limit, which never goes below the people who are there. ${forAdmins}`,
+        description: `Its name, how people join it, how many it takes, when picks lock, and the note that every member reads on its page. A field that is left out stays as it is. Open requests stay open until an admin decides, and count for the limit, which never goes below the people who are there. A change of when picks lock counts from the next round on: a round that has started keeps the rule it started with, and so does one in which a pick already shows. ${forAdmins}`,
         tags,
         operationId: 'updatePool',
         params: poolParams,

@@ -1,15 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { alsoTonight, officeRound, played, started, tonight, waiting } from '../../test/picks.ts';
-import { nextLockIn, spreadOf, stateOf } from './pool-matches.ts';
+import {
+  alsoTonight,
+  lockingAt,
+  officeRound,
+  played,
+  started,
+  tonight,
+  waiting,
+} from '../../test/picks.ts';
+import {
+  hasStarted,
+  lockPlanOf,
+  nextLockIn,
+  nextTurnIn,
+  spreadOf,
+  stateOf,
+} from './pool-matches.ts';
+
+const { asOf } = officeRound;
+const anHourAgo = '2028-06-14T15:00:00.000Z';
 
 describe('the state of a match', () => {
   it('is what a person can do with it, and what it is waiting for', () => {
-    expect(stateOf(tonight)).toBe('open');
-    expect(stateOf(started)).toBe('locked');
-    expect(stateOf(played)).toBe('finished');
-    expect(stateOf(waiting)).toBe('waiting');
-    expect(stateOf({ ...waiting, homeTeam: null })).toBe('waiting');
-    expect(stateOf({ ...waiting, homeTeam: null, awayTeam: waiting.homeTeam })).toBe('waiting');
+    expect(stateOf(tonight, asOf)).toBe('open');
+    expect(stateOf(started, asOf)).toBe('locked');
+    expect(stateOf(played, asOf)).toBe('finished');
+    expect(stateOf(waiting, asOf)).toBe('waiting');
+  });
+
+  it('is locked from the moment its picks lock, also before it starts or has its teams', () => {
+    expect(stateOf({ ...tonight, open: false, locksAt: anHourAgo }, asOf)).toBe('locked');
+    expect(stateOf({ ...waiting, locksAt: anHourAgo }, asOf)).toBe('locked');
+    expect(stateOf({ ...waiting, locksAt: asOf }, asOf)).toBe('locked');
+  });
+});
+
+describe('the start of a match', () => {
+  it('is its kick-off, whenever its picks have locked', () => {
+    expect(hasStarted(started, asOf)).toBe(true);
+    expect(hasStarted({ kickOff: asOf }, asOf)).toBe(true);
+    expect(hasStarted(tonight, asOf)).toBe(false);
   });
 });
 
@@ -21,6 +51,55 @@ describe('the next lock', () => {
     expect(nextLockIn(officeRound.matches)).toBe(tonight.locksAt);
     expect(nextLockIn([started, played, waiting])).toBeUndefined();
     expect(nextLockIn([])).toBeUndefined();
+  });
+});
+
+describe('the next turn', () => {
+  it('is the first lock or kick-off that is still to come', () => {
+    const lockedEarly = { kickOff: tonight.kickOff, locksAt: anHourAgo };
+    const locksSoon = { kickOff: waiting.kickOff, locksAt: '2028-06-14T18:00:00.000Z' };
+
+    expect(nextTurnIn([started, waiting, lockedEarly], asOf)).toBe(tonight.kickOff);
+    expect(nextTurnIn([lockedEarly, locksSoon], asOf)).toBe(locksSoon.locksAt);
+    expect(nextTurnIn([started, played], asOf)).toBeUndefined();
+    expect(nextTurnIn([{ kickOff: asOf, locksAt: asOf }], asOf)).toBeUndefined();
+  });
+});
+
+describe('how the matches of a round lock', () => {
+  const planAt = (moment: string) => lockPlanOf(lockingAt(officeRound, moment));
+
+  it('is each one at its kick-off, while nothing locks earlier', () => {
+    expect(lockPlanOf(officeRound)).toEqual({
+      how: 'at_kick_off',
+      last: waiting.kickOff,
+      count: 5,
+    });
+  });
+
+  it('is all together when one moment comes before every kick-off', () => {
+    const last = '2028-06-14T18:00:00.000Z';
+
+    expect(planAt(last)).toEqual({ how: 'together', last, count: 5 });
+  });
+
+  it('counts the matches that wait for a team, and none that has locked, also while one takes a pick', () => {
+    const last = tonight.kickOff;
+    const matches = [{ ...waiting, locksAt: asOf }, tonight, { ...waiting, locksAt: last }];
+
+    expect(lockPlanOf({ asOf, matches })).toEqual({ how: 'together', last, count: 2 });
+  });
+
+  it('is by then when some start before that moment', () => {
+    const last = '2028-06-15T12:00:00.000Z';
+
+    expect(planAt(last)).toEqual({ how: 'by_then', last, count: 5 });
+  });
+
+  it('is nothing while no match takes a pick', () => {
+    expect(planAt(anHourAgo)).toBeUndefined();
+    expect(lockPlanOf({ asOf, matches: [started, waiting] })).toBeUndefined();
+    expect(lockPlanOf({ asOf, matches: [] })).toBeUndefined();
   });
 });
 

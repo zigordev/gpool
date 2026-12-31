@@ -2,6 +2,16 @@
   white-space: nowrap;
 }
 
+.locks {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.locks > a {
+  flex: none;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ds-size-column-lg)), 1fr));

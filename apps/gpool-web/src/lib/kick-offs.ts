@@ -20,6 +20,8 @@ export const timeFormat = {
   hourCycle: 'h23',
 } as const satisfies DateTimeFormatOptions;
 
+export const latestWallClock = '9999-12-31T23:59';
+
 export const dayFormat = {
   weekday: 'long',
   day: 'numeric',

@@ -1,9 +1,9 @@
 import { Avatar, EmptyState, Icon, LinkButton, PageHeader, PageSection, Pill } from '@zigordev/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../../../../../i18n/navigation.ts';
-import { dayNames } from '../../../../../../../lib/day-names.ts';
 import { Link } from '../../../../../../../lib/link.ts';
-import { nextLockIn, stateOf } from '../../../../../../../lib/pool-matches.ts';
+import { momentNames } from '../../../../../../../lib/moment-names.ts';
+import { nextTurnIn, stateOf } from '../../../../../../../lib/pool-matches.ts';
 import {
   memberPath,
   type Pool,
@@ -95,14 +95,20 @@ async function picksIn({ asOf, matches }: PoolRoundDetail, { you }: Person, { sh
     return <EmptyState icon={<Icon name="calendar-days" />} title={t('emptyTitle')} />;
   }
   const points = matches.reduce((sum, { earned }) => sum + (earned?.points ?? 0), 0);
-  const hides = !you && matches.some((match) => stateOf(match) === 'open');
+  const hides = !you && matches.some((match) => stateOf(match, asOf) === 'open');
   return (
     <>
-      <LockWatch asOf={asOf} next={nextLockIn(matches)} />
+      <LockWatch asOf={asOf} next={nextTurnIn(matches, asOf)} />
       {matches.some(({ result }) => result !== null) ? (
         <p className={page.hint}>{t('gained', { points })}</p>
       ) : null}
-      <MemberPicks matches={matches} you={you} shortId={shortId} dayOf={await dayNames(asOf)} />
+      <MemberPicks
+        matches={matches}
+        asOf={asOf}
+        you={you}
+        shortId={shortId}
+        nameOf={await momentNames(asOf)}
+      />
       {hides ? <p className={page.hint}>{standings('hiddenNote')}</p> : null}
     </>
   );

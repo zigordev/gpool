@@ -15,6 +15,7 @@ const messages = [
   'season-exists',
   'team-exists',
   'invite-code',
+  'date-passed',
   'something-else',
 ];
 
@@ -43,6 +44,7 @@ describe('the words for a field that fails', () => {
       t('fields.seasonExists'),
       t('fields.teamExists'),
       t('fields.inviteCode'),
+      t('fields.datePassed'),
       t('fields.invalid'),
     ]);
   });

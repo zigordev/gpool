@@ -2,6 +2,7 @@ import type { operations } from 'gpool-api-client';
 import type { AnswerOf } from './seasons.ts';
 
 export type Pool = AnswerOf<operations['listPools']>['items'][number];
+export type PicksLock = Pool['picksLock'];
 export type PoolMember = AnswerOf<operations['listPoolMembers']>['items'][number];
 export type PoolChangesPage = AnswerOf<operations['listPoolChanges']>;
 export type PoolChange = PoolChangesPage['items'][number];
@@ -31,6 +32,12 @@ export const ruleSetIds = [
   'simple',
   'four_three_two',
 ] as const satisfies readonly RuleSet['id'][];
+
+export const lockRules = [
+  'kick_off',
+  'round_start',
+  'date',
+] as const satisfies readonly PicksLock['at'][];
 
 export const lastPoolCookie = 'gpool.last-pool';
 

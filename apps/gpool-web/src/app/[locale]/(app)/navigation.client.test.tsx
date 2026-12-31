@@ -90,8 +90,9 @@ describe('the main navigation', () => {
     const manage = page.getByRole('list', { name: t('nav.manage') });
     const members = manage.getByRole('link', { name: t('nav.members') });
     const links = manage.getByRole('link').elements();
+    const places = ['/manage/settings', '/members', '/manage/scoring', '/manage/locks'];
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
-      ['/manage/settings', '/members', '/manage/scoring'].map((place) => `/p/k7qp4dxm${place}`)
+      places.map((place) => `/p/k7qp4dxm${place}`)
     );
     await expect.element(members).toHaveAttribute('aria-current', 'page');
     await expect.element(members).toHaveAccessibleDescription(t('pools.asking', { count: 2 }));
@@ -100,7 +101,7 @@ describe('the main navigation', () => {
       .not.toHaveAttribute('aria-current');
   });
 
-  it.each(['settings', 'scoring'] as const)(
+  it.each(['settings', 'scoring', 'locks'] as const)(
     'gives an admin %s beside the page, and marks Pool on a phone',
     async (place) => {
       await page.viewport(1280, 800);

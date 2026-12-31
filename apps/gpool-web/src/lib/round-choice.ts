@@ -38,6 +38,10 @@ export interface RoundChoice {
   readonly after: LinkedRound | undefined;
 }
 
+export function duePicks(rounds: readonly PoolRound[]): PoolRound[] {
+  return rounds.filter(({ due, missingPicks }) => due && missingPicks > 0);
+}
+
 export function placeIn(round: string | string[] | undefined): number | undefined {
   return typeof round === 'string' && /^[1-9]\d?$/.test(round) ? Number(round) : undefined;
 }
