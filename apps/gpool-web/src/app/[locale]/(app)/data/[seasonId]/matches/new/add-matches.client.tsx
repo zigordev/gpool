@@ -7,7 +7,13 @@ import { useRouter } from '../../../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../../../lib/browser-api.ts';
 import type { MatchesReading, MatchProblem, Team } from '../../../../../../../lib/seasons.ts';
-import { type Offset, offsetName, offsets, zoneName } from '../../../../../../../lib/time-zone.ts';
+import {
+  type Offset,
+  offsetName,
+  offsets,
+  ownTimeZone,
+  zoneName,
+} from '../../../../../../../lib/time-zone.ts';
 import styles from '../../../data.module.css';
 import { MatchList } from '../../../match-list.tsx';
 import { PasteList } from '../../../paste-list.client.tsx';
@@ -111,7 +117,10 @@ export function AddMatches({ seasonId, teams, rounds }: AddMatchesProps) {
         />
       )}
       read={(text) =>
-        read.mutateAsync({ params, body: { text, timeZone: chosen === own ? ownZone : chosen } })
+        read.mutateAsync({
+          params,
+          body: { text, timeZone: chosen === own ? ownTimeZone() : chosen },
+        })
       }
       outcomeOf={(reading) => {
         const { matches, unchanged, problems } = reading;

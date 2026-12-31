@@ -309,6 +309,10 @@ const streams = new Set<ServerResponse>();
 const savedPicks: string[] = [];
 const sessions = { refused: false };
 const resetLink = { opens: '' };
+const live: { changedAt: number; afterThePools: () => void } = {
+  changedAt: 0,
+  afterThePools: () => undefined,
+};
 let seasons = [euro, league];
 let pools = [office, family];
 
@@ -410,14 +414,19 @@ function standInApi(): Server {
         'cache-control': 'no-cache, no-transform',
       });
       response.write(': ready\n\n');
-      if (cookies.includes('-who-stays')) {
-        streams.add(response);
-        response.on('close', () => streams.delete(response));
-      } else {
+      if (!cookies.includes('-who-stays')) {
         response.end();
+        return;
+      }
+      streams.add(response);
+      response.on('close', () => streams.delete(response));
+      const drawnAt = searchParams.get('drawnAt');
+      if (drawnAt !== null && Number(drawnAt) <= live.changedAt) {
+        response.write('event: resync\ndata: {}\n\n');
       }
     } else if (path === '/api/v1/pools' && signedIn) {
       answer(response, { items: newcomer ? [] : pools });
+      live.afterThePools();
     } else if (path === theOffice && request.method === 'PATCH' && signedIn) {
       void saveSettings(request, response);
     } else if (onePool.test(path) && signedIn) {
@@ -671,17 +680,36 @@ describe('a page that could not load', () => {
 
 function fieldsOf(form: Locator): Promise<(string | boolean)[]> {
   return form
-    .locator('input, textarea')
+    .locator('input:not([aria-hidden="true"]), textarea')
     .evaluateAll((fields: HTMLInputElement[]) =>
-      fields.map(({ type, checked, value }) => (type === 'checkbox' ? checked : value))
+      fields.map(({ type, checked, value }) =>
+        type === 'checkbox' || type === 'radio' ? checked : value
+      )
     );
 }
 
-const early = { email: 'early@example.com', text: 'typed before the page was ready' } as const;
+const early = { email: 'early@example.com', text: 'typed much too soon', shirt: '7' } as const;
+
+async function fillIn(form: Locator): Promise<void> {
+  const typed = 'input:not([type="checkbox"], [type="radio"], [readonly], [aria-hidden="true"])';
+  for (const field of await form.locator(`${typed}, textarea`).all()) {
+    const isEmail = (await field.getAttribute('type')) === 'email';
+    const isNumber = (await field.getAttribute('inputmode')) === 'numeric';
+    await field.fill(isEmail ? early.email : isNumber ? early.shirt : early.text);
+  }
+  for (const box of await form.getByRole('checkbox').all()) {
+    await box.check();
+  }
+  const radio = form.page().getByRole('radio');
+  for (const choice of await form.getByRole('group').filter({ has: radio }).all()) {
+    await choice.getByRole('radio').last().check();
+  }
+}
 
 const earlyForms = [
   {
     path: '/sign-in?next=/pools/new',
+    as: 'nobody',
     button: 'signIn.submit',
     asks: '/api/auth/sign-in/email',
     sends: { email: early.email, password: early.text },
@@ -689,6 +717,7 @@ const earlyForms = [
   },
   {
     path: '/sign-up?next=/pools/new',
+    as: 'nobody',
     button: 'signUp.submit',
     asks: '/api/auth/sign-up/email',
     sends: { name: early.text, email: early.email, password: early.text },
@@ -696,6 +725,7 @@ const earlyForms = [
   },
   {
     path: '/two-factor?next=/pools/new',
+    as: 'nobody',
     button: 'twoFactor.submit',
     asks: '/api/auth/two-factor/verify-backup-code',
     sends: { code: early.text, trustDevice: true },
@@ -703,6 +733,7 @@ const earlyForms = [
   },
   {
     path: '/forgot-password?next=/pools/new',
+    as: 'nobody',
     button: 'forgotPassword.submit',
     asks: '/api/auth/request-password-reset',
     sends: { email: early.email },
@@ -710,25 +741,117 @@ const earlyForms = [
   },
   {
     path: '/reset-password?token=stand-in&next=/pools/new',
+    as: 'nobody',
     button: 'resetPassword.submit',
     asks: '/api/auth/reset-password',
     sends: { newPassword: early.text, token: 'stand-in' },
     says: 'resetPassword.failed',
   },
+  {
+    path: '/account',
+    as: 'person',
+    button: 'account.addPasskey',
+    asks: '/api/auth/passkey/generate-register-options',
+    sends: { name: early.text },
+    says: 'account.passkeyFailed',
+  },
+  {
+    path: '/account',
+    as: 'person',
+    button: 'account.turnOn',
+    asks: '/api/auth/two-factor/enable',
+    sends: { password: early.text },
+    says: 'account.turnOnFailed',
+  },
+  {
+    path: '/pools/new',
+    as: 'person',
+    button: 'poolForm.make',
+    asks: '/api/v1/pools',
+    sends: { name: early.text, seasonId: league.id, ruleSet: 'four_three_two' },
+    says: 'poolForm.failed',
+  },
+  {
+    path: settings,
+    as: 'person',
+    button: 'settings.save',
+    asks: theOffice,
+    sends: { name: early.text, note: early.text },
+    says: 'settings.failed',
+  },
+  {
+    path: '/data/new',
+    as: 'keeper',
+    button: 'seasonForm.add',
+    asks: '/api/v1/seasons',
+    sends: {
+      competitionNames: { en: early.text, es: early.text },
+      name: early.text,
+      format: { teams: 48, thirdPlace: true },
+    },
+    says: 'seasonForm.failed',
+  },
+  {
+    path: `/data/${euro.id}/edit`,
+    as: 'keeper',
+    button: 'seasonForm.save',
+    asks: `/api/v1/seasons/${euro.id}`,
+    sends: { competitionNames: { en: early.text, es: early.text }, name: early.text },
+    says: 'seasonForm.failed',
+  },
+  {
+    path: `${teamPath(euro.id, spain.id)}/edit`,
+    as: 'keeper',
+    button: 'team.save',
+    asks: `/api/v1/teams/${spain.id}`,
+    sends: { names: { en: early.text, es: early.text } },
+    says: 'team.failed',
+  },
+  {
+    path: `${teamPath(euro.id, spain.id)}/players/${simon.id}`,
+    as: 'keeper',
+    button: 'player.save',
+    asks: `/api/v1/players/${simon.id}`,
+    sends: { name: early.text, position: simon.position, shirtNumber: Number(early.shirt) },
+    says: 'player.failed',
+  },
+  {
+    path: `/data/${euro.id}/matches/new`,
+    as: 'keeper',
+    button: 'pasteList.check',
+    asks: `/api/v1/seasons/${euro.id}/read-matches`,
+    sends: { text: early.text, timeZone: 'America/Bogota' },
+    says: 'pasteList.failed',
+  },
+] as const;
+
+const forgetfulForms = [
+  { path: matchPath(euro.id, opener.id), as: 'keeper', button: 'result.save' },
+  { path: `${matchPath(euro.id, opener.id)}/edit`, as: 'keeper', button: 'matchForm.save' },
+  { path: scoring, as: 'person', button: 'scoring.save' },
 ] as const;
 
 describe('a form sent before the scripts of its page have arrived', () => {
-  it.each(earlyForms.flatMap((form) => locales.map((locale) => ({ ...form, locale }))))(
-    'waits for them, goes once with what was typed, and keeps it, at $path in $locale',
-    async ({ path, button, asks, sends, says, locale }) => {
-      const context = await watchedContext({ locale });
+  it.each(
+    earlyForms.flatMap((form) =>
+      (form.as === 'nobody' ? locales : (['es'] as const)).map((locale) => ({ ...form, locale }))
+    )
+  )(
+    'waits for them, goes once with what was typed, and keeps it, at $path in $locale with $button',
+    async ({ path, as, button, asks, sends, says, locale }) => {
+      const context = await watchedContext({ locale, timezoneId: 'America/Bogota' });
+      if (as !== 'nobody') {
+        await context.addCookies([{ name: sessionCookie, value: as, url: base }]);
+      }
       const page = await context.newPage();
       const letScriptsIn = await holdScripts(page);
       const sent: unknown[] = [];
       await page.route(
         ({ pathname }) => pathname === asks,
         async (route) => {
-          sent.push(route.request().postDataJSON());
+          const request = route.request();
+          const { searchParams } = new URL(request.url());
+          sent.push(request.postDataJSON() ?? Object.fromEntries(searchParams));
           await route.fulfill({ status: 500, json: {} });
         }
       );
@@ -739,13 +862,7 @@ describe('a form sent before the scripts of its page have arrived', () => {
         const send = page.getByRole('button', { name: t(button), exact: true });
         await send.waitFor();
         const form = page.locator('form').filter({ has: send });
-        for (const field of await form.locator('input:not([type="checkbox"])').all()) {
-          const type = await field.getAttribute('type');
-          await field.fill(type === 'email' ? early.email : early.text);
-        }
-        for (const box of await form.getByRole('checkbox').all()) {
-          await box.check();
-        }
+        await fillIn(form);
         const typed = await fieldsOf(form);
         await send.click();
         await send.click();
@@ -760,6 +877,44 @@ describe('a form sent before the scripts of its page have arrived', () => {
         expect(page.url()).toBe(address);
         expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
       } finally {
+        await context.close();
+      }
+    }
+  );
+
+  it.each(forgetfulForms)(
+    'saves nothing where numbers or a kick-off are entered, and shows its page again, at $path',
+    async ({ path, as, button }) => {
+      const context = await watchedContext({ locale: 'en', timezoneId: 'America/Bogota' });
+      await context.addCookies([{ name: sessionCookie, value: as, url: base }]);
+      const page = await context.newPage();
+      const letScriptsIn = await holdScripts(page);
+      const saved: string[] = [];
+      page.on('request', (request) => {
+        if (request.method() !== 'GET' && request.url().startsWith(`${base}/api/`)) {
+          saved.push(`${request.method()} ${request.url()}`);
+        }
+      });
+      const address = `${base}${path}`;
+      const t = textsIn('en');
+      const save = page.getByRole('button', { name: t(button), exact: true });
+      try {
+        await page.goto(address, { waitUntil: 'commit' });
+        await save.waitFor();
+        const again = page.waitForResponse(
+          (answered) => answered.url() === address && answered.request().method() === 'POST'
+        );
+        await save.click();
+
+        expect((await again).status()).toBe(200);
+        letScriptsIn();
+        await page.waitForLoadState('networkidle');
+        await save.waitFor();
+        expect(page.url()).toBe(address);
+        expect(saved).toEqual([]);
+        expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+      } finally {
+        letScriptsIn();
         await context.close();
       }
     }
@@ -1092,6 +1247,28 @@ describe('an invite link', () => {
       await page.getByRole('heading', { level: 2, name: office.name }).waitFor();
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
+      await context.close();
+    }
+  });
+
+  it('opens from a code that is typed and sent before the scripts of the page have arrived', async () => {
+    const context = await watchedContext({ locale: 'en' });
+    const page = await context.newPage();
+    const letScriptsIn = await holdScripts(page);
+    const t = textsIn('en');
+    try {
+      await page.goto(`${base}/pools/join`, { waitUntil: 'commit' });
+      await page.getByRole('textbox', { name: t('join.code') }).fill(' h3km 7qpa ');
+      await page.getByRole('button', { name: t('join.go') }).click();
+      expect(page.url()).toBe(`${base}/pools/join`);
+
+      letScriptsIn();
+
+      await page.waitForURL(`${base}/join?code=H3KM-7QPA`);
+      await page.getByRole('heading', { level: 2, name: office.name }).waitFor();
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      letScriptsIn();
       await context.close();
     }
   });
@@ -1836,6 +2013,28 @@ describe('the matches', () => {
 
 describe('live updates', () => {
   const whereTheServerIs = { locale: 'en', timezoneId: 'UTC' };
+  const renamed = 'The new office';
+
+  function renameTheOffice(): void {
+    pools = [{ ...office, name: renamed }, family];
+    live.changedAt = Date.now();
+  }
+
+  async function asSomeoneWhoStays(visit: (page: Page) => Promise<void>): Promise<void> {
+    const context = await watchedContext(whereTheServerIs);
+    await context.addCookies([{ name: sessionCookie, value: 'person-who-stays', url: base }]);
+    const page = await context.newPage();
+    try {
+      await visit(page);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      live.changedAt = 0;
+      live.afterThePools = () => undefined;
+      pools = [office, family];
+      closeStreams();
+      await context.close();
+    }
+  }
 
   it('show a pool that the person made in another window, and follow it from then on, through the proxy', async () => {
     pools = [office];
@@ -1916,6 +2115,75 @@ describe('live updates', () => {
       closeStreams();
       await context.close();
     }
+  });
+
+  it.each([
+    ['your pools', '/pools'],
+    ['a page of a pool', poolHome(office.shortId)],
+  ])('catch up on %s with a change that came before its stream opened', async (_which, path) => {
+    await asSomeoneWhoStays(async (page) => {
+      const late = Promise.withResolvers<void>();
+      await page.route(/\/api\/v1\/live(\?|$)/, async (route) => {
+        await late.promise;
+        await route.continue();
+      });
+      await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' });
+      await page.getByText(office.name).first().waitFor();
+
+      renameTheOffice();
+      late.resolve();
+
+      await page.getByText(renamed).first().waitFor({ timeout: 10_000 });
+      expect(await page.getByText(office.name, { exact: true }).count()).toBe(0);
+    });
+  });
+
+  it('catch up with a change that came after the top bar was drawn, and before the page was', async () => {
+    await asSomeoneWhoStays(async (page) => {
+      live.afterThePools = () => {
+        live.afterThePools = () => undefined;
+        renameTheOffice();
+      };
+
+      await page.goto(`${base}/pools`, { waitUntil: 'domcontentloaded' });
+
+      await page.getByRole('main').getByText(renamed).waitFor({ timeout: 10_000 });
+    });
+  });
+
+  it('catch up when the browser goes back to a page that it kept', async () => {
+    await asSomeoneWhoStays(async (page) => {
+      const t = textsIn('en');
+      await page.goto(`${base}/pools`, { waitUntil: 'networkidle' });
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: t('pools.make') })
+        .click();
+      await page.getByRole('heading', { level: 1, name: t('pools.make') }).waitFor();
+
+      renameTheOffice();
+      await page.goBack();
+
+      await page.waitForURL(`${base}/pools`);
+      await page.getByRole('main').getByText(renamed).waitFor({ timeout: 10_000 });
+    });
+  });
+
+  it('bring the top bar up to date too, once a person comes from a page that hears nothing', async () => {
+    await asSomeoneWhoStays(async (page) => {
+      const t = textsIn('en');
+      const switcher = (name: string) =>
+        page.getByRole('button', { name: `${t('pools.switch')}: ${name}` });
+      await page.goto(`${base}/pools/new`, { waitUntil: 'networkidle' });
+
+      renameTheOffice();
+      await page.getByRole('button', { name: t('pools.switch') }).click();
+      await page.getByRole('menuitem', { name: office.name }).click();
+
+      await page.waitForURL(`${base}${poolHome(office.shortId)}`);
+      await switcher(renamed).waitFor({ timeout: 10_000 });
+      expect(await switcher(office.name).count()).toBe(0);
+    });
   });
 
   it('refresh the competition data when the API says that a season changed, through the proxy, and keep its title', async () => {

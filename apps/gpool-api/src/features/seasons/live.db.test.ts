@@ -153,6 +153,30 @@ describe('the live updates of the match data', () => {
     }
   });
 
+  it('ask a page drawn before a change to read again, and never one drawn after it', async () => {
+    const headers = await headersOf(keeperEmail);
+    const keeper = callWith(headers);
+    const open = await openStream(headers);
+    const before = Date.now();
+    const { id } = (
+      await keeper('POST', '/api/v1/seasons', {
+        competitionNames: { en: 'World Cup', es: 'Mundial' },
+        name: '2030',
+        format: { teams: 16, thirdPlace: false },
+      })
+    ).json() as SeasonDetail;
+    await heard(open, 1);
+
+    const old = await openStream(headers, before);
+    const fresh = await openStream(headers, Date.now());
+    await keeper('PATCH', `/api/v1/seasons/${id}`, { name: '2034' });
+    await heard(old, 1);
+    await heard(fresh, 1);
+
+    expect(old.events()).toEqual(['resync', 'change']);
+    expect(fresh.events()).toEqual(['change']);
+  });
+
   it('are not for anyone else', async () => {
     const headers = await headersOf(keeperEmail);
     const stream = await openStream(headers);

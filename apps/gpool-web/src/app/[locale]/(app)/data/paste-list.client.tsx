@@ -4,6 +4,7 @@ import { Alert, Button, PageSection, TextArea } from '@zigordev/ui';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useEarlyPress } from '../../../../lib/early-press.client.ts';
 import { useFieldError } from '../../../../lib/field-errors.ts';
 import { listFields, zodResolver } from '../../../../lib/forms.ts';
 import forms from '../../forms.module.css';
@@ -49,12 +50,13 @@ export function PasteList<Reading>(props: PasteListProps<Reading>) {
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const form = useForm({ resolver: zodResolver(listFields), defaultValues: { text: '' } });
   const {
     register,
     handleSubmit,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(listFields), defaultValues: { text: '' } });
+  } = form;
 
   function forget() {
     setReading(null);
@@ -70,6 +72,7 @@ export function PasteList<Reading>(props: PasteListProps<Reading>) {
       setFailure(t('failed'));
     }
   });
+  const early = useEarlyPress(form, check);
 
   async function saveAll(understood: Reading) {
     setFailure(null);
@@ -84,7 +87,7 @@ export function PasteList<Reading>(props: PasteListProps<Reading>) {
 
   return (
     <>
-      <form className={forms.form} onSubmit={check} noValidate>
+      <form className={forms.form} action={early} onSubmit={check} noValidate>
         <TextArea
           label={label}
           description={hint}

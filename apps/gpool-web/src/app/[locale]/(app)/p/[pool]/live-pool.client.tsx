@@ -9,6 +9,7 @@ import { useRouter } from '../../../../../i18n/navigation.ts';
 import { problemCode } from '../../../../../lib/api-problems.ts';
 import { browserApi } from '../../../../../lib/browser-api.ts';
 import type { Pool } from '../../../../../lib/pools.ts';
+import { useDrawnAt } from '../../drawn-at.client.tsx';
 
 export interface LivePoolProps {
   readonly pool: Pick<Pool, 'id' | 'name'>;
@@ -26,6 +27,7 @@ export function usePoolRefresh(): Refresh {
 
 export function LivePool({ pool, children }: LivePoolProps) {
   const t = useTranslations('leaving');
+  const drawnAt = useDrawnAt();
   const router = useRouter();
   const toast = useToast();
   const read = browserApi.useMutation('get', '/api/v1/pools/{poolId}');
@@ -67,6 +69,6 @@ export function LivePool({ pool, children }: LivePoolProps) {
     }
   }
 
-  useLiveUpdates({ onChange: hear, onResync: follow });
+  useLiveUpdates({ drawnAt, onChange: hear, onResync: follow });
   return <PoolRefresh value={follow}>{children}</PoolRefresh>;
 }

@@ -292,6 +292,20 @@ describe('DELETE /api/v1/pools/{poolId}/members/{memberId}', () => {
     expectProblem(await remove(ane, maites), { status: 404, code: 'pool_member.not_found' });
   });
 
+  it('reaches a page of theirs too whose stream opens late, and no longer hears the pool', async () => {
+    const maites = await join(maite);
+    const drawnAt = Date.now();
+    const inTime = await openStream(maitesHeaders);
+    await remove(ane, maites);
+    await heard(inTime, 2);
+
+    const late = await openStream(maitesHeaders, drawnAt);
+    await makePool(maite, cup.season.id);
+    await heard(late, 1);
+
+    expect(late.events()).toEqual(['resync', 'change']);
+  });
+
   it('leaves the invite link open to them', async () => {
     const maites = await join(maite);
     await remove(ane, maites);

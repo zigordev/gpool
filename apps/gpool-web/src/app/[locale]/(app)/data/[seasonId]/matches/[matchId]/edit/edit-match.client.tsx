@@ -94,7 +94,7 @@ function EditMatchIn(props: EditMatchProps & { readonly timeZone: string }) {
   });
 
   return (
-    <form className={styles.form} onSubmit={save} noValidate>
+    <form className={styles.form} method="post" onSubmit={save} noValidate>
       <Select
         label={t('homeTeam')}
         options={options}
