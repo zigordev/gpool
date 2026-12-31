@@ -9,11 +9,9 @@ describe('localPath', () => {
     expect(localPath('/pools?next=%2Fjoin%5C')).toBe('/pools?next=%2Fjoin%5C');
   });
 
-  it('gives the start page, or the one it is told, when there is none', () => {
+  it('gives the start page when the address names none, or two of them', () => {
     expect(localPath(undefined)).toBe('/');
-    expect(localPath(null)).toBe('/');
     expect(localPath('')).toBe('/');
-    expect(localPath(undefined, '/account')).toBe('/account');
     expect(localPath(['/pools', '/account'])).toBe('/');
   });
 

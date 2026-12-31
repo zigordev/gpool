@@ -3,7 +3,8 @@
     "name": "Gpool",
     "home": "Gpool, la página de inicio",
     "skipToContent": "Saltar al contenido",
-    "notices": "Avisos"
+    "notices": "Avisos",
+    "madeBy": "Hecho por <link>zigordev</link>"
   },
   "language": {
     "label": "Idioma",
@@ -32,11 +33,19 @@
     "data": "Datos de competiciones",
     "settings": "Ajustes de la cuenta"
   },
-  "home": {
-    "title": "Gpool",
-    "what": "Una porra de fútbol para amigos, familias y oficinas.",
-    "signIn": "Entrar",
-    "signUp": "Crear una cuenta"
+  "front": {
+    "label": "Para amigos, familias y oficinas",
+    "title": "Tu porra de fútbol, sin hacer cuentas.",
+    "description": "Cada uno pronostica los resultados. Gpool cierra los pronósticos cuando empieza cada partido, cuenta los puntos y lleva la clasificación.",
+    "pickTitle": "Pronostica cada partido",
+    "pickText": "Pon los resultados desde el móvil, hasta que empiece.",
+    "standingsTitle": "Sigue la clasificación",
+    "standingsText": "Los puntos se cuentan solos después de cada partido.",
+    "rulesTitle": "Con vuestras reglas",
+    "rulesText": "Cada porra decide cuánto vale un buen pronóstico.",
+    "pictureLabel": "Una porra en Gpool, como ejemplo",
+    "picturePool": "La porra de la oficina",
+    "picturePoints": "+10 puntos"
   },
   "pools": {
     "title": "Tus porras",
@@ -323,19 +332,23 @@
   },
   "signIn": {
     "title": "Entrar",
+    "heading": "Entra en {product}",
     "email": "Correo",
     "password": "Contraseña",
+    "forgot": "¿Has olvidado tu contraseña?",
     "submit": "Entrar",
     "google": "Continuar con Google",
     "passkey": "Entrar con una llave de acceso",
+    "or": "o",
     "failed": "No se ha podido entrar. Vuelve a intentarlo.",
     "googleFailed": "Entrar con Google no está disponible.",
     "passkeyFailed": "La llave de acceso no te ha dejado entrar.",
     "noAccount": "¿Aún no tienes cuenta?",
-    "signUp": "Crear una cuenta"
+    "signUp": "Crea una"
   },
   "signUp": {
     "title": "Crear una cuenta",
+    "or": "o",
     "name": "Nombre",
     "email": "Correo",
     "password": "Contraseña",
@@ -343,8 +356,29 @@
     "sent": "Revisa tu bandeja de entrada: un enlace confirma tu dirección y te deja dentro.",
     "failed": "No se ha podido crear la cuenta.",
     "haveAccount": "¿Ya tienes cuenta?",
-    "signIn": "Entrar",
+    "signIn": "Entra",
     "passwordHint": "De {min} a {max} caracteres."
+  },
+  "forgotPassword": {
+    "title": "¿Has olvidado tu contraseña?",
+    "about": "Escribe la dirección de correo de tu cuenta. Allí llegará un enlace para elegir una contraseña nueva.",
+    "email": "Correo",
+    "submit": "Enviar el enlace",
+    "sent": "Si esa dirección tiene cuenta, el enlace ya va de camino. Funciona durante una hora.",
+    "failed": "No se ha podido enviar el enlace.",
+    "remembered": "¿Te has acordado?",
+    "signIn": "Entra"
+  },
+  "resetPassword": {
+    "title": "Elige una contraseña nueva",
+    "password": "Contraseña nueva",
+    "passwordHint": "De {min} a {max} caracteres.",
+    "submit": "Guardar la contraseña",
+    "changed": "Tu contraseña ha cambiado, y tu sesión se ha cerrado en todos los dispositivos.",
+    "signIn": "Entrar",
+    "failed": "No se ha podido guardar la contraseña.",
+    "oldLink": "Este enlace no funciona. Cada enlace sirve una sola vez, durante una hora.",
+    "newLink": "Pedir otro enlace"
   },
   "twoFactor": {
     "title": "Tu código de autenticación",

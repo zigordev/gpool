@@ -3,7 +3,8 @@
     "name": "Gpool",
     "home": "Gpool, the start page",
     "skipToContent": "Skip to content",
-    "notices": "Notices"
+    "notices": "Notices",
+    "madeBy": "Made by <link>zigordev</link>"
   },
   "language": {
     "label": "Language",
@@ -32,11 +33,19 @@
     "data": "Competition data",
     "settings": "Account settings"
   },
-  "home": {
-    "title": "Gpool",
-    "what": "A football pool for friends, families and offices.",
-    "signIn": "Sign in",
-    "signUp": "Sign up"
+  "front": {
+    "label": "For friends, families and offices",
+    "title": "Your football pool, counted for you.",
+    "description": "Everyone picks the score of each match. Gpool locks the picks at kick-off, counts the points and keeps the standings.",
+    "pickTitle": "Pick each match",
+    "pickText": "Choose the scores on your phone, right up to kick-off.",
+    "standingsTitle": "Follow the standings",
+    "standingsText": "The points add up by themselves after every match.",
+    "rulesTitle": "Play by your rules",
+    "rulesText": "Each pool chooses what a good pick is worth.",
+    "pictureLabel": "A pool in Gpool, as an example",
+    "picturePool": "Office pool",
+    "picturePoints": "+10 points"
   },
   "pools": {
     "title": "Your pools",
@@ -323,28 +332,53 @@
   },
   "signIn": {
     "title": "Sign in",
+    "heading": "Sign in to {product}",
     "email": "Email",
     "password": "Password",
+    "forgot": "Forgot your password?",
     "submit": "Sign in",
     "google": "Continue with Google",
     "passkey": "Sign in with a passkey",
+    "or": "or",
     "failed": "Sign-in did not work. Try again.",
     "googleFailed": "Google sign-in is not available.",
     "passkeyFailed": "The passkey did not sign you in.",
     "noAccount": "No account yet?",
-    "signUp": "Sign up"
+    "signUp": "Create one"
   },
   "signUp": {
-    "title": "Sign up",
+    "title": "Create an account",
+    "or": "or",
     "name": "Name",
     "email": "Email",
     "password": "Password",
-    "submit": "Sign up",
+    "submit": "Create the account",
     "sent": "Check your inbox: a link there confirms your address and signs you in.",
     "failed": "The account could not be created.",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
     "passwordHint": "From {min} to {max} characters."
+  },
+  "forgotPassword": {
+    "title": "Forgot your password?",
+    "about": "Enter the email address of your account. A link to choose a new password goes there.",
+    "email": "Email",
+    "submit": "Send the link",
+    "sent": "If that address has an account, the link is on its way there. It works for one hour.",
+    "failed": "The link could not be sent.",
+    "remembered": "Remembered it?",
+    "signIn": "Sign in"
+  },
+  "resetPassword": {
+    "title": "Choose a new password",
+    "password": "New password",
+    "passwordHint": "From {min} to {max} characters.",
+    "submit": "Save the password",
+    "changed": "Your password has changed, and you are signed out on every device.",
+    "signIn": "Sign in",
+    "failed": "The password could not be saved.",
+    "oldLink": "This link does not work. Each link works once, for one hour.",
+    "newLink": "Get a new link"
   },
   "twoFactor": {
     "title": "Your authenticator code",

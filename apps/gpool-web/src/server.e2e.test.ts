@@ -228,7 +228,7 @@ function spans(): ExportedSpan[] {
 }
 
 describe('the web app as a process', () => {
-  it('says what Gpool is, and answers its health route with its version', async () => {
+  it('shows the front page, and answers its health route with its version', async () => {
     const server = await start({
       OTEL_SERVICE_NAME: 'gpool-web',
       OTEL_SERVICE_VERSION: '1f3a9c2',
@@ -239,7 +239,7 @@ describe('the web app as a process', () => {
     const health = await fetch(`${server.base}/health`);
 
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain(`>${asHtml(textsIn('en')('home.what'))}</`);
+    expect(await page.text()).toContain(asHtml(textsIn('en')('front.title')));
     expect(health.status).toBe(200);
     expect(await health.json()).toEqual({
       status: 'ok',

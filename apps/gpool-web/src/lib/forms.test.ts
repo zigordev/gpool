@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   codeFields,
+  emailFields,
   inviteFields,
+  newPasswordFields,
   newSeasonFields,
   signInFields,
   signUpFields,
@@ -58,6 +60,23 @@ describe('the resolver', () => {
       password: { type: 'too_small', message: 'password-too-short' },
     });
     expect(long.errors).toEqual({ password: { type: 'too_big', message: 'password-too-long' } });
+  });
+
+  it('holds the password that replaces a forgotten one to the same length', async () => {
+    expect((await resolve(newPasswordFields, { password: 'x'.repeat(14) })).errors).toEqual({
+      password: { type: 'too_small', message: 'password-too-short' },
+    });
+    expect(await resolve(newPasswordFields, { password: 'x'.repeat(15) })).toEqual({
+      values: { password: 'x'.repeat(15) },
+      errors: {},
+    });
+  });
+
+  it('asks for an email address alone when the password is forgotten', async () => {
+    expect(await resolve(emailFields, { email: ' ada@example.com ' })).toEqual({
+      values: { email: 'ada@example.com' },
+      errors: {},
+    });
   });
 
   it('takes a new season with a size that the API knows, and asks for every name', async () => {

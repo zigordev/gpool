@@ -7,8 +7,8 @@ let client: AuthClient | undefined;
 export function getAuthClient(): AuthClient {
   client ??= createAuthClient({
     onTwoFactorRedirect: () => {
-      const next = new URLSearchParams(window.location.search).get('next');
-      go(withNext('/two-factor', localPath(next)));
+      const asked = new URLSearchParams(window.location.search).getAll('next');
+      go(withNext('/two-factor', localPath(asked.length > 1 ? asked : asked[0])));
     },
   });
   return client;
