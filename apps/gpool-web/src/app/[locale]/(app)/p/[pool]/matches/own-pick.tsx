@@ -2,6 +2,7 @@ import { Card, LinkButton, Pill } from '@zigordev/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '../../../../../../lib/link.ts';
 import { titleOfMatch } from '../../../../../../lib/match-titles.ts';
+import type { NamedMoment } from '../../../../../../lib/moment-names.ts';
 import { stateOf } from '../../../../../../lib/pool-matches.ts';
 import type { PoolMatch } from '../../../../../../lib/pools.ts';
 import page from '../../../layout.module.css';
@@ -10,17 +11,18 @@ import { Points } from './pool-match.tsx';
 
 export interface OwnPickProps {
   readonly match: PoolMatch;
+  readonly lock: NamedMoment;
   readonly picksPath: string;
 }
 
-export function OwnPick({ match, picksPath }: OwnPickProps) {
+export function OwnPick({ match, lock, picksPath }: OwnPickProps) {
   const t = useTranslations('matches');
   const words = useTranslations('match');
   const picks = useTranslations('picks');
   const locale = useLocale();
   const ruleTitle = useRuleTitle();
   const { pick, earned } = match;
-  const state = stateOf(match);
+  const { near, day, time } = lock;
 
   function toPicks() {
     const title = titleOfMatch(match, locale, { one: words('open'), both: words('bothOpen') });
@@ -38,13 +40,15 @@ export function OwnPick({ match, picksPath }: OwnPickProps) {
     );
   }
 
-  switch (state) {
+  switch (stateOf(match, match.asOf)) {
     case 'waiting':
-      return <p className={page.hint}>{t('teamsFirst')}</p>;
+      return <p className={page.hint}>{t('teamsFirst', { near, day, time })}</p>;
     case 'open':
       return (
         <Card title={pick === null ? t('noPick') : words('score', pick)} end={toPicks()}>
-          {pick === null ? t('pickUntil') : t('untilKickOff')}
+          {pick === null
+            ? t('pickUntil', { near, day, time })
+            : t('changeUntil', { near, day, time })}
         </Card>
       );
     case 'locked':

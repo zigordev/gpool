@@ -1,7 +1,7 @@
 import { expectProblem } from '@zigordev/test/app';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addCup, type Cup } from '../../../test/cup.ts';
+import { addCup, type Cup, hoursAgo, inHours } from '../../../test/cup.ts';
 import { putInPool } from '../../../test/picks.ts';
 import { historyOf, idOf, type List, makePool, putInPools, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
@@ -63,8 +63,9 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
   it('changes the settings at once, with a line in History for each, and tells the open pages', async () => {
     await putInPool(server.app, grace, pool);
     const page = await openStream(gracesHeaders);
+    const picksLock = { at: 'date', date: inHours(48) };
 
-    const answer = await changed(ada, { name: ' The office ', memberLimit: 20, note });
+    const answer = await changed(ada, { name: ' The office ', memberLimit: 20, picksLock, note });
     const [news] = await heard(page, 1);
 
     expect(answer).toEqual({
@@ -72,6 +73,7 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
       name: 'The office',
       memberCount: 2,
       memberLimit: 20,
+      picksLock,
       note: { text: note, by: 'Ada Lovelace', pinnedAt: answer.updatedAt },
       updatedAt: expect.stringMatching(/Z$/),
     });
@@ -79,6 +81,7 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
     expect(await poolNow(grace)).toMatchObject({
       name: 'The office',
       memberLimit: 20,
+      picksLock,
       note: answer.note,
     });
     expect(JSON.parse(news as string)).toEqual({
@@ -93,15 +96,23 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
       rules: null,
       name: null,
       memberLimit: null,
+      picksLock: null,
       createdAt: answer.updatedAt,
     };
     expect(items.slice(0, -1)).toEqual([
       { ...line, kind: 'note_pinned' },
+      {
+        ...line,
+        kind: 'lock_changed',
+        picksLock: { before: { at: 'kick_off' }, after: picksLock },
+      },
       { ...line, kind: 'limit_changed', memberLimit: { before: 200, after: 20 } },
       { ...line, kind: 'name_changed', name: { before: 'Office pool', after: 'The office' } },
     ]);
     expect(linesOf('pool.updated')).toEqual([
-      expect.objectContaining({ changes: ['name_changed', 'limit_changed', 'note_pinned'] }),
+      expect.objectContaining({
+        changes: ['name_changed', 'limit_changed', 'lock_changed', 'note_pinned'],
+      }),
     ]);
     expect(JSON.stringify(logs.lines)).not.toMatch(/The office|Dinner is at nine/);
   });
@@ -138,6 +149,7 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
       name: `${pool.name} `,
       joining: 'at_once',
       memberLimit: 20,
+      picksLock: { at: 'kick_off' },
       note: ` ${note}\n`,
     });
     await untilQuiet();
@@ -156,6 +168,11 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
       { name: 'x'.repeat(51), memberLimit: 201, note: 'x'.repeat(501) },
       { name: null, memberLimit: 2.5 },
       { memberLimit: null },
+      { picksLock: null },
+      { picksLock: { at: 'never' } },
+      { picksLock: { at: 'date' } },
+      { picksLock: { at: 'date', date: 'tomorrow' } },
+      { picksLock: { at: 'kick_off', date: inHours(48) } },
       {},
     ];
 
@@ -173,9 +190,50 @@ describe('PATCH /api/v1/pools/{poolId}', () => {
       ['/memberLimit', '/name', '/note'],
       ['/memberLimit', '/name'],
       ['/memberLimit'],
+      ['/picksLock'],
+      ['/picksLock/at'],
+      ['/picksLock/date'],
+      ['/picksLock/date'],
+      ['/picksLock/date'],
       [''],
     ]);
     expect(await poolNow()).toEqual(pool);
+  });
+});
+
+describe('the date on which picks lock', () => {
+  it('has to be in the future, and nothing else is saved with one that has passed', async () => {
+    const refused = await change(ada, {
+      name: 'The office',
+      picksLock: { at: 'date', date: hoursAgo(1) },
+    });
+
+    const { params } = expectProblem(refused, { status: 400, code: 'request.invalid' });
+    expect(params.errors).toEqual([
+      expect.objectContaining({ pointer: '/picksLock/date', code: 'date_passed' }),
+    ]);
+    expect(await poolNow()).toEqual(pool);
+  });
+
+  it('changes nothing when it is the one that the pool has, also once it has passed', async () => {
+    await changed(ada, { picksLock: { at: 'date', date: inHours(1) } });
+    const date = '2026-12-01T18:00:00.000Z';
+    await server.app.db
+      .update(pools)
+      .set({ picksLockAt: new Date(date) })
+      .where(eq(pools.id, pool.id));
+
+    const answer = await changed(ada, {
+      name: 'The office',
+      picksLock: { at: 'date', date: '2026-12-01T18:00:00Z' },
+    });
+
+    expect(answer.picksLock).toEqual({ at: 'date', date });
+    expect((await historyOf(ada, pool)).map(({ kind }) => kind)).toEqual([
+      'name_changed',
+      'lock_changed',
+      'pool_made',
+    ]);
   });
 });
 
@@ -247,6 +305,9 @@ describe('what the database refuses', () => {
     ['pools_member_limit_possible', { memberLimit: 201 }],
     ['pools_note_whole', { note }],
     ['pools_note_whole', { noteAt: new Date() }],
+    ['pools_picks_lock_known', { picksLock: 'never' as 'kick_off' }],
+    ['pools_picks_lock_whole', { picksLock: 'date' as const }],
+    ['pools_picks_lock_whole', { picksLockAt: new Date() }],
   ])('%s keeps a pool from %j', async (constraint, values) => {
     const update = server.app.db.update(pools).set(values).where(eq(pools.id, pool.id));
 
@@ -268,6 +329,14 @@ describe('what the database refuses', () => {
     [
       'pool_changes_member_limit_kept',
       { kind: 'note_pinned', memberLimit: { before: 3, after: 2 } },
+    ],
+    ['pool_changes_picks_lock_kept', { kind: 'lock_changed' }],
+    [
+      'pool_changes_picks_lock_kept',
+      {
+        kind: 'note_pinned',
+        picksLock: { before: { at: 'kick_off' }, after: { at: 'round_start' } },
+      },
     ],
   ] as const)('%s keeps %j out of History', async (constraint, line) => {
     const add = server.app.db.insert(poolChanges).values({ poolId: pool.id, ...line });

@@ -7,6 +7,7 @@ import {
   bensFirstRound,
   bensRound,
   familyRounds,
+  lockingAt,
   officeEmptyRound,
   officeFirstRound,
   officeRound,
@@ -215,6 +216,28 @@ describe('the page of one person in a pool', () => {
     expect(locksIn(html)).toBe(0);
     expect(html).not.toContain(asHtml(t('standings.hiddenNote')));
     expect(html).toContain(`<data value="${officeRound.asOf} ${tonight.locksAt}"`);
+  });
+
+  it('hides a pick until it locks, and shows it from then on, also before the match starts', async () => {
+    const today = `${t('days.today')}, 19:00`;
+    const soon = '2028-06-14T18:00:00.000Z';
+    const anHourAgo = '2028-06-14T15:00:00.000Z';
+    const seen = bensRound.matches.map((match) => ({ ...match, pick: { home: 1, away: 0 } }));
+    const ofBen = { ...bensRound, matches: seen };
+
+    const before = await open(ben, undefined, { shown: [lockingAt(bensRound, soon)] });
+    const after = await open(ben, undefined, {
+      shown: [lockingAt(ofBen as PoolRoundDetail, anHourAgo)],
+    });
+
+    const lock = { near: 'today', day: '', time: '18:00' };
+    expect(rowsIn(before)[1]).toBe(`Spain – Portugal | ${t('standings.hidden', lock)}`);
+    expect(before).toContain(`<data value="${officeRound.asOf} ${soon}"`);
+    expect(rowsIn(after)[1]).toBe(
+      `Spain – Portugal | ${t('matches.picked', { home: 1, away: 0 })} · ${today} | ${t('picks.locked')}`
+    );
+    expect(after).not.toContain(asHtml(t('standings.hiddenNote')));
+    expect(after).toContain(`<data value="${officeRound.asOf} ${tonight.kickOff}"`);
   });
 
   it('says who is an admin, and leads only an admin to the role of a person', async () => {

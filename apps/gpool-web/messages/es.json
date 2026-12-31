@@ -22,6 +22,7 @@
     "settings": "Ajustes",
     "members": "Miembros",
     "scoring": "Puntuación",
+    "locks": "Cierre",
     "breadcrumbs": "Ruta de navegación"
   },
   "accountMenu": {
@@ -36,13 +37,13 @@
   "front": {
     "label": "Para amigos, familias y oficinas",
     "title": "Tu porra de fútbol, sin hacer cuentas.",
-    "description": "Cada uno pronostica los resultados. Gpool cierra los pronósticos cuando empieza cada partido, cuenta los puntos y lleva la clasificación.",
+    "description": "Cada uno pronostica los resultados. Gpool cierra los pronósticos a tiempo, cuenta los puntos y lleva la clasificación.",
     "pickTitle": "Pronostica cada partido",
-    "pickText": "Pon los resultados desde el móvil, hasta que empiece.",
+    "pickText": "Pon los resultados desde el móvil y cámbialos hasta el cierre.",
     "standingsTitle": "Sigue la clasificación",
     "standingsText": "Los puntos se cuentan solos después de cada partido.",
     "rulesTitle": "Con vuestras reglas",
-    "rulesText": "Cada porra decide cuánto vale un buen pronóstico.",
+    "rulesText": "Cada porra decide cuánto vale un buen pronóstico y cuándo se cierra.",
     "pictureLabel": "Una porra en Gpool, como ejemplo",
     "picturePool": "La porra de la oficina",
     "picturePoints": "+10 puntos"
@@ -117,6 +118,30 @@
     "nothingGiven": "Da puntos al menos por una de estas líneas.",
     "lessThanEasier": "Da a cada línea al menos tantos puntos como a las de debajo, o 0 para dejarla fuera."
   },
+  "locks": {
+    "title": "Cierre de pronósticos",
+    "what": "Desde entonces nadie puede cambiar un pronóstico, y todo el mundo los ve.",
+    "group": "Los pronósticos se cierran",
+    "nextRound": "Los cambios cuentan desde la ronda siguiente",
+    "nextRoundText": "Una ronda que ya ha empezado sigue con la regla con la que empezó, y lo que se ha cerrado sigue cerrado. El Historial muestra qué ha cambiado.",
+    "kickOff": "Al empezar cada partido",
+    "kickOffText": "Cada partido admite pronósticos hasta que empieza.",
+    "roundStart": "Al empezar el primer partido de cada ronda",
+    "roundStartText": "La ronda se cierra entera, así nadie pronostica sabiendo ya sus primeros resultados.",
+    "date": "En una fecha",
+    "dateText": "Todos los partidos se cierran a la vez. Un partido cuyos equipos se conocen más tarde no admite pronósticos.",
+    "dateLabel": "Fecha y hora",
+    "dateHint": "En tu zona horaria: {zone}. Un partido que empieza antes se cierra cuando empieza.",
+    "on": "El {moment}",
+    "save": "Guardar los cambios",
+    "failed": "No se ha guardado nada. Vuelve a intentarlo en un momento.",
+    "atKickOff": "Cada partido se cierra cuando empieza.",
+    "together": "{count, plural, one {Se cierra} other {Se cierran todos}} {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
+    "byThen": "Cada partido se cierra cuando empieza, y como tarde {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
+    "atRoundStart": "Todos los partidos de una ronda se cierran cuando empieza el primero.",
+    "atDate": "Todos los pronósticos se cierran el {moment}. Un partido que empieza antes se cierra cuando empieza.",
+    "fromNextRound": "Un cambio cuenta desde la ronda siguiente. Lo que se ha cerrado sigue cerrado."
+  },
   "settings": {
     "follows": "Esta porra sigue la competición {season}. Eso no se puede cambiar.",
     "limit": "Límite de miembros",
@@ -162,7 +187,8 @@
     "pinned": "Fijada: {when}",
     "edit": "Editar",
     "editNote": "Editar la nota",
-    "editRules": "Editar las reglas"
+    "editRules": "Editar las reglas",
+    "editLocks": "Editar cuándo se cierran los pronósticos"
   },
   "members": {
     "title": "Miembros",
@@ -251,6 +277,7 @@
     "fromTo": "{rule} de {before} a {after}",
     "nameChanged": "{name} cambió el nombre de la porra de «{before}» a «{after}».",
     "limitChanged": "{name} cambió el límite de miembros de {before} a {after}.",
+    "lockChanged": "{name} cambió cuándo se cierran los pronósticos de «{before}» a «{after}».",
     "notePinned": "{name} fijó una nota.",
     "noteRemoved": "{name} quitó la nota fijada.",
     "someone": "Alguien que ya no está en Gpool",
@@ -270,7 +297,7 @@
     "emptyText": "La clasificación empieza con el primer resultado.",
     "summary": "Puesto {place} de {count} · {points, plural, one {# punto} other {# puntos}}",
     "hidden": "Oculto hasta {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}",
-    "hiddenNote": "Los pronósticos siguen ocultos hasta que empieza cada partido, también para los admins.",
+    "hiddenNote": "Los pronósticos siguen ocultos hasta que se cierra cada partido, también para los admins.",
     "manage": "Administrar a {name}"
   },
   "days": {
@@ -283,9 +310,8 @@
     "gained": "{points, plural, =0 {Sin puntos en esta ronda} one {+# punto en esta ronda} other {+# puntos en esta ronda}}",
     "placeOf": "{place} de {count}",
     "missing": "Pronósticos que faltan",
-    "firstLock": "{count, plural, one {Se cierra} other {El primero se cierra}} {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
+    "firstLock": "{which, select, one {Se cierra} all {Se cierran todos} other {El primero se cierra}} {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
     "toPicks": "Hacer tus pronósticos",
-    "how": "Cada partido se cierra cuando empieza.",
     "finished": "Finalizado",
     "started": "Empezado",
     "yourPick": "Tu pronóstico {home}–{away}",
@@ -297,21 +323,21 @@
     "yours": "Tu pronóstico",
     "change": "Cambiar",
     "changeMatch": "Cambiar tu pronóstico de {match}",
-    "untilKickOff": "Puedes cambiarlo hasta que empiece el partido.",
-    "pickUntil": "Puedes pronosticar hasta que empiece el partido.",
-    "teamsFirst": "Podrás pronosticar cuando se conozcan los dos equipos.",
+    "changeUntil": "Puedes cambiarlo hasta {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
+    "pickUntil": "Puedes pronosticar hasta {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
+    "teamsFirst": "Podrás pronosticar cuando se conozcan los dos equipos, y hasta {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
     "everyone": "Los pronósticos de todos",
     "wins": "Gana {team}",
     "draw": "Empate",
     "pickedBy": "{count} pusieron {home}–{away}",
     "picked": "Puso {home}–{away}",
-    "hiddenTitle": "Ocultos hasta que empiece",
+    "hiddenTitle": "Ocultos hasta {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}",
     "hiddenText": "Desde entonces salen aquí los pronósticos de todos. Antes no los ve nadie, tampoco un admin."
   },
   "picks": {
     "missing": "{count, plural, one {Falta un pronóstico} other {Faltan # pronósticos}}",
     "complete": "Todos hechos",
-    "how": "Cada partido se cierra cuando empieza. Tus pronósticos se guardan solos.",
+    "how": "Tus pronósticos se guardan solos.",
     "none": "Sin pronóstico",
     "saving": "Guardando",
     "saved": "Guardado",
@@ -322,7 +348,9 @@
     "isLost": "Tu último pronóstico de {match} no se ha guardado. Vuelve a ponerlo.",
     "rounds": "Otras rondas",
     "emptyTitle": "Ahora no hay nada que pronosticar",
-    "emptyText": "Un partido sale aquí cuando se conocen sus dos equipos, y hasta que empieza."
+    "emptyText": "Un partido sale aquí cuando se conocen sus dos equipos, y hasta que se cierra.",
+    "lockedTitle": "Los pronósticos están cerrados",
+    "lockedText": "Todos los pronósticos de esta porra se cerraron el {moment}."
   },
   "problems": {
     "wrongCredentials": "El correo o la contraseña no son correctos.",
@@ -668,6 +696,7 @@
     "numberTaken": "En este equipo ya hay alguien con este dorsal.",
     "shirtNumber": "Escribe un número del 1 al 99.",
     "inviteCode": "Un código tiene 8 letras y números.",
+    "datePassed": "Elige un momento que aún no haya pasado.",
     "invalid": "Revisa este valor."
   },
   "notFound": {

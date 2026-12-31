@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { familyRounds, officeRounds } from '../../test/picks.ts';
+import { familyRounds, officeRounds, roundsDueTogether } from '../../test/picks.ts';
 import type { PoolRound } from './pools.ts';
 import {
   chooseRound,
+  duePicks,
   matchesPage,
   pathAt,
   pathTo,
@@ -133,5 +134,16 @@ describe('the round on the page Matches', () => {
       before: undefined,
       after: undefined,
     });
+  });
+});
+
+describe('the picks that are due', () => {
+  it('are those of the rounds that lock next, and of no round that is complete', () => {
+    const [, second, third] = roundsDueTogether;
+
+    expect(duePicks(officeRounds)).toEqual([officeRounds[1]]);
+    expect(duePicks(roundsDueTogether)).toEqual([second, third]);
+    expect(duePicks(inOrder(roundsDueTogether, {}, { missingPicks: 0 }))).toEqual([third]);
+    expect(duePicks(familyRounds)).toEqual([]);
   });
 });

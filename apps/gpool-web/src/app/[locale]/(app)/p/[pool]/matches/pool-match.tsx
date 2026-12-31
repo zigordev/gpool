@@ -1,7 +1,7 @@
 import { Pill } from '@zigordev/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { titleOfMatch } from '../../../../../../lib/match-titles.ts';
-import { stateOf } from '../../../../../../lib/pool-matches.ts';
+import { hasStarted } from '../../../../../../lib/pool-matches.ts';
 import type { PickedMatch } from '../../../../../../lib/pools.ts';
 import { finalScoreOf } from '../../../../../../lib/results.ts';
 import { useMatchEnding } from '../../../match-endings.ts';
@@ -30,9 +30,10 @@ export function MatchTitle({ match }: MatchTitleProps) {
 export interface MatchMomentProps {
   readonly match: PickedMatch;
   readonly moment: string;
+  readonly asOf: string;
 }
 
-export function MatchMoment({ match, moment }: MatchMomentProps) {
+export function MatchMoment({ match, moment, asOf }: MatchMomentProps) {
   const t = useTranslations('matches');
   const endingOf = useMatchEnding();
   const { result } = match;
@@ -40,7 +41,7 @@ export function MatchMoment({ match, moment }: MatchMomentProps) {
     const ending = endingOf(result);
     return [moment, t('finished'), ...(ending === null ? [] : [ending])].join(' · ');
   }
-  return stateOf(match) === 'locked' ? `${moment} · ${t('started')}` : moment;
+  return hasStarted(match, asOf) ? `${moment} · ${t('started')}` : moment;
 }
 
 export interface PointsProps {

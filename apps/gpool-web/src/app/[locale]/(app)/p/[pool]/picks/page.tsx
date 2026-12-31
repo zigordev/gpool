@@ -1,14 +1,24 @@
 import { Icon, LinkButton } from '@zigordev/ui';
-import { getFormatter, getLocale, getTimeZone, getTranslations } from 'next-intl/server';
-import { dayNames } from '../../../../../../lib/day-names.ts';
-import { timeFormat } from '../../../../../../lib/kick-offs.ts';
+import { getLocale, getTimeZone, getTranslations } from 'next-intl/server';
 import { Link } from '../../../../../../lib/link.ts';
 import { matchDays } from '../../../../../../lib/match-days.ts';
-import type { PoolRoundDetail } from '../../../../../../lib/pools.ts';
+import { momentNames } from '../../../../../../lib/moment-names.ts';
+import { nextLockIn } from '../../../../../../lib/pool-matches.ts';
+import type { PicksLock, PoolRoundDetail } from '../../../../../../lib/pools.ts';
 import { requirePool, roundOf, roundsOf, rulesOf } from '../../../../../../lib/pools-api.ts';
-import { chooseRound, pathAt, picksPage, placeIn } from '../../../../../../lib/round-choice.ts';
+import {
+  chooseRound,
+  duePicks,
+  pathAt,
+  pathTo,
+  picksPage,
+  placeIn,
+} from '../../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../../lib/round-names.ts';
 import page from '../../../layout.module.css';
+import { lockLine } from '../lock-line.ts';
+import { LockWatch } from '../lock-watch.client.tsx';
+import { missingPicks } from '../matches/missing-picks.tsx';
 import { poolHeader } from '../pool-header.tsx';
 import { RulesCard } from '../rules-card.tsx';
 import { NothingToPick } from './nothing-to-pick.tsx';
@@ -24,16 +34,15 @@ interface PicksProps {
 async function daysToPick({ asOf, matches }: PoolRoundDetail): Promise<DayOfPicks[]> {
   const locale = await getLocale();
   const timeZone = await getTimeZone();
-  const format = await getFormatter();
-  const dayNameOf = await dayNames(asOf);
+  const momentName = await momentNames(asOf);
   const known = matches.flatMap(({ homeTeam, awayTeam, ...match }) =>
     homeTeam === null || awayTeam === null ? [] : [{ ...match, homeTeam, awayTeam }]
   );
   return matchDays(known, timeZone).map((ofDay) => ({
-    name: dayNameOf(ofDay[0].kickOff).title,
+    name: momentName(ofDay[0].kickOff).title,
     matches: ofDay.map((match) => ({
       id: match.id,
-      time: format.dateTime(new Date(match.kickOff), timeFormat),
+      time: momentName(match.kickOff).time,
       locksAt: match.locksAt,
       open: match.open,
       pick: match.pick,
@@ -43,14 +52,25 @@ async function daysToPick({ asOf, matches }: PoolRoundDetail): Promise<DayOfPick
   }));
 }
 
+function dateOver(picksLock: PicksLock): string | undefined {
+  return picksLock.at === 'date' && Date.parse(picksLock.date) <= Date.now()
+    ? picksLock.date
+    : undefined;
+}
+
 export default async function Picks({ params, searchParams }: PicksProps) {
   const place = placeIn((await searchParams).round);
   const pool = await requirePool((await params).pool, pathAt(picksPage, place));
   const [rounds, rules] = await Promise.all([roundsOf(pool.id), rulesOf(pool.id)]);
   const { shortId } = pool;
   const { round, before, after } = chooseRound(picksPage, { shortId, rounds }, place);
-  const shown = round === undefined ? undefined : await roundOf(pool.id, round.id);
+  const others = duePicks(rounds).filter((one) => one !== round);
+  const [shown, otherDetails] = await Promise.all([
+    round && roundOf(pool.id, round.id),
+    Promise.all(others.map(({ id }) => roundOf(pool.id, id))),
+  ]);
   const nameOf = await roundNames();
+  const lockedAt = dateOver(pool.picksLock);
   const menu = await getTranslations('nav');
   const t = await getTranslations('picks');
   return (
@@ -59,14 +79,22 @@ export default async function Picks({ params, searchParams }: PicksProps) {
       <div className={page.columns}>
         <div className={page.column}>
           {shown === undefined ? (
-            <NothingToPick />
+            <NothingToPick lockedAt={lockedAt} />
           ) : (
-            <PickList
-              key={shown.id}
-              title={nameOf(shown)}
-              asOf={shown.asOf}
-              days={await daysToPick(shown)}
-            />
+            <>
+              <LockWatch
+                asOf={shown.asOf}
+                next={nextLockIn([shown, ...otherDetails].flatMap(({ matches }) => matches))}
+              />
+              <PickList
+                key={shown.id}
+                title={nameOf(shown)}
+                locks={await lockLine(shown)}
+                lockedAt={lockedAt}
+                asOf={shown.asOf}
+                days={await daysToPick(shown)}
+              />
+            </>
           )}
           {before === undefined && after === undefined ? null : (
             <nav className={page.actions} aria-label={t('rounds')}>
@@ -94,6 +122,12 @@ export default async function Picks({ params, searchParams }: PicksProps) {
           )}
         </div>
         <div className={page.column}>
+          {
+            await missingPicks(otherDetails, {
+              pathOf: (one) => pathTo(picksPage, { shortId, rounds }, one),
+              nameOf,
+            })
+          }
           <RulesCard shortId={shortId} rules={rules} />
         </div>
       </div>

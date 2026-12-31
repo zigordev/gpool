@@ -3743,6 +3743,12 @@ export interface operations {
                             joining: "at_once" | "after_approval";
                             memberLimit: number;
                             requestCount: number | null;
+                            picksLock: {
+                                at: "kick_off" | "round_start";
+                            } | {
+                                at: "date";
+                                date: string;
+                            };
                             missingPicks: number;
                             memberId: string;
                             role: "admin" | "member";
@@ -3842,6 +3848,12 @@ export interface operations {
                         joining: "at_once" | "after_approval";
                         memberLimit: number;
                         requestCount: number | null;
+                        picksLock: {
+                            at: "kick_off" | "round_start";
+                        } | {
+                            at: "date";
+                            date: string;
+                        };
                         missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
@@ -3949,6 +3961,12 @@ export interface operations {
                         joining: "at_once" | "after_approval";
                         memberLimit: number;
                         requestCount: number | null;
+                        picksLock: {
+                            at: "kick_off" | "round_start";
+                        } | {
+                            at: "date";
+                            date: string;
+                        };
                         missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
@@ -4034,6 +4052,12 @@ export interface operations {
                     name?: string;
                     joining?: "at_once" | "after_approval";
                     memberLimit?: number;
+                    picksLock?: {
+                        at: "kick_off" | "round_start";
+                    } | {
+                        at: "date";
+                        date: string;
+                    };
                     note?: string | null;
                 };
             };
@@ -4065,6 +4089,12 @@ export interface operations {
                         joining: "at_once" | "after_approval";
                         memberLimit: number;
                         requestCount: number | null;
+                        picksLock: {
+                            at: "kick_off" | "round_start";
+                        } | {
+                            at: "date";
+                            date: string;
+                        };
                         missingPicks: number;
                         memberId: string;
                         role: "admin" | "member";
@@ -4367,7 +4397,7 @@ export interface operations {
     listPoolChanges: {
         parameters: {
             query?: {
-                kind?: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed" | "name_changed" | "limit_changed" | "note_pinned" | "note_removed";
+                kind?: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed" | "name_changed" | "limit_changed" | "note_pinned" | "note_removed" | "lock_changed";
                 sort?: "createdAt" | "-createdAt";
                 limit?: number;
                 cursor?: string;
@@ -4388,7 +4418,7 @@ export interface operations {
                     "application/json": {
                         items: {
                             id: string;
-                            kind: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed" | "name_changed" | "limit_changed" | "note_pinned" | "note_removed";
+                            kind: "pool_made" | "member_joined" | "member_let_in" | "joining_at_once" | "joining_after_approval" | "link_replaced" | "admin_passed_on" | "admin_named" | "admin_revoked" | "admin_stepped_down" | "member_left" | "member_removed" | "rules_changed" | "name_changed" | "limit_changed" | "note_pinned" | "note_removed" | "lock_changed";
                             by: string | null;
                             about: string | null;
                             rules: {
@@ -4414,6 +4444,20 @@ export interface operations {
                             memberLimit: {
                                 before: number;
                                 after: number;
+                            } | null;
+                            picksLock: {
+                                before: {
+                                    at: "kick_off" | "round_start";
+                                } | {
+                                    at: "date";
+                                    date: string;
+                                };
+                                after: {
+                                    at: "kick_off" | "round_start";
+                                } | {
+                                    at: "date";
+                                    date: string;
+                                };
                             } | null;
                             createdAt: string;
                         }[];
@@ -4957,6 +5001,7 @@ export interface operations {
                             position: number;
                             stage: "table" | "knockout";
                             current: boolean;
+                            due: boolean;
                             nearest: boolean;
                             knownMatches: number;
                             openMatches: number;
@@ -5047,6 +5092,7 @@ export interface operations {
                         position: number;
                         stage: "table" | "knockout";
                         current: boolean;
+                        due: boolean;
                         nearest: boolean;
                         knownMatches: number;
                         openMatches: number;

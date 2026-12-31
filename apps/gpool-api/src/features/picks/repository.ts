@@ -18,6 +18,7 @@ import { memberRows } from '../pools/repository.ts';
 import {
   currentRound,
   hasLocked,
+  isDue,
   isOpen,
   knownMatches,
   locksAt,
@@ -36,6 +37,7 @@ export interface Membership {
 export interface Picker {
   readonly id: string;
   readonly you: boolean;
+  readonly poolId: string;
 }
 
 export interface MatchForPick extends MatchTeams {
@@ -62,11 +64,12 @@ export function picksRepository(db: Database) {
         asOf,
         memberId: poolMembers.id,
         round: theRound,
-        current: sql<boolean>`${rounds.id} is not distinct from ${currentRound(db, pools.seasonId)}`,
+        current: sql<boolean>`${rounds.id} is not distinct from ${currentRound(db, pools)}`,
+        due: isDue(db, rounds.id, pools),
         nearest: sql<boolean>`${rounds.id} is not distinct from ${nearestRound(db, pools.seasonId)}`,
         knownMatches: knownMatches(db, rounds.id),
-        openMatches: openMatches(db, rounds.id),
-        missingPicks: missingPicks(db, rounds.id),
+        openMatches: openMatches(db, rounds.id, pools),
+        missingPicks: missingPicks(db, eq(matches.roundId, rounds.id), pools),
       })
       .from(poolMembers)
       .innerJoin(pools, eq(pools.id, poolMembers.poolId))
@@ -82,8 +85,8 @@ export function picksRepository(db: Database) {
       .orderBy(asc(stages.position), asc(rounds.position));
   }
 
-  function matchRows({ id: memberId, you }: Picker) {
-    const visible = you ? undefined : hasLocked(matches);
+  function matchRows({ id: memberId, you, poolId }: Picker) {
+    const visible = you ? undefined : hasLocked(matches, pools);
     return db
       .select({
         asOf,
@@ -93,14 +96,15 @@ export function picksRepository(db: Database) {
         home: homeTeams,
         away: awayTeams,
         result: results,
-        locksAt: locksAt(matches),
-        open: isOpen(matches),
+        locksAt: locksAt(matches, pools),
+        open: isOpen(matches, pools),
         pick: scorePicks,
         earned: ledgerLines,
       })
       .from(matches)
       .innerJoin(rounds, eq(rounds.id, matches.roundId))
       .innerJoin(stages, eq(stages.id, rounds.stageId))
+      .innerJoin(pools, and(eq(pools.id, poolId), eq(pools.seasonId, stages.seasonId)))
       .leftJoin(homeTeams, eq(homeTeams.id, matches.homeTeamId))
       .leftJoin(awayTeams, eq(awayTeams.id, matches.awayTeamId))
       .leftJoin(results, eq(results.matchId, matches.id))
@@ -122,7 +126,7 @@ export function picksRepository(db: Database) {
     },
     async picker({ poolId, userId }: Membership, memberId: string): Promise<Picker | undefined> {
       const [member] = await memberRows(db, userId).where(theMember({ poolId, memberId }));
-      return member;
+      return member && { id: member.id, you: member.you, poolId };
     },
     async matchesOf(roundId: string, picker: Picker) {
       return matchRows(picker)
@@ -131,8 +135,8 @@ export function picksRepository(db: Database) {
     },
     async match({ poolId, userId }: Membership, matchId: string) {
       const member = await membershipIn(db, poolId, userId);
-      const [match] = await matchRows({ id: member.id, you: true }).where(
-        and(eq(matches.id, matchId), eq(stages.seasonId, member.seasonId))
+      const [match] = await matchRows({ id: member.id, you: true, poolId }).where(
+        eq(matches.id, matchId)
       );
       return match;
     },
@@ -146,7 +150,8 @@ export function picksRepository(db: Database) {
           earned: ledgerLines,
         })
         .from(matches)
-        .innerJoin(poolMembers, eq(poolMembers.poolId, poolId))
+        .innerJoin(pools, eq(pools.id, poolId))
+        .innerJoin(poolMembers, eq(poolMembers.poolId, pools.id))
         .innerJoin(users, eq(users.id, poolMembers.userId))
         .leftJoin(
           scorePicks,
@@ -156,7 +161,7 @@ export function picksRepository(db: Database) {
           ledgerLines,
           and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, poolMembers.id))
         )
-        .where(and(eq(matches.id, matchId), hasLocked(matches)))
+        .where(and(eq(matches.id, matchId), hasLocked(matches, pools)))
         .orderBy(
           desc(sql`coalesce(${ledgerLines.points}, 0)`),
           asc(isNull(scorePicks.id)),
@@ -173,14 +178,15 @@ export function picksRepository(db: Database) {
         const member = await holdMembership(tx, poolId, userId);
         const [match] = await tx
           .select({
-            open: isOpen(matches),
+            open: isOpen(matches, pools),
             homeTeamId: matches.homeTeamId,
             awayTeamId: matches.awayTeamId,
           })
           .from(matches)
           .innerJoin(rounds, eq(rounds.id, matches.roundId))
           .innerJoin(stages, eq(stages.id, rounds.stageId))
-          .where(and(eq(matches.id, matchId), eq(stages.seasonId, member.seasonId)))
+          .innerJoin(pools, and(eq(pools.id, poolId), eq(pools.seasonId, stages.seasonId)))
+          .where(eq(matches.id, matchId))
           .for('share', { of: matches });
         check(match);
         const [saved] = await tx

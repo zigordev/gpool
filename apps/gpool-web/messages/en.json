@@ -22,6 +22,7 @@
     "settings": "Settings",
     "members": "Members",
     "scoring": "Scoring",
+    "locks": "Lock time",
     "breadcrumbs": "Breadcrumb"
   },
   "accountMenu": {
@@ -36,13 +37,13 @@
   "front": {
     "label": "For friends, families and offices",
     "title": "Your football pool, counted for you.",
-    "description": "Everyone picks the score of each match. Gpool locks the picks at kick-off, counts the points and keeps the standings.",
+    "description": "Everyone picks the score of each match. Gpool locks the picks in time, counts the points and keeps the standings.",
     "pickTitle": "Pick each match",
-    "pickText": "Choose the scores on your phone, right up to kick-off.",
+    "pickText": "Choose the scores on your phone, and change them until they lock.",
     "standingsTitle": "Follow the standings",
     "standingsText": "The points add up by themselves after every match.",
     "rulesTitle": "Play by your rules",
-    "rulesText": "Each pool chooses what a good pick is worth.",
+    "rulesText": "Each pool chooses what a good pick is worth, and when picks lock.",
     "pictureLabel": "A pool in Gpool, as an example",
     "picturePool": "Office pool",
     "picturePoints": "+10 points"
@@ -117,6 +118,30 @@
     "nothingGiven": "Give points for at least one of these lines.",
     "lessThanEasier": "Give each line at least as many points as the lines below it, or 0 to leave it out."
   },
+  "locks": {
+    "title": "When picks lock",
+    "what": "From then on, nobody can change a pick, and everyone sees them all.",
+    "group": "Picks lock",
+    "nextRound": "Changes count from the next round on",
+    "nextRoundText": "A round that has started keeps the rule it started with, and what has locked stays locked. History shows what changed.",
+    "kickOff": "At each kick-off",
+    "kickOffText": "Each match takes picks until it starts.",
+    "roundStart": "At the first kick-off of each round",
+    "roundStartText": "The whole round locks together, so nobody picks with its first results in mind.",
+    "date": "On one date",
+    "dateText": "All matches lock together. A match whose teams are known only later takes no picks.",
+    "dateLabel": "Date and time",
+    "dateHint": "In your time zone: {zone}. A match that starts earlier locks at its kick-off.",
+    "on": "On {moment}",
+    "save": "Save changes",
+    "failed": "Nothing was saved. Try again in a moment.",
+    "atKickOff": "Each match locks at its kick-off.",
+    "together": "{count, plural, one {It locks} other {They all lock}} {near, select, today {today} tomorrow {tomorrow} other {on {day}}} at {time}.",
+    "byThen": "Each match locks at its kick-off, and no later than {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}.",
+    "atRoundStart": "All matches of a round lock at its first kick-off.",
+    "atDate": "All picks lock on {moment}. A match that starts earlier locks at its kick-off.",
+    "fromNextRound": "A change counts from the next round on. What has locked stays locked."
+  },
   "settings": {
     "follows": "This pool follows {season}. That cannot change.",
     "limit": "Member limit",
@@ -162,7 +187,8 @@
     "pinned": "Pinned {when}",
     "edit": "Edit",
     "editNote": "Edit the note",
-    "editRules": "Edit the rules"
+    "editRules": "Edit the rules",
+    "editLocks": "Edit when picks lock"
   },
   "members": {
     "title": "Members",
@@ -251,6 +277,7 @@
     "fromTo": "{rule} from {before} to {after}",
     "nameChanged": "{name} renamed the pool from “{before}” to “{after}”.",
     "limitChanged": "{name} changed the member limit from {before} to {after}.",
+    "lockChanged": "{name} changed when picks lock from “{before}” to “{after}”.",
     "notePinned": "{name} pinned a note.",
     "noteRemoved": "{name} took the pinned note away.",
     "someone": "Someone who has left Gpool",
@@ -270,7 +297,7 @@
     "emptyText": "The standings start with the first result.",
     "summary": "Place {place} of {count} · {points, plural, one {# point} other {# points}}",
     "hidden": "Hidden until {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}",
-    "hiddenNote": "Picks stay hidden until each match starts, for admins too.",
+    "hiddenNote": "Picks stay hidden until each match locks, for admins too.",
     "manage": "Manage {name}"
   },
   "days": {
@@ -283,9 +310,8 @@
     "gained": "{points, plural, =0 {No points in this round} one {+# point in this round} other {+# points in this round}}",
     "placeOf": "{place} of {count}",
     "missing": "Picks missing",
-    "firstLock": "{count, plural, one {It locks} other {The first one locks}} {near, select, today {today} tomorrow {tomorrow} other {on {day}}} at {time}.",
+    "firstLock": "{which, select, one {It locks} all {They all lock} other {The first one locks}} {near, select, today {today} tomorrow {tomorrow} other {on {day}}} at {time}.",
     "toPicks": "Make your picks",
-    "how": "Each match locks at its kick-off.",
     "finished": "Finished",
     "started": "Started",
     "yourPick": "Your pick {home}–{away}",
@@ -297,21 +323,21 @@
     "yours": "Your pick",
     "change": "Change",
     "changeMatch": "Change your pick for {match}",
-    "untilKickOff": "You can change it until the kick-off.",
-    "pickUntil": "You can pick until the kick-off.",
-    "teamsFirst": "You can pick once both teams are known.",
+    "changeUntil": "You can change it until {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}.",
+    "pickUntil": "You can pick until {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}.",
+    "teamsFirst": "You can pick once both teams are known, until {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}.",
     "everyone": "Everyone's picks",
     "wins": "{team} wins",
     "draw": "Draw",
     "pickedBy": "{count} picked {home}–{away}",
     "picked": "Picked {home}–{away}",
-    "hiddenTitle": "Hidden until the kick-off",
+    "hiddenTitle": "Hidden until {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}",
     "hiddenText": "Everyone's picks show here from then on. Before that nobody sees them, not even an admin."
   },
   "picks": {
     "missing": "{count, plural, one {One pick missing} other {# picks missing}}",
     "complete": "All picks made",
-    "how": "Each match locks at its kick-off. Your picks are saved as you go.",
+    "how": "Your picks are saved as you go.",
     "none": "No pick yet",
     "saving": "Saving",
     "saved": "Saved",
@@ -322,7 +348,9 @@
     "isLost": "Your last pick for {match} is not saved. Enter it again.",
     "rounds": "Other rounds",
     "emptyTitle": "Nothing to pick right now",
-    "emptyText": "A match shows here once both of its teams are known, until it starts."
+    "emptyText": "A match shows here once both of its teams are known, until it locks.",
+    "lockedTitle": "The picks are locked",
+    "lockedText": "All picks of this pool locked on {moment}."
   },
   "problems": {
     "wrongCredentials": "The email or the password is wrong.",
@@ -668,6 +696,7 @@
     "numberTaken": "Another player of this team has this number already.",
     "shirtNumber": "Enter a number from 1 to 99.",
     "inviteCode": "A code has 8 letters and digits.",
+    "datePassed": "Choose a moment that is still to come.",
     "invalid": "Check this value."
   },
   "notFound": {

@@ -1,10 +1,11 @@
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, notExists, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notExists, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { matches, poolMembers, rounds, scorePicks, stages } from '../../db/schema.ts';
+import { matches, poolMembers, roundLocks, rounds, scorePicks, stages } from '../../db/schema.ts';
 
-interface Moment<Column extends SQLWrapper = SQLWrapper> {
-  readonly kickOff: Column;
+interface Moment {
+  readonly kickOff: SQLWrapper;
+  readonly roundId: SQLWrapper;
 }
 
 interface Pair {
@@ -12,22 +13,38 @@ interface Pair {
   readonly awayTeamId: SQLWrapper;
 }
 
-const candidate = alias(matches, 'candidate');
+interface LockingPool {
+  readonly id: SQLWrapper;
+  readonly picksLock: SQLWrapper;
+  readonly picksLockAt: SQLWrapper;
+}
 
-export function locksAt<Column extends SQLWrapper>({ kickOff }: Moment<Column>): Column {
-  return kickOff;
+interface FollowingPool extends LockingPool {
+  readonly seasonId: SQLWrapper;
+}
+
+const candidate = alias(matches, 'candidate');
+const inRound = alias(matches, 'in_round');
+
+export function locksAt({ kickOff, roundId }: Moment, pool: LockingPool): SQL<Date> {
+  const kept = (column: SQLWrapper) =>
+    sql`(select ${column} from ${roundLocks} where ${roundLocks.poolId} = ${pool.id} and ${roundLocks.roundId} = ${roundId})`;
+  const firstKickOff = sql`(select min(${inRound.kickOff}) from ${matches} as ${inRound} where ${inRound.roundId} = ${roundId})`;
+  return sql`least(${kickOff}, case coalesce(${kept(roundLocks.picksLock)}, ${pool.picksLock}) when 'round_start' then ${firstKickOff} when 'date' then coalesce(${kept(roundLocks.picksLockAt)}, ${pool.picksLockAt}) end)`.mapWith(
+    matches.kickOff
+  );
 }
 
 function hasTeams({ homeTeamId, awayTeamId }: Pair): SQL<boolean> {
   return sql<boolean>`num_nulls(${homeTeamId}, ${awayTeamId}) = 0`;
 }
 
-export function isOpen(match: Moment & Pair): SQL<boolean> {
-  return sql<boolean>`(${locksAt(match)} > now() and ${hasTeams(match)})`;
+export function isOpen(match: Moment & Pair, pool: LockingPool): SQL<boolean> {
+  return sql<boolean>`(${locksAt(match, pool)} > now() and ${hasTeams(match)})`;
 }
 
-export function hasLocked(match: Moment): SQL<boolean> {
-  return sql<boolean>`${locksAt(match)} <= now()`;
+export function hasLocked(match: Moment, pool: LockingPool): SQL<boolean> {
+  return sql<boolean>`${locksAt(match, pool)} <= now()`;
 }
 
 function roundOfFirst(
@@ -46,8 +63,11 @@ function roundOfFirst(
   return sql`${first}`;
 }
 
-export function currentRound(db: Database, seasonId: SQLWrapper): SQL<string | null> {
-  return roundOfFirst(db, seasonId, { by: locksAt(candidate), among: isOpen(candidate) });
+export function currentRound(db: Database, pool: FollowingPool): SQL<string | null> {
+  return roundOfFirst(db, pool.seasonId, {
+    by: locksAt(candidate, pool),
+    among: isOpen(candidate, pool),
+  });
 }
 
 export function nearestRound(db: Database, seasonId: SQLWrapper): SQL<string | null> {
@@ -55,18 +75,31 @@ export function nearestRound(db: Database, seasonId: SQLWrapper): SQL<string | n
   return roundOfFirst(db, seasonId, { by: distance });
 }
 
+export function isDue(db: Database, roundId: SQLWrapper, pool: FollowingPool): SQL<boolean> {
+  const place = sql<number>`rank() over (order by ${locksAt(candidate, pool)})`;
+  const open = db
+    .select({ roundId: candidate.roundId, place: place.as('place') })
+    .from(candidate)
+    .innerJoin(rounds, eq(rounds.id, candidate.roundId))
+    .innerJoin(stages, eq(stages.id, rounds.stageId))
+    .where(and(eq(stages.seasonId, pool.seasonId), isOpen(candidate, pool)))
+    .as('open_matches');
+  const next = db.select({ roundId: open.roundId }).from(open).where(eq(open.place, 1));
+  return sql<boolean>`${inArray(roundId, next)}`;
+}
+
 export function knownMatches(db: Database, roundId: SQLWrapper) {
   return db.$count(matches, eq(matches.roundId, roundId));
 }
 
-export function openMatches(db: Database, roundId: SQLWrapper) {
-  return db.$count(matches, and(eq(matches.roundId, roundId), isOpen(matches)));
+export function openMatches(db: Database, roundId: SQLWrapper, pool: LockingPool) {
+  return db.$count(matches, and(eq(matches.roundId, roundId), isOpen(matches, pool)));
 }
 
-export function missingPicks(db: Database, roundId: SQLWrapper) {
+export function missingPicks(db: Database, among: SQL, pool: LockingPool) {
   const picked = db
     .select({ id: scorePicks.id })
     .from(scorePicks)
     .where(and(eq(scorePicks.matchId, matches.id), eq(scorePicks.memberId, poolMembers.id)));
-  return db.$count(matches, and(eq(matches.roundId, roundId), isOpen(matches), notExists(picked)));
+  return db.$count(matches, and(among, isOpen(matches, pool), notExists(picked)));
 }

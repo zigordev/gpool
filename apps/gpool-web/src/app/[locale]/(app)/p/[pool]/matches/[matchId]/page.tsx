@@ -1,10 +1,9 @@
 import { PageHeader, PageSection } from '@zigordev/ui';
-import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../../../../../i18n/navigation.ts';
-import { dayNames } from '../../../../../../../lib/day-names.ts';
-import { timeFormat } from '../../../../../../../lib/kick-offs.ts';
 import { titleOfMatch } from '../../../../../../../lib/match-titles.ts';
-import { nextLockIn } from '../../../../../../../lib/pool-matches.ts';
+import { momentNames } from '../../../../../../../lib/moment-names.ts';
+import { nextTurnIn } from '../../../../../../../lib/pool-matches.ts';
 import { type PoolMatch, poolHome } from '../../../../../../../lib/pools.ts';
 import { matchOf, requirePool, roundsOf, rulesOf } from '../../../../../../../lib/pools-api.ts';
 import {
@@ -34,12 +33,6 @@ async function titleFor(match: PoolMatch): Promise<string> {
   return titleOfMatch(match, await getLocale(), { one: t('open'), both: t('bothOpen') });
 }
 
-async function momentOf({ asOf, kickOff }: PoolMatch): Promise<string> {
-  const { title } = (await dayNames(asOf))(kickOff);
-  const format = await getFormatter();
-  return `${title}, ${format.dateTime(new Date(kickOff), timeFormat)}`;
-}
-
 export default async function MatchPage({ params }: MatchPageProps) {
   const { pool: address, matchId } = await params;
   const pool = await requirePool(address, `/matches/${encodeURIComponent(matchId)}`);
@@ -50,13 +43,17 @@ export default async function MatchPage({ params }: MatchPageProps) {
     rulesOf(pool.id),
   ]);
   const match = found ?? redirect({ href: poolHome(shortId), locale: await getLocale() });
+  const { asOf } = match;
+  const momentName = await momentNames(asOf);
+  const start = momentName(match.kickOff);
+  const lock = momentName(match.locksAt);
   const roundOn = (place: RoundsPage) => pathTo(place, { shortId, rounds }, match.round);
   const nameOf = await roundNames();
   const nav = await getTranslations('nav');
   const t = await getTranslations('matches');
   return (
     <>
-      <LockWatch asOf={match.asOf} next={nextLockIn([match])} />
+      <LockWatch asOf={asOf} next={nextTurnIn([match], asOf)} />
       <PageHeader
         breadcrumbs={
           await crumbs(
@@ -68,18 +65,20 @@ export default async function MatchPage({ params }: MatchPageProps) {
           )
         }
         title={<MatchTitle match={match} />}
-        description={<MatchMoment match={match} moment={await momentOf(match)} />}
+        description={
+          <MatchMoment match={match} moment={`${start.title}, ${start.time}`} asOf={asOf} />
+        }
       />
       <div className={page.columns}>
         <div className={page.column}>
           <PageSection title={t('yours')} variant="label">
-            <OwnPick match={match} picksPath={roundOn(picksPage)} />
+            <OwnPick match={match} lock={lock} picksPath={roundOn(picksPage)} />
           </PageSection>
           <RulesCard shortId={shortId} rules={rules} />
         </div>
         <div className={page.column}>
           <PageSection title={t('everyone')} variant="label">
-            <EveryonesPicks match={match} pathOf={(id) => roundOn(standingPage(id))} />
+            <EveryonesPicks match={match} lock={lock} pathOf={(id) => roundOn(standingPage(id))} />
           </PageSection>
         </div>
       </div>

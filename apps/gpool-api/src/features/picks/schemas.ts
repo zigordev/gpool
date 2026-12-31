@@ -22,7 +22,14 @@ export type SavedPick = z.output<typeof savedPickSchema>;
 const roundSchema = matchDetailSchema.shape.round.extend({ stage: z.enum(stageKinds) });
 
 export const poolRoundSchema = roundSchema.extend({
-  current: z.boolean().describe('Whether it holds the match that locks next'),
+  current: z
+    .boolean()
+    .describe('Whether it holds the match that locks next, the first one when several do'),
+  due: z
+    .boolean()
+    .describe(
+      'Whether it holds a match that locks next. More than one round does when their matches lock at the same moment'
+    ),
   nearest: z
     .boolean()
     .describe('Whether it holds the match whose kick-off is closest to now, before or after'),
@@ -48,7 +55,11 @@ export type Earned = z.output<typeof earnedSchema>;
 export const pickedMatchSchema = matchSchema
   .pick({ id: true, kickOff: true, homeTeam: true, awayTeam: true, result: true })
   .extend({
-    locksAt: z.iso.datetime().describe('From this moment it takes no pick any more'),
+    locksAt: z.iso
+      .datetime()
+      .describe(
+        'From this moment it takes no pick any more: its kick-off, or earlier when the pool says so'
+      ),
     open: z
       .boolean()
       .describe('Whether it takes a pick now: both teams are known, and it has not locked yet'),

@@ -1,23 +1,26 @@
 import { Avatar, Card, EmptyState, Icon, List, ListRow, Meter, Pill } from '@zigordev/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link } from '../../../../../../lib/link.ts';
+import type { NamedMoment } from '../../../../../../lib/moment-names.ts';
 import { spreadOf } from '../../../../../../lib/pool-matches.ts';
 import type { MemberPick, PoolMatch } from '../../../../../../lib/pools.ts';
 import styles from './matches.module.css';
 
 export interface EveryonesPicksProps {
   readonly match: PoolMatch;
+  readonly lock: NamedMoment;
   readonly pathOf: (memberId: string) => string;
 }
 
-export function EveryonesPicks({ match, pathOf }: EveryonesPicksProps) {
+export function EveryonesPicks({ match, lock, pathOf }: EveryonesPicksProps) {
   const t = useTranslations('matches');
   const { homeTeam, awayTeam, picks, result } = match;
+  const { near, day, time } = lock;
   if (picks === null) {
     return (
       <EmptyState
         icon={<Icon name="lock" />}
-        title={t('hiddenTitle')}
+        title={t('hiddenTitle', { near, day, time })}
         description={t('hiddenText')}
       />
     );

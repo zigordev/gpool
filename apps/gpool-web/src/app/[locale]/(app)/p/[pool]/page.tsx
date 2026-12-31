@@ -16,6 +16,7 @@ import { changesOf, membersOf, requirePool, rulesOf } from '../../../../../lib/p
 import page from '../../layout.module.css';
 import { ChangeList } from './change-list.tsx';
 import { InviteButton } from './invite-button.client.tsx';
+import { LockLabel } from './lock-rule.tsx';
 import { NoteCard } from './note-card.tsx';
 import { poolHeader } from './pool-header.tsx';
 import { RulesCard } from './rules-card.tsx';
@@ -38,6 +39,7 @@ export default async function PoolPage({ params }: PoolPageProps) {
   ]);
   const pools = await getTranslations('pools');
   const nav = await getTranslations('nav');
+  const locks = await getTranslations('locks');
   const t = await getTranslations('pool');
   const format = await getFormatter();
   const others = pool.memberCount - members.length;
@@ -70,6 +72,13 @@ export default async function PoolPage({ params }: PoolPageProps) {
                 lead={<Icon name="sliders-horizontal" />}
                 title={nav('scoring')}
                 detail={t('scoring')}
+                end={<Icon name="chevron-right" />}
+              />
+              <ListRow
+                render={<Link href={poolPath(pool.shortId, '/manage/locks')} />}
+                lead={<Icon name="lock" />}
+                title={locks('title')}
+                detail={<LockLabel picksLock={pool.picksLock} />}
                 end={<Icon name="chevron-right" />}
               />
             </List>

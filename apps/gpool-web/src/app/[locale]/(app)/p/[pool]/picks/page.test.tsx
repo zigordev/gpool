@@ -5,15 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testLocale, testTimeZone } from '../../../../../../../test/locale.ts';
 import {
   familyRounds,
+  lockedRounds,
+  lockingAt,
+  officeFirstRound,
   officeNextRound,
   officeRound,
   officeRounds,
+  roundsDueTogether,
+  tonight,
 } from '../../../../../../../test/picks.ts';
 import { classic, family, fourThreeTwo, office } from '../../../../../../../test/pools.ts';
 import { asHtml, textsIn } from '../../../../../../../test/texts.ts';
 import { messagesOf } from '../../../../../../i18n/messages.ts';
-import type { PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
+import type { Pool, PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
 import { Providers } from '../../../providers.tsx';
+import type { LockWatchProps } from '../lock-watch.client.tsx';
 import { PickSaver } from '../pick-saver.client.tsx';
 import Picks from './page.tsx';
 
@@ -29,15 +35,31 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('../../../../../../lib/pools-api.ts', () => api);
+vi.mock('../lock-watch.client.tsx', () => ({
+  LockWatch: ({ asOf, next }: LockWatchProps) => <data value={`${asOf} ${next}`} />,
+}));
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
-function answerForOffice(round: PoolRoundDetail, rounds: readonly PoolRound[] = officeRounds) {
-  api.requirePool.mockResolvedValue(office);
+const { asOf } = officeRound;
+
+interface Answers {
+  readonly pool?: Pool;
+  readonly rounds?: readonly PoolRound[];
+  readonly details?: readonly PoolRoundDetail[];
+}
+
+function answerForOffice(answers: Answers = {}): void {
+  const { pool = office, rounds = officeRounds } = answers;
+  const { details = [officeFirstRound, officeRound, officeNextRound] } = answers;
+  api.requirePool.mockResolvedValue(pool);
   api.roundsOf.mockResolvedValue(rounds);
-  api.roundOf.mockResolvedValue(round);
+  api.roundOf.mockImplementation(async (_poolId: string, id: string) =>
+    details.find((round) => round.id === id)
+  );
   api.rulesOf.mockResolvedValue(classic);
 }
 
@@ -69,6 +91,21 @@ function headingsIn(html: string): string[] {
   return [...html.matchAll(/<h[1-6][^>]*>([^<]*)<\/h[1-6]>/g)].map(([, text]) => text ?? '');
 }
 
+function textsOf(html: string): string[] {
+  return [...html.matchAll(/>([^<]+)</g)].map(([, text]) => (text ?? '').trim()).filter(Boolean);
+}
+
+function alertIn(html: string) {
+  const [, inside] = html.match(/<div class="ds-alert".*?>(.*?<\/a>)/) ?? [];
+  return inside === undefined
+    ? undefined
+    : { says: textsOf(inside), leadsTo: inside.match(/href="([^"]*)"/)?.[1] };
+}
+
+function watchIn(html: string): string | undefined {
+  return html.match(/<data value="([^"]*)"/)?.[1];
+}
+
 function cardsIn(html: string): string[] {
   return [...html.matchAll(/<span>(\d\d:\d\d)<\/span>.*?<fieldset [^>]*aria-label="([^"]+)"/g)].map(
     ([, time, match]) => `${time} ${match}`
@@ -77,7 +114,7 @@ function cardsIn(html: string): string[] {
 
 describe('the page of the picks', () => {
   it('shows the current round day by day, without what takes no pick, and the way to the next round', async () => {
-    answerForOffice(officeRound);
+    answerForOffice();
     const t = textsIn('en');
 
     const html = await open();
@@ -100,6 +137,9 @@ describe('the page of the picks', () => {
       '16:00 Denmark – Scotland',
     ]);
     expect(html).toContain(asHtml(t('picks.missing', { count: 3 })));
+    expect(html).toContain(asHtml(`${t('locks.atKickOff')} ${t('picks.how')}`));
+    expect(alertIn(html)).toBeUndefined();
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.locksAt}`);
     expect(html).not.toContain('Italy');
     expect(html).not.toContain('Poland');
     expect(html).toContain(`<nav class="`);
@@ -111,7 +151,7 @@ describe('the page of the picks', () => {
   it("names the days and the times by the person's own clock, in Spanish too", async () => {
     testLocale.current = 'es';
     testTimeZone.current = 'Asia/Kolkata';
-    answerForOffice(officeRound);
+    answerForOffice();
     const t = textsIn('es');
 
     const html = await open();
@@ -131,23 +171,109 @@ describe('the page of the picks', () => {
   });
 
   it('shows the round in the address, names the year when it is another one, and leads back', async () => {
-    answerForOffice(officeNextRound);
+    answerForOffice();
     const t = textsIn('en');
 
     const html = await open('3');
 
     expect(api.requirePool).toHaveBeenCalledWith('k7qp4dxm', '/picks?round=3');
-    expect(api.roundOf).toHaveBeenCalledExactlyOnceWith(office.id, officeNextRound.id);
+    expect(api.roundOf).toHaveBeenCalledWith(office.id, officeNextRound.id);
     expect(headingsIn(html).slice(1, 3)).toEqual([
       t('rounds.matchday', { number: 3 }),
       'Tuesday, January 2, 2029',
     ]);
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm/picks', '/p/k7qp4dxm/rules']);
+    const [current, rules] = ['/p/k7qp4dxm/picks', '/p/k7qp4dxm/rules'];
+    expect(linksIn(html)).toEqual([current, current, rules]);
+  });
+
+  it('names what is missing in the other rounds that lock next, beside the one on show', async () => {
+    const t = textsIn('en');
+    const at = { near: 'today', day: '', time: '19:00' };
+    answerForOffice();
+
+    const third = await open('3');
+
+    const second = t('rounds.matchday', { number: 2 });
+    expect(alertIn(third)).toEqual({
+      says: [
+        t('picks.missing', { count: 3 }),
+        `${second} · ${t('matches.firstLock', { ...at, which: 'first' })}`,
+        t('matches.toPicks'),
+      ],
+      leadsTo: '/p/k7qp4dxm/picks',
+    });
+    expect(watchIn(third)).toBe(`${asOf} ${tonight.locksAt}`);
+  });
+
+  it('names the one moment at which all rounds lock, and what is missing until then', async () => {
+    const t = textsIn('en');
+    const date = '2028-06-14T18:00:00.000Z';
+    vi.useFakeTimers({ now: Date.parse(asOf), toFake: ['Date'] });
+    answerForOffice({
+      pool: { ...office, picksLock: { at: 'date', date } },
+      rounds: roundsDueTogether,
+      details: [officeRound, officeNextRound].map((round) => lockingAt(round, date)),
+    });
+
+    const html = await open();
+
+    const at = { near: 'today', day: '', time: '18:00' };
+    const line = `${t('locks.together', { ...at, count: 4 })} ${t('picks.how')}`;
+    expect(html).toContain(asHtml(line));
+    expect(cardsIn(html)).toHaveLength(4);
+    expect(alertIn(html)).toEqual({
+      says: [
+        t('picks.missing', { count: 1 }),
+        `${t('rounds.matchday', { number: 3 })} · ${t('matches.firstLock', { ...at, which: 'one' })}`,
+        t('matches.toPicks'),
+      ],
+      leadsTo: '/p/k7qp4dxm/picks?round=3',
+    });
+    expect(watchIn(html)).toBe(`${asOf} ${date}`);
+  });
+
+  it('says when all picks have locked, once the one date of the pool is over', async () => {
+    const t = textsIn('en');
+    const date = '2028-06-14T15:00:00.000Z';
+    vi.useFakeTimers({ now: Date.parse(asOf), toFake: ['Date'] });
+    answerForOffice({
+      pool: { ...office, picksLock: { at: 'date', date } },
+      rounds: lockedRounds,
+      details: [lockingAt(officeRound, date)],
+    });
+
+    const without = await open();
+    const second = await open('2');
+
+    for (const html of [without, second]) {
+      expect(html).toContain(asHtml(t('picks.lockedTitle')));
+      expect(html).toContain(asHtml(t('picks.lockedText', { moment: 'Jun 14, 15:00' })));
+      expect(html).not.toContain(asHtml(t('picks.emptyTitle')));
+      expect(html).not.toContain(asHtml(t('picks.how')));
+      expect(cardsIn(html)).toEqual([]);
+      expect(alertIn(html)).toBeUndefined();
+    }
+    expect(watchIn(without)).toBeUndefined();
+    expect(watchIn(second)).toBe(`${asOf} undefined`);
+  });
+
+  it('does not call the picks locked while the date of the pool lies ahead', async () => {
+    const t = textsIn('en');
+    const date = '2028-07-01T15:00:00.000Z';
+    vi.useFakeTimers({ now: Date.parse(asOf), toFake: ['Date'] });
+    answerForOffice({
+      pool: { ...office, picksLock: { at: 'date', date } },
+      rounds: lockedRounds,
+    });
+
+    const html = await open();
+
+    expect(html).toContain(asHtml(t('picks.emptyTitle')));
+    expect(html).not.toContain(asHtml(t('picks.lockedTitle')));
   });
 
   it('says so for a round that takes no picks, and leads on to the one that does', async () => {
-    const [first] = officeRounds as [PoolRound];
-    answerForOffice({ ...officeRound, ...first, matches: [] });
+    answerForOffice({ details: [{ ...officeFirstRound, matches: [] }, officeRound] });
     const t = textsIn('en');
 
     const html = await open('1');
@@ -159,7 +285,8 @@ describe('the page of the picks', () => {
     ]);
     expect(html).toContain(asHtml(t('picks.emptyTitle')));
     expect(html).not.toContain(asHtml(t('picks.how')));
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm/picks', '/p/k7qp4dxm/rules']);
+    const [current, rules] = ['/p/k7qp4dxm/picks', '/p/k7qp4dxm/rules'];
+    expect(linksIn(html)).toEqual([current, current, rules]);
   });
 
   it('says so while no round takes a pick, without asking for one', async () => {

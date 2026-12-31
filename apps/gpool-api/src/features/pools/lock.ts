@@ -22,6 +22,8 @@ export async function lockPool(tx: Database, which: SQL) {
       name: pools.name,
       joining: pools.joining,
       memberLimit: pools.memberLimit,
+      picksLock: pools.picksLock,
+      picksLockAt: pools.picksLockAt,
       note: pools.note,
       rules: pools.rules,
     })

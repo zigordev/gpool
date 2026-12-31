@@ -33,6 +33,7 @@ export const office: Pool = {
   inviteCode: 'H3KM7QPA',
   joining: 'after_approval',
   memberLimit: 20,
+  picksLock: { at: 'kick_off' },
   requestCount: 2,
   missingPicks: 3,
   adminCount: 1,
@@ -55,6 +56,7 @@ export const family: Pool = {
   inviteCode: 'W8DRT2XN',
   joining: 'at_once',
   memberLimit: 200,
+  picksLock: { at: 'kick_off' },
   requestCount: null,
   missingPicks: 0,
   adminCount: 1,
@@ -148,6 +150,7 @@ export const officeMade: PoolChange = {
   rules: null,
   name: null,
   memberLimit: null,
+  picksLock: null,
   createdAt: made,
 };
 

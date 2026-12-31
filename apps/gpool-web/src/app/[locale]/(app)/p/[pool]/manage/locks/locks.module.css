@@ -1,0 +1,3 @@
+.locks:not(:has(input[value="date"]:checked)) .date {
+  display: none;
+}

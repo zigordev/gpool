@@ -10,11 +10,12 @@ import { MatchMoment, MatchTitle, Points } from './pool-match.tsx';
 
 export interface MatchCardProps {
   readonly match: PickedMatch;
+  readonly asOf: string;
   readonly shortId: string;
   readonly picksPath: string;
 }
 
-export function MatchCard({ match, shortId, picksPath }: MatchCardProps) {
+export function MatchCard({ match, asOf, shortId, picksPath }: MatchCardProps) {
   const t = useTranslations('matches');
   const words = useTranslations('match');
   const picks = useTranslations('picks');
@@ -22,7 +23,7 @@ export function MatchCard({ match, shortId, picksPath }: MatchCardProps) {
   const locale = useLocale();
   const ruleTitle = useRuleTitle();
   const { pick, earned } = match;
-  const state = stateOf(match);
+  const state = stateOf(match, asOf);
   const time = format.dateTime(new Date(match.kickOff), timeFormat);
   const yourPick =
     pick === null ? t('noPick') : t('yourPick', { home: pick.home, away: pick.away });
@@ -56,7 +57,7 @@ export function MatchCard({ match, shortId, picksPath }: MatchCardProps) {
 
   return (
     <Card
-      label={<MatchMoment match={match} moment={time} />}
+      label={<MatchMoment match={match} moment={time} asOf={asOf} />}
       title={
         <Link href={poolMatchPath(shortId, match.id)} prefetch={false}>
           <MatchTitle match={match} />

@@ -9236,11 +9236,43 @@
                             ],
                             "description": "How many people ask to join, for an admin of the pool only"
                           },
+                          "picksLock": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "enum": ["kick_off", "round_start"]
+                                  }
+                                },
+                                "required": ["at"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "enum": ["date"]
+                                  },
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": ["at", "date"],
+                                "additionalProperties": false
+                              }
+                            ],
+                            "description": "When picks lock: each match at its kick-off, each round at its first kick-off, or all of them on one date. A match never locks later than its kick-off, and a round keeps the rule that it started with"
+                          },
                           "missingPicks": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "How many matches of the current round take a pick that the person who asks has not made yet"
+                            "description": "How many matches of the rounds that are due take a pick that the person who asks has not made yet"
                           },
                           "memberId": {
                             "type": "string",
@@ -9308,6 +9340,7 @@
                           "joining",
                           "memberLimit",
                           "requestCount",
+                          "picksLock",
                           "missingPicks",
                           "memberId",
                           "role",
@@ -9562,11 +9595,43 @@
                       ],
                       "description": "How many people ask to join, for an admin of the pool only"
                     },
+                    "picksLock": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "enum": ["kick_off", "round_start"]
+                            }
+                          },
+                          "required": ["at"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "enum": ["date"]
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["at", "date"],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "description": "When picks lock: each match at its kick-off, each round at its first kick-off, or all of them on one date. A match never locks later than its kick-off, and a round keeps the rule that it started with"
+                    },
                     "missingPicks": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many matches of the current round take a pick that the person who asks has not made yet"
+                      "description": "How many matches of the rounds that are due take a pick that the person who asks has not made yet"
                     },
                     "memberId": {
                       "type": "string",
@@ -9634,6 +9699,7 @@
                     "joining",
                     "memberLimit",
                     "requestCount",
+                    "picksLock",
                     "missingPicks",
                     "memberId",
                     "role",
@@ -9894,11 +9960,43 @@
                       ],
                       "description": "How many people ask to join, for an admin of the pool only"
                     },
+                    "picksLock": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "enum": ["kick_off", "round_start"]
+                            }
+                          },
+                          "required": ["at"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "enum": ["date"]
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["at", "date"],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "description": "When picks lock: each match at its kick-off, each round at its first kick-off, or all of them on one date. A match never locks later than its kick-off, and a round keeps the rule that it started with"
+                    },
                     "missingPicks": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many matches of the current round take a pick that the person who asks has not made yet"
+                      "description": "How many matches of the rounds that are due take a pick that the person who asks has not made yet"
                     },
                     "memberId": {
                       "type": "string",
@@ -9966,6 +10064,7 @@
                     "joining",
                     "memberLimit",
                     "requestCount",
+                    "picksLock",
                     "missingPicks",
                     "memberId",
                     "role",
@@ -10111,7 +10210,7 @@
         "operationId": "updatePool",
         "summary": "Change the settings of a pool",
         "tags": ["pools"],
-        "description": "Its name, how people join it, how many it takes, and the note that every member reads on its page. A field that is left out stays as it is. Open requests stay open until an admin decides, and count for the limit, which never goes below the people who are there. Only an admin of the pool may do it. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
+        "description": "Its name, how people join it, how many it takes, when picks lock, and the note that every member reads on its page. A field that is left out stays as it is. Open requests stay open until an admin decides, and count for the limit, which never goes below the people who are there. A change of when picks lock counts from the next round on: a round that has started keeps the rule it started with, and what has locked stays locked. Only an admin of the pool may do it. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10134,6 +10233,38 @@
                     "minimum": 2,
                     "maximum": 200,
                     "description": "How many people it takes, the ones who ask to join included"
+                  },
+                  "picksLock": {
+                    "description": "When picks lock from the next round on. A date has to be in the future",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "enum": ["kick_off", "round_start"]
+                          }
+                        },
+                        "required": ["at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "enum": ["date"]
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": ["at", "date"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "note": {
                     "description": "What to pin for everyone in the pool. Null takes it away",
@@ -10266,11 +10397,43 @@
                       ],
                       "description": "How many people ask to join, for an admin of the pool only"
                     },
+                    "picksLock": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "enum": ["kick_off", "round_start"]
+                            }
+                          },
+                          "required": ["at"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "enum": ["date"]
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["at", "date"],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "description": "When picks lock: each match at its kick-off, each round at its first kick-off, or all of them on one date. A match never locks later than its kick-off, and a round keeps the rule that it started with"
+                    },
                     "missingPicks": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many matches of the current round take a pick that the person who asks has not made yet"
+                      "description": "How many matches of the rounds that are due take a pick that the person who asks has not made yet"
                     },
                     "memberId": {
                       "type": "string",
@@ -10338,6 +10501,7 @@
                     "joining",
                     "memberLimit",
                     "requestCount",
+                    "picksLock",
                     "missingPicks",
                     "memberId",
                     "role",
@@ -11063,7 +11227,8 @@
                 "name_changed",
                 "limit_changed",
                 "note_pinned",
-                "note_removed"
+                "note_removed",
+                "lock_changed"
               ]
             },
             "in": "query",
@@ -11150,7 +11315,8 @@
                               "name_changed",
                               "limit_changed",
                               "note_pinned",
-                              "note_removed"
+                              "note_removed",
+                              "lock_changed"
                             ]
                           },
                           "by": {
@@ -11288,6 +11454,83 @@
                             ],
                             "description": "The limit before and after a change of it, or null for any other change"
                           },
+                          "picksLock": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "before": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "at": {
+                                            "type": "string",
+                                            "enum": ["kick_off", "round_start"]
+                                          }
+                                        },
+                                        "required": ["at"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "at": {
+                                            "type": "string",
+                                            "enum": ["date"]
+                                          },
+                                          "date": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          }
+                                        },
+                                        "required": ["at", "date"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "after": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "at": {
+                                            "type": "string",
+                                            "enum": ["kick_off", "round_start"]
+                                          }
+                                        },
+                                        "required": ["at"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "at": {
+                                            "type": "string",
+                                            "enum": ["date"]
+                                          },
+                                          "date": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          }
+                                        },
+                                        "required": ["at", "date"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["before", "after"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When picks lock, before and after a change of it, or null for any other change"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -11302,6 +11545,7 @@
                           "rules",
                           "name",
                           "memberLimit",
+                          "picksLock",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -12651,7 +12895,11 @@
                           },
                           "current": {
                             "type": "boolean",
-                            "description": "Whether it holds the match that locks next"
+                            "description": "Whether it holds the match that locks next, the first one when several do"
+                          },
+                          "due": {
+                            "type": "boolean",
+                            "description": "Whether it holds a match that locks next. More than one round does when their matches lock at the same moment"
                           },
                           "nearest": {
                             "type": "boolean",
@@ -12682,6 +12930,7 @@
                           "position",
                           "stage",
                           "current",
+                          "due",
                           "nearest",
                           "knownMatches",
                           "openMatches",
@@ -12905,7 +13154,11 @@
                     },
                     "current": {
                       "type": "boolean",
-                      "description": "Whether it holds the match that locks next"
+                      "description": "Whether it holds the match that locks next, the first one when several do"
+                    },
+                    "due": {
+                      "type": "boolean",
+                      "description": "Whether it holds a match that locks next. More than one round does when their matches lock at the same moment"
                     },
                     "nearest": {
                       "type": "boolean",
@@ -13146,7 +13399,7 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-                            "description": "From this moment it takes no pick any more"
+                            "description": "From this moment it takes no pick any more: its kick-off, or earlier when the pool says so"
                           },
                           "open": {
                             "type": "boolean",
@@ -13237,6 +13490,7 @@
                     "position",
                     "stage",
                     "current",
+                    "due",
                     "nearest",
                     "knownMatches",
                     "openMatches",
@@ -13620,7 +13874,7 @@
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-                      "description": "From this moment it takes no pick any more"
+                      "description": "From this moment it takes no pick any more: its kick-off, or earlier when the pool says so"
                     },
                     "open": {
                       "type": "boolean",

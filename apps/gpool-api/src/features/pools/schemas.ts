@@ -1,6 +1,7 @@
 import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { poolChangeKinds, poolJoining, poolRoles } from '../../db/schema.ts';
+import { picksLockSchema } from '../picks/lock.ts';
 import { ruleSetSchema, rulesChangeSchema } from '../rules/schemas.ts';
 import { seasonSchema } from '../seasons/schemas.ts';
 
@@ -39,11 +40,14 @@ export const poolSchema = z.object({
     .nonnegative()
     .nullable()
     .describe('How many people ask to join, for an admin of the pool only'),
+  picksLock: picksLockSchema.describe(
+    'When picks lock: each match at its kick-off, each round at its first kick-off, or all of them on one date. A match never locks later than its kick-off, and a round keeps the rule that it started with'
+  ),
   missingPicks: z
     .int()
     .nonnegative()
     .describe(
-      'How many matches of the current round take a pick that the person who asks has not made yet'
+      'How many matches of the rounds that are due take a pick that the person who asks has not made yet'
     ),
   memberId: z
     .uuid()
@@ -96,6 +100,10 @@ export const poolChangeSchema = z.object({
     .object({ before: memberLimit, after: memberLimit })
     .nullable()
     .describe('The limit before and after a change of it, or null for any other change'),
+  picksLock: z
+    .object({ before: picksLockSchema, after: picksLockSchema })
+    .nullable()
+    .describe('When picks lock, before and after a change of it, or null for any other change'),
   createdAt: z.iso.datetime(),
 });
 
@@ -122,6 +130,9 @@ export const updatePoolBody = z
     name: poolName.optional(),
     joining: poolSchema.shape.joining.optional(),
     memberLimit: poolSchema.shape.memberLimit.optional(),
+    picksLock: picksLockSchema
+      .optional()
+      .describe('When picks lock from the next round on. A date has to be in the future'),
     note: z
       .string()
       .trim()

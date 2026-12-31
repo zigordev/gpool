@@ -1,6 +1,7 @@
 import { conflict, decodeCursor, invalidFields, type Page, pageOf, parseSort } from '@zigordev/api';
 import type { Language } from '@zigordev/email';
 import { breaksReference } from '../../db/errors.ts';
+import { type PicksLock, toPicksLock } from '../picks/lock.ts';
 import { noPool } from './membership.ts';
 import type {
   Listing,
@@ -74,6 +75,7 @@ function toPool(row: PoolRow): Pool {
     inviteCode: row.inviteCode,
     joining: row.joining,
     memberLimit: row.memberLimit,
+    picksLock: toPicksLock(row),
     requestCount: row.role === 'admin' ? row.requestCount : null,
     missingPicks: row.missingPicks,
     memberId: row.memberId,
@@ -119,6 +121,19 @@ function checkLimit(memberLimit: number, people: number): void {
       `${people} people are in this pool or ask to join it, so its limit cannot be lower.`,
       { least: people }
     );
+  }
+}
+
+function checkLock(picksLock: PicksLock): void {
+  if (picksLock.at === 'date' && Date.parse(picksLock.date) <= Date.now()) {
+    throw invalidFields([
+      {
+        in: 'body',
+        pointer: '/picksLock/date',
+        code: 'date_passed',
+        detail: 'is not in the future',
+      },
+    ]);
   }
 }
 
@@ -169,7 +184,11 @@ export function poolsService(repository: PoolsRepository) {
       }
     },
     async update(poolId: string, settings: PoolSettings, adminId: string): Promise<ChangedPool> {
-      const changes = await repository.update(poolId, settings, { adminId, checkLimit });
+      const changes = await repository.update(poolId, settings, {
+        adminId,
+        checkLimit,
+        checkLock,
+      });
       return { pool: await get(poolId, adminId), changes };
     },
     async replaceInvitation(poolId: string, userId: string): Promise<NewInvitation> {

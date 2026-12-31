@@ -72,6 +72,8 @@ const changesPath = `/api/v1/pools/${office.id}/changes`;
 const requestsPath = `/api/v1/pools/${office.id}/requests`;
 const settingsPage = '/p/k7qp4dxm/manage/settings';
 const scoringPage = '/p/k7qp4dxm/manage/scoring';
+const locksPage = '/p/k7qp4dxm/manage/locks';
+const onDate = { at: 'date', date: '2026-06-14T18:00:00.000Z' } as const;
 const lessForTheWinner = { matchScores: { ...classic.matchScores, outcome: 4 } };
 const invitationPath = '/api/v1/invitations';
 const [ada, ben] = firstMembers as [PoolMember, PoolMember];
@@ -224,6 +226,7 @@ describe("a pool's own page", () => {
         `${t('nav.settings')} ${t('pool.settings')}`,
         `${t('nav.members')} 8 members · 2 people ask to join`,
         `${t('nav.scoring')} ${t('pool.scoring')}`,
+        `${t('locks.title')} ${t('locks.kickOff')}`,
         t('pool.manageNote'),
       ].join(' ')
     );
@@ -236,9 +239,22 @@ describe("a pool's own page", () => {
     const members = '/p/k7qp4dxm/members';
     const [rules, history] = ['/p/k7qp4dxm/rules', '/p/k7qp4dxm/history'];
     expect(linksIn(html)).toEqual([
-      ...[settingsPage, members, scoringPage],
+      ...[settingsPage, members, scoringPage, locksPage],
       ...[settingsPage, scoringPage, rules, members, history],
     ]);
+  });
+
+  it('names the way that picks lock where an admin changes it', async () => {
+    const lockOf = async (picksLock: Pool['picksLock']) => {
+      answers.set(poolsPath, { items: [{ ...office, picksLock }] });
+      return textOf(await show());
+    };
+
+    const row = t('locks.title');
+    expect(await lockOf({ at: 'round_start' })).toContain(`${row} ${t('locks.roundStart')}`);
+    vi.useFakeTimers({ now: Date.parse('2026-06-01T08:00:00.000Z'), toFake: ['Date'] });
+    const moment = t('locks.on', { moment: 'Jun 14, 18:00' });
+    expect(await lockOf(onDate)).toContain(`${row} ${moment}`);
   });
 
   it('lets every member invite, and shows only the admins what there is to manage', async () => {
@@ -342,8 +358,23 @@ describe('the rules of a pool', () => {
   it('lead an admin to the page that changes them', async () => {
     const html = await show();
 
-    expect(linksIn(html)).toEqual(['/p/k7qp4dxm', scoringPage]);
+    expect(linksIn(html)).toEqual(['/p/k7qp4dxm', scoringPage, locksPage]);
     expect(textOf(html)).toContain(`${t('rules.what')} ${t('pool.edit')}`);
+  });
+
+  it('say when picks lock, and from when a change counts', async () => {
+    const words = async (picksLock: Pool['picksLock']) => {
+      answers.set(poolsPath, { items: [{ ...office, role: 'member', picksLock }] });
+      return textOf(await show());
+    };
+    const section = (rule: string) =>
+      [t('locks.title'), rule, t('locks.fromNextRound'), t('rules.ties')].join(' ');
+
+    expect(await words({ at: 'kick_off' })).toContain(section(t('locks.atKickOff')));
+    expect(await words({ at: 'round_start' })).toContain(section(t('locks.atRoundStart')));
+    vi.useFakeTimers({ now: Date.parse('2027-01-02T08:00:00.000Z'), toFake: ['Date'] });
+    const moment = 'Jun 14, 2026, 18:00';
+    expect(await words(onDate)).toContain(section(t('locks.atDate', { moment })));
   });
 
   it('say who changed them last, and when', async () => {
@@ -456,6 +487,61 @@ describe('changing what the picks earn', () => {
 
     expect(chosenIn(html)).toEqual([]);
     expect(html).toContain(asHtml(spanish('scoring.startFrom')));
+    expect(linksIn(html)).toEqual(['/es/p/k7qp4dxm']);
+  });
+
+  it('leads anyone who is no admin to the rules, without a question to the API', async () => {
+    answers.set(poolsPath, { items: [{ ...office, role: 'member', requestCount: null }] });
+
+    await expect(open()).rejects.toMatchObject({
+      digest: expect.stringContaining(';/p/k7qp4dxm/rules;'),
+    });
+    expect(asked).toEqual([`${poolsPath}?limit=100`]);
+  });
+});
+
+describe('choosing when picks lock', () => {
+  async function open(): Promise<string> {
+    const { default: Locks } = await import('../p/[pool]/manage/locks/page.tsx');
+    return render(await Locks(params), 'Europe/Madrid');
+  }
+
+  function chosenIn(html: string): string[] {
+    const chosen = html.matchAll(/<input[^>]* checked=""[^>]* value="([^"]+)"/g);
+    return [...chosen].map(([, lock]) => lock ?? '');
+  }
+
+  function dateIn(html: string): string | undefined {
+    const [field = ''] = html.match(/<input[^>]* type="datetime-local"[^>]*>/) ?? [];
+    return / value="([^"]*)"/.exec(field)?.[1];
+  }
+
+  it('starts an admin from the choice of the pool, and says from when a new one counts', async () => {
+    const html = await open();
+
+    expect(auth.requireUser).toHaveBeenCalledWith(locksPage);
+    expect(asked).toEqual([`${poolsPath}?limit=100`]);
+    expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
+    expect(textOf(html)).toContain(`${t('locks.title')} ${t('locks.what')}`);
+    expect(html).toContain(asHtml(t('locks.nextRound')));
+    expect(html).toContain(asHtml(t('locks.nextRoundText')));
+    for (const way of ['kickOff', 'roundStart', 'date'] as const) {
+      expect(textOf(html)).toContain(`${t(`locks.${way}`)} ${t(`locks.${way}Text`)}`);
+    }
+    expect(chosenIn(html)).toEqual(['kick_off']);
+    expect(dateIn(html)).toBe('');
+  });
+
+  it('shows the date by the clock of the person, in Spanish too', async () => {
+    testLocale.current = 'es';
+    answers.set(poolsPath, { items: [{ ...office, picksLock: onDate }] });
+    const spanish = textsIn('es');
+
+    const html = await open();
+
+    expect(chosenIn(html)).toEqual(['date']);
+    expect(dateIn(html)).toBe('2026-06-14T20:00');
+    expect(html).toContain(asHtml(spanish('locks.dateLabel')));
     expect(linksIn(html)).toEqual(['/es/p/k7qp4dxm']);
   });
 
@@ -1028,6 +1114,17 @@ describe('the history of a pool', () => {
     [
       { kind: 'limit_changed', memberLimit: { before: 200, after: 20 } },
       'Ada Lovelace changed the member limit from 200 to 20.',
+    ],
+    [
+      {
+        kind: 'lock_changed',
+        picksLock: { before: { at: 'kick_off' }, after: { at: 'round_start' } },
+      },
+      'Ada Lovelace changed when picks lock from “At each kick-off” to “At the first kick-off of each round”.',
+    ],
+    [
+      { kind: 'lock_changed', by: null, picksLock: { before: onDate, after: { at: 'kick_off' } } },
+      'Someone who has left Gpool changed when picks lock from “On Jun 14, 18:00” to “At each kick-off”.',
     ],
     [{ kind: 'note_pinned' }, 'Ada Lovelace pinned a note.'],
     [{ kind: 'note_removed', by: null }, 'Someone who has left Gpool took the pinned note away.'],

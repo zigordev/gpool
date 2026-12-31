@@ -3,6 +3,7 @@ import {
   codeFields,
   emailFields,
   inviteFields,
+  lockFields,
   newPasswordFields,
   newSeasonFields,
   signInFields,
@@ -110,6 +111,20 @@ describe('the resolver', () => {
     expect((await resolve(inviteFields, { code: 'K7QP' })).errors).toEqual({
       code: { type: 'custom', message: 'invite-code' },
     });
+  });
+
+  it('asks for a date only where picks lock on one', async () => {
+    const date = '2028-06-14T18:00';
+    const refused = { values: {}, errors: { date: { type: 'custom', message: 'required' } } };
+
+    for (const chosen of [
+      { at: 'kick_off', date: '' },
+      { at: 'round_start', date },
+      { at: 'date', date },
+    ]) {
+      expect(await resolve(lockFields, chosen)).toEqual({ values: chosen, errors: {} });
+    }
+    expect(await resolve(lockFields, { at: 'date', date: '' })).toEqual(refused);
   });
 
   it('takes a code and whether to trust the device', async () => {
