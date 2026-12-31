@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { requestIdOf } from './emails.ts';
 import { authEmailRequest, emailOf, languageOf, sendAuthEmails } from './sign-in.ts';
 
+const product = { name: 'gpool', displayName: 'Gpool', site: 'http://gpool.localhost' };
+
 function message(kind: AuthEmail['kind'], language?: string): AuthEmail {
   const base = {
     to: 'ada@example.com',
@@ -36,22 +38,36 @@ describe('languageOf', () => {
 
 describe('emailOf', () => {
   it('builds each of the four messages, in the language of the request', () => {
-    expect(emailOf(message('verify-email'), 'Gpool').subject).toBe(
+    expect(emailOf(message('verify-email'), product).subject).toBe(
       'Confirm your email address for Gpool'
     );
-    expect(emailOf(message('reset-password', 'es'), 'Gpool').subject).toBe(
+    expect(emailOf(message('reset-password', 'es'), product).subject).toBe(
       'Elige una contraseña nueva para Gpool'
     );
-    expect(emailOf(message('account-exists'), 'Gpool').html).not.toContain('token=abc');
-    expect(emailOf(message('delete-account'), 'Gpool').html).toContain(
+    expect(emailOf(message('account-exists'), product).html).not.toContain('token=abc');
+    expect(emailOf(message('delete-account'), product).html).toContain(
       'href="http://gpool.localhost/api/auth/link?token=abc"'
     );
+  });
+
+  it('shows the logo that the web app serves, with the name beside it, in each message', () => {
+    for (const kind of [
+      'verify-email',
+      'reset-password',
+      'account-exists',
+      'delete-account',
+    ] as const) {
+      const { html } = emailOf(message(kind), product);
+
+      expect(html).toContain('src="http://gpool.localhost/logo/email.png"');
+      expect(html).toContain('>Gpool</td>');
+    }
   });
 });
 
 describe('authEmailRequest', () => {
   it('asks for the email as rendered, to the person by name, labelled with its kind and language', () => {
-    const request = authEmailRequest(message('reset-password', 'es'), 'Gpool');
+    const request = authEmailRequest(message('reset-password', 'es'), product);
 
     expect(request).toEqual({
       to: { email: 'ada@example.com', name: 'Ada' },
@@ -64,7 +80,7 @@ describe('authEmailRequest', () => {
 
   it('leaves out a name that an address header cannot carry', () => {
     for (const name of ['', '   ', 'Ada\nBcc: eve@example.com', 'a'.repeat(201)]) {
-      expect(authEmailRequest({ ...message('account-exists'), name }, 'Gpool').to).toEqual({
+      expect(authEmailRequest({ ...message('account-exists'), name }, product).to).toEqual({
         email: 'ada@example.com',
       });
     }
@@ -97,7 +113,7 @@ describe('sendAuthEmails', () => {
       db,
       app: 'gpool-api',
       topic: 'notifications.requests.gpool-api',
-      product: 'Gpool',
+      product,
       logger: createLogger({ service: 'test', destination: logs }),
     });
 
@@ -125,7 +141,7 @@ describe('sendAuthEmails', () => {
       db,
       app: 'gpool-api',
       topic: 'notifications.requests.gpool-api',
-      product: 'Gpool',
+      product,
       logger: createLogger({ service: 'test', destination: captureLogs() }),
     });
 

@@ -61,16 +61,21 @@ export function logEmails(
   }
 }
 
-export function addressIn(site: string | undefined, language: Language, path: string): string {
+export function siteOf(site: string | undefined): string {
   if (site === undefined) {
-    throw new Error('A link in an email needs AUTH_URL, the address of the web app');
+    throw new Error('An email needs AUTH_URL, the address of the web app');
   }
+  return site;
+}
+
+export function addressIn(site: string, language: Language, path: string): string {
   return new URL(language === 'en' ? path : `/${language}${path}`, site).href;
 }
 
-export function poolEmailQueue({ app, topic, site }: PoolEmailOptions): QueuePoolEmail {
+export function poolEmailQueue({ app, topic, ...options }: PoolEmailOptions): QueuePoolEmail {
   return async (tx, { kind, to, key, names, path }) => {
     const { language } = to;
+    const site = siteOf(options.site);
     const values = Object.entries(names).map(([place, name]) => [place, safeName(name)]);
     const request = await addToOutbox(tx, {
       topic,
@@ -79,6 +84,7 @@ export function poolEmailQueue({ app, topic, site }: PoolEmailOptions): QueuePoo
         to: recipientOf(to.email, to.name),
         ...fillEmail(poolEmails[kind][language], {
           ...Object.fromEntries(values),
+          site,
           ...(path === undefined ? {} : { link: addressIn(site, language, path) }),
         }),
         tags: { template: kind, locale: language },
