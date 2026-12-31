@@ -45,8 +45,6 @@ export interface AppOptions {
   readonly work?: WorkTuning | false;
 }
 
-const callsOfAnAddress = { max: 3000, windowMs: 60_000 };
-
 export async function buildApp(options: AppOptions) {
   const { config, logger } = options;
   const service = config.OTEL_SERVICE_NAME;
@@ -55,7 +53,6 @@ export async function buildApp(options: AppOptions) {
   const app = await createApi({
     service,
     logger,
-    rateLimit: callsOfAnAddress,
     docs: {
       title: `${product.displayName} API`,
       description: `The API of ${product.displayName}`,
