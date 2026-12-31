@@ -123,7 +123,7 @@
     "what": "Desde entonces nadie puede cambiar un pronóstico, y todo el mundo los ve.",
     "group": "Los pronósticos se cierran",
     "nextRound": "Los cambios cuentan desde la ronda siguiente",
-    "nextRoundText": "Una ronda que ya ha empezado sigue con la regla con la que empezó, y lo que se ha cerrado sigue cerrado. El Historial muestra qué ha cambiado.",
+    "nextRoundText": "Una ronda que ya ha empezado sigue con la regla con la que empezó, y también aquella cuyos pronósticos ya ve todo el mundo. El Historial muestra qué ha cambiado.",
     "kickOff": "Al empezar cada partido",
     "kickOffText": "Cada partido admite pronósticos hasta que empieza.",
     "roundStart": "Al empezar el primer partido de cada ronda",
@@ -140,7 +140,7 @@
     "byThen": "Cada partido se cierra cuando empieza, y como tarde {near, select, today {hoy} tomorrow {mañana} other {el {day}}} a las {time}.",
     "atRoundStart": "Todos los partidos de una ronda se cierran cuando empieza el primero.",
     "atDate": "Todos los pronósticos se cierran el {moment}. Un partido que empieza antes se cierra cuando empieza.",
-    "fromNextRound": "Un cambio cuenta desde la ronda siguiente. Lo que se ha cerrado sigue cerrado."
+    "fromNextRound": "Un cambio cuenta desde la ronda siguiente. Los pronósticos que ya se ven se quedan como están."
   },
   "settings": {
     "follows": "Esta porra sigue la competición {season}. Eso no se puede cambiar.",

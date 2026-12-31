@@ -45,18 +45,21 @@ export interface LockPlan {
   readonly count: number;
 }
 
-export function lockPlanOf(
-  matches: readonly Pick<PickedMatch, 'open' | 'locksAt' | 'kickOff'>[]
-): LockPlan | undefined {
-  const open = matches.filter((match) => match.open);
-  const moments = open.map(({ locksAt }) => locksAt).sort();
+export interface LockingRound {
+  readonly asOf: string;
+  readonly matches: readonly Pick<PickedMatch, 'open' | 'locksAt' | 'kickOff'>[];
+}
+
+export function lockPlanOf({ asOf, matches }: LockingRound): LockPlan | undefined {
+  const ahead = matches.filter(({ locksAt }) => locksAt > asOf);
+  const moments = ahead.map(({ locksAt }) => locksAt).sort();
   const last = moments.at(-1);
-  if (last === undefined) {
+  if (last === undefined || !ahead.some(({ open }) => open)) {
     return undefined;
   }
-  const early = open.some(({ locksAt, kickOff }) => locksAt !== kickOff);
+  const early = ahead.some(({ locksAt, kickOff }) => locksAt !== kickOff);
   const together = moments[0] === last ? 'together' : 'by_then';
-  return { how: early ? together : 'at_kick_off', last, count: open.length };
+  return { how: early ? together : 'at_kick_off', last, count: ahead.length };
 }
 
 export interface PopularScore extends Score {

@@ -279,6 +279,22 @@ describe('the rounds that are due', () => {
     });
   });
 
+  it('are all that take a pick in a pool that locks on one date, also while a match starts before it', async () => {
+    const { opening } = await twoDays();
+    const date = inHours(50);
+    const both = { due: ['matchday 1', 'matchday 2'], current: [1] };
+
+    await lock({ at: 'date', date });
+    expect(await dueIn()).toEqual({ ...both, missingPicks: 4 });
+
+    await lock({ at: 'kick_off' });
+    await move(opening, hoursAgo(1));
+    expect(await dueIn()).toEqual({ due: ['matchday 1'], current: [1], missingPicks: 1 });
+
+    await lock({ at: 'date', date });
+    expect(await dueIn()).toEqual({ ...both, missingPicks: 3 });
+  });
+
   it('are two when a match of another round starts together with the next one', async () => {
     const { opening, next, last } = await twoDays();
     expect((await putPick(ada, pool, opening, '1-0')).statusCode).toBe(200);

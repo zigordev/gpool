@@ -218,7 +218,7 @@ describe('the page of the picks', () => {
     const html = await open();
 
     const at = { near: 'today', day: '', time: '18:00' };
-    const line = `${t('locks.together', { ...at, count: 4 })} ${t('picks.how')}`;
+    const line = `${t('locks.together', { ...at, count: 5 })} ${t('picks.how')}`;
     expect(html).toContain(asHtml(line));
     expect(cardsIn(html)).toHaveLength(4);
     expect(alertIn(html)).toEqual({
@@ -255,6 +255,23 @@ describe('the page of the picks', () => {
     }
     expect(watchIn(without)).toBeUndefined();
     expect(watchIn(second)).toBe(`${asOf} undefined`);
+  });
+
+  it('does not call the picks locked while a round that keeps the choice from before takes some', async () => {
+    const t = textsIn('en');
+    const date = '2028-06-14T15:00:00.000Z';
+    vi.useFakeTimers({ now: Date.parse(asOf), toFake: ['Date'] });
+    answerForOffice({
+      pool: { ...office, picksLock: { at: 'date', date } },
+      rounds: officeRounds.map((round) => (round.current ? round : { ...round, openMatches: 0 })),
+      details: [officeRound, lockingAt(officeNextRound, date)],
+    });
+
+    const html = await open('3');
+
+    expect(html).toContain(asHtml(t('picks.emptyTitle')));
+    expect(html).not.toContain(asHtml(t('picks.lockedTitle')));
+    expect(linksIn(html)).toContain('/p/k7qp4dxm/picks');
   });
 
   it('does not call the picks locked while the date of the pool lies ahead', async () => {

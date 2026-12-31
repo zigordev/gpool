@@ -22,14 +22,16 @@ An admin can change their mind in the middle of a tournament. Some picks show to
 ## Consequences
 
 - An admin saves without a warning, because nothing locks at once in a round that people are playing, and no pick that shows can change again.
+- Shortly before a round starts, a change still counts for it. An admin who chooses the first kick-off at 19:58 closes a round that starts at 20:00, with its matches of the weekend. The pages that are open say so at once, and the history says who did it, but nobody gets a message.
 - With one date, the matches of the knockout rounds take no picks, because their teams are not known by then. The page says so beside the choice. The bracket, which comes next, is the game that lets people pick those rounds before the tournament.
-- With one date, all rounds whose teams are known are due at the same moment. So the badge on Picks counts what is missing in all of them, and the pages name each round.
-- The keeper's kick-offs decide more than before. When the first match of a round moves, the whole round locks earlier or later in a pool that locks with it. One that has locked already opens again, as a single match did before, and the log has a `match.updated` for that.
+- With one date, every round that takes a pick is due at once, also while some matches start before that date. So the badge on Picks counts what is missing in all of them, and the pages name each round.
+- The keeper's kick-offs decide more than before. When the first match of a round moves or goes, the whole round locks earlier or later in a pool that locks with it. One that has locked already opens again, as a single match did before, so a wrong kick-off can still be put right. The log has a `match.updated` or a `match.removed` for that.
 - Every query about a pick asks the pool too. On a laptop on 2026-12-31, with 50 pools of one person, 41 people in each and 160,000 picks, the page "Your pools" waited 17 ms for its answer at kick-off, 24 ms with one date and 56 ms with the first kick-off of a round. It was 19 ms before.
 
 ## Alternatives considered
 
 - **A change counts at once, for every match that is still open.** It is one sentence shorter. Whoever wanted to pick on Sunday would find the match locked on Friday, without having heard of it.
+- **A change counts only for a round that starts a day later, or more.** Everybody would have a day to pick what locks earlier now. Many pools are made on the evening of the first match, and their admins could not choose for its round.
 - **The choice is fixed once the first match has started.** Nobody could change the game halfway. A pool that finds its choice unfair after the first round would have to live with it until the final.
 - **What has locked opens again under the new choice.** An admin could undo a date that came too early. The picks of everyone show by then, so the next ones could be copies.
 - **The moment is kept in a row for every match of every pool.** The queries would be shorter. Each kick-off that moves would have to change the rows of all pools, and one that is forgotten would lock a match too late.

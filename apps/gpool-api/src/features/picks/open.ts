@@ -1,5 +1,5 @@
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, inArray, notExists, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notExists, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { matches, poolMembers, roundLocks, rounds, scorePicks, stages } from '../../db/schema.ts';
 
@@ -84,8 +84,11 @@ export function isDue(db: Database, roundId: SQLWrapper, pool: FollowingPool): S
     .innerJoin(stages, eq(stages.id, rounds.stageId))
     .where(and(eq(stages.seasonId, pool.seasonId), isOpen(candidate, pool)))
     .as('open_matches');
-  const next = db.select({ roundId: open.roundId }).from(open).where(eq(open.place, 1));
-  return sql<boolean>`${inArray(roundId, next)}`;
+  const due = db
+    .select({ roundId: open.roundId })
+    .from(open)
+    .where(or(eq(open.place, 1), eq(pool.picksLock, 'date')));
+  return sql<boolean>`${inArray(roundId, due)}`;
 }
 
 export function knownMatches(db: Database, roundId: SQLWrapper) {

@@ -4,7 +4,7 @@ import { Link } from '../../../../../../lib/link.ts';
 import { matchDays } from '../../../../../../lib/match-days.ts';
 import { momentNames } from '../../../../../../lib/moment-names.ts';
 import { nextLockIn } from '../../../../../../lib/pool-matches.ts';
-import type { PicksLock, PoolRoundDetail } from '../../../../../../lib/pools.ts';
+import type { Pool, PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
 import { requirePool, roundOf, roundsOf, rulesOf } from '../../../../../../lib/pools-api.ts';
 import {
   chooseRound,
@@ -52,8 +52,13 @@ async function daysToPick({ asOf, matches }: PoolRoundDetail): Promise<DayOfPick
   }));
 }
 
-function dateOver(picksLock: PicksLock): string | undefined {
-  return picksLock.at === 'date' && Date.parse(picksLock.date) <= Date.now()
+function allLockedAt(
+  { picksLock }: Pick<Pool, 'picksLock'>,
+  rounds: readonly PoolRound[]
+): string | undefined {
+  return picksLock.at === 'date' &&
+    Date.parse(picksLock.date) <= Date.now() &&
+    rounds.every(({ openMatches }) => openMatches === 0)
     ? picksLock.date
     : undefined;
 }
@@ -70,7 +75,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
     Promise.all(others.map(({ id }) => roundOf(pool.id, id))),
   ]);
   const nameOf = await roundNames();
-  const lockedAt = dateOver(pool.picksLock);
+  const lockedAt = allLockedAt(pool, rounds);
   const menu = await getTranslations('nav');
   const t = await getTranslations('picks');
   return (

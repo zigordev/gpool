@@ -1961,7 +1961,7 @@ describe('when the picks lock', () => {
       await page.goto(`${base}/es${poolPath(office.shortId, '/picks')}`, {
         waitUntil: 'networkidle',
       });
-      await main.getByText(t('locks.together', { ...at, count: 4 })).waitFor();
+      await main.getByText(t('locks.together', { ...at, count: 5 })).waitFor();
       await main.getByText(t('matches.firstLock', { ...at, which: 'one' })).waitFor();
       await check(page);
 

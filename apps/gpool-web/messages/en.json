@@ -123,7 +123,7 @@
     "what": "From then on, nobody can change a pick, and everyone sees them all.",
     "group": "Picks lock",
     "nextRound": "Changes count from the next round on",
-    "nextRoundText": "A round that has started keeps the rule it started with, and what has locked stays locked. History shows what changed.",
+    "nextRoundText": "A round that has started keeps the rule it started with, and so does one whose picks everyone already sees. History shows what changed.",
     "kickOff": "At each kick-off",
     "kickOffText": "Each match takes picks until it starts.",
     "roundStart": "At the first kick-off of each round",
@@ -140,7 +140,7 @@
     "byThen": "Each match locks at its kick-off, and no later than {near, select, today {today} tomorrow {tomorrow} other {{day}}} at {time}.",
     "atRoundStart": "All matches of a round lock at its first kick-off.",
     "atDate": "All picks lock on {moment}. A match that starts earlier locks at its kick-off.",
-    "fromNextRound": "A change counts from the next round on. What has locked stays locked."
+    "fromNextRound": "A change counts from the next round on. Picks that already show stay as they are."
   },
   "settings": {
     "follows": "This pool follows {season}. That cannot change.",

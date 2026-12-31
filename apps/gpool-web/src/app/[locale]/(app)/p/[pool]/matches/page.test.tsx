@@ -270,7 +270,7 @@ describe('the lock of a round', () => {
   it('is named when it comes before the matches start, and the page waits for it', async () => {
     const html = await open(undefined, { locksAt: soon });
 
-    const words = { count: 4, near: 'today', day: '', time: '18:00' };
+    const words = { count: 5, near: 'today', day: '', time: '18:00' };
     expect(html).toContain(asHtml(t('locks.together', words)));
     expect(html).not.toContain(asHtml(t('locks.atKickOff')));
     expect(watchIn(html)).toBe(`${asOf} ${soon}`);
@@ -376,7 +376,7 @@ describe('the picks that are missing', () => {
   it('leave the moment to the line of the round when all of it locks together', async () => {
     const html = await open(undefined, { locksAt: '2028-06-14T18:00:00.000Z' });
 
-    const line = t('locks.together', { ...today, time: '18:00', count: 4 });
+    const line = t('locks.together', { ...today, time: '18:00', count: 5 });
     expect(html.split(asHtml(line))).toHaveLength(2);
     expect(alertIn(html)).toEqual({
       says: [t('picks.missing', { count: 3 }), t('matches.toPicks')],

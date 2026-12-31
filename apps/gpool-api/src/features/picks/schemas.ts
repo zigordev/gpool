@@ -28,7 +28,7 @@ export const poolRoundSchema = roundSchema.extend({
   due: z
     .boolean()
     .describe(
-      'Whether it holds a match that locks next. More than one round does when their matches lock at the same moment'
+      'Whether it is time for its picks: it holds a match that locks next, or it takes picks in a pool that locks on one date'
     ),
   nearest: z
     .boolean()

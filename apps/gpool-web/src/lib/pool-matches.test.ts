@@ -67,31 +67,39 @@ describe('the next turn', () => {
 });
 
 describe('how the matches of a round lock', () => {
-  const planAt = (moment: string) => lockPlanOf(lockingAt(officeRound, moment).matches);
+  const planAt = (moment: string) => lockPlanOf(lockingAt(officeRound, moment));
 
   it('is each one at its kick-off, while nothing locks earlier', () => {
-    expect(lockPlanOf(officeRound.matches)).toEqual({
+    expect(lockPlanOf(officeRound)).toEqual({
       how: 'at_kick_off',
-      last: '2028-06-17T16:00:00.000Z',
-      count: 4,
+      last: waiting.kickOff,
+      count: 5,
     });
   });
 
   it('is all together when one moment comes before every kick-off', () => {
     const last = '2028-06-14T18:00:00.000Z';
 
-    expect(planAt(last)).toEqual({ how: 'together', last, count: 4 });
+    expect(planAt(last)).toEqual({ how: 'together', last, count: 5 });
+  });
+
+  it('counts the matches that wait for a team, and none that has locked, also while one takes a pick', () => {
+    const last = tonight.kickOff;
+    const matches = [{ ...waiting, locksAt: asOf }, tonight, { ...waiting, locksAt: last }];
+
+    expect(lockPlanOf({ asOf, matches })).toEqual({ how: 'together', last, count: 2 });
   });
 
   it('is by then when some start before that moment', () => {
     const last = '2028-06-15T12:00:00.000Z';
 
-    expect(planAt(last)).toEqual({ how: 'by_then', last, count: 4 });
+    expect(planAt(last)).toEqual({ how: 'by_then', last, count: 5 });
   });
 
-  it('is nothing once no match takes a pick', () => {
+  it('is nothing while no match takes a pick', () => {
     expect(planAt(anHourAgo)).toBeUndefined();
-    expect(lockPlanOf([])).toBeUndefined();
+    expect(lockPlanOf({ asOf, matches: [started, waiting] })).toBeUndefined();
+    expect(lockPlanOf({ asOf, matches: [] })).toBeUndefined();
   });
 });
 

@@ -32,14 +32,14 @@ export async function missingPicks(
   const count = missing.length;
   const together = missing.at(-1) === first ? 'all' : 'first';
   const firstLock = t('firstLock', { which: count === 1 ? 'one' : together, near, day, time });
-  const isSaidAbove = nameOf === null && lockPlanOf(round.matches)?.how === 'together';
+  const isSaidAbove = nameOf === null && lockPlanOf(round)?.how === 'together';
   return (
     <Alert tone="warning" title={picks('missing', { count })}>
       <div className={page.column}>
         {isSaidAbove ? null : (
           <p>{nameOf === null ? firstLock : `${format.list(rounds.map(nameOf))} · ${firstLock}`}</p>
         )}
-        <div className={page.actions}>
+        <div className={isSaidAbove ? page.answers : page.actions}>
           <LinkButton render={<Link href={pathOf(round)} />}>{t('toPicks')}</LinkButton>
         </div>
       </div>
