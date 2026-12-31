@@ -26,7 +26,7 @@ An admin can change their mind in the middle of a tournament. Some picks show to
 - With one date, the matches of the knockout rounds take no picks, because their teams are not known by then. The page says so beside the choice. The bracket, which comes next, is the game that lets people pick those rounds before the tournament.
 - With one date, every round that takes a pick is due at once, also while some matches start before that date. So the badge on Picks counts what is missing in all of them, and the pages name each round.
 - The keeper's kick-offs decide more than before. When the first match of a round moves or goes, the whole round locks earlier or later in a pool that locks with it. One that has locked already opens again, as a single match did before, so a wrong kick-off can still be put right. The log has a `match.updated` or a `match.removed` for that.
-- Every query about a pick asks the pool too. On a laptop on 2026-12-31, with 50 pools of one person, 41 people in each and 160,000 picks, the page "Your pools" waited 17 ms for its answer at kick-off, 24 ms with one date and 56 ms with the first kick-off of a round. It was 19 ms before.
+- Every query about a pick asks the pool too, once for each match. On a laptop on 2026-12-31, in a league with 380 matches and 390,000 picks, the answer for "Your pools" took 4 ms for a person in three pools at kick-off, 7 ms with one date and 10 ms with the first kick-off of a round. It was 3 ms before. For a person in 50 pools it took 62, 82 and 133 ms, and 8 ms before. Should that ever be too slow, the moment can be worked out once for each round.
 
 ## Alternatives considered
 
