@@ -525,6 +525,7 @@ describe('declining somebody', () => {
     ]);
     expect(sent[0]?.text).toContain('Esta vez no entras en Office pool');
     expect(sent[0]?.html).not.toContain('Ane L.');
+    expect(sent[0]?.html).toContain('src="http://gpool.localhost/logo/email.png"');
     expect(await invitation(gorka)).toMatchObject({ standing: 'new' });
     expect(await accepted(gorka)).toMatchObject({ standing: 'asked' });
   });

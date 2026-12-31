@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressIn, safeName } from './mail.ts';
+import { addressIn, safeName, siteOf } from './mail.ts';
 
 describe('safeName', () => {
   it('keeps a name as it is, on one line', () => {
@@ -26,15 +26,18 @@ describe('safeName', () => {
   });
 });
 
-describe('addressIn', () => {
-  const site = 'https://gpool.example.com';
+const site = 'https://gpool.example.com';
 
+describe('siteOf', () => {
+  it('is the address of the web app, and fails without one', () => {
+    expect(siteOf(site)).toBe(site);
+    expect(() => siteOf(undefined)).toThrow('AUTH_URL');
+  });
+});
+
+describe('addressIn', () => {
   it('leads to the page in the language of the reader', () => {
     expect(addressIn(site, 'en', '/p/abc')).toBe('https://gpool.example.com/p/abc');
     expect(addressIn(site, 'es', '/p/abc')).toBe('https://gpool.example.com/es/p/abc');
-  });
-
-  it('fails without the address of the web app', () => {
-    expect(() => addressIn(undefined, 'en', '/p/abc')).toThrow('AUTH_URL');
   });
 });

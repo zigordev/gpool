@@ -3,6 +3,7 @@ import {
   accountExists,
   deleteAccount,
   type Email,
+  type EmailProduct,
   type Language,
   resetPassword,
   verifyEmail,
@@ -16,7 +17,7 @@ export function languageOf(request: Request | undefined): Language {
   return languageIn(request?.headers.get('accept-language'));
 }
 
-export function emailOf(message: AuthEmail, product: string): Email {
+export function emailOf(message: AuthEmail, product: EmailProduct): Email {
   const lang = languageOf(message.request);
   switch (message.kind) {
     case 'verify-email':
@@ -30,7 +31,7 @@ export function emailOf(message: AuthEmail, product: string): Email {
   }
 }
 
-export function authEmailRequest(message: AuthEmail, product: string): EmailRequest {
+export function authEmailRequest(message: AuthEmail, product: EmailProduct): EmailRequest {
   const email = emailOf(message, product);
   return {
     to: recipientOf(message.to, message.name),
@@ -45,7 +46,7 @@ export interface AuthEmailsOptions {
   readonly db: Database;
   readonly app: string;
   readonly topic: string;
-  readonly product: string;
+  readonly product: EmailProduct;
   readonly logger: Logger;
 }
 

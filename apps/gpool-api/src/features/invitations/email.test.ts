@@ -1,4 +1,5 @@
 import { type EmailTemplate, type Language, languages, placeholdersOf } from '@zigordev/email';
+import { theme, themeOf } from '@zigordev/email/build';
 import { describe, expect, it } from 'vitest';
 import { poolEmails } from '../../generated/emails.ts';
 import { type PoolEmailKind, poolEmailKinds, poolEmailTexts, renderPoolEmails } from './email.ts';
@@ -12,9 +13,9 @@ const copies = poolEmailKinds.flatMap((kind) =>
 );
 
 const places: Record<PoolEmailKind, string[]> = {
-  'join-request': ['link', 'name', 'pool'],
-  'let-in': ['link', 'name', 'pool'],
-  declined: ['pool'],
+  'join-request': ['link', 'name', 'pool', 'site'],
+  'let-in': ['link', 'name', 'pool', 'site'],
+  declined: ['pool', 'site'],
 };
 
 describe('the emails of the pools', () => {
@@ -36,4 +37,15 @@ describe('the emails of the pools', () => {
       expect(copy.text.replaceAll(/\s+/g, ' ')).toContain(text);
     }
   });
+
+  it.each(copies)(
+    '%s in %s shows the logo and the name, in the colours of Gpool',
+    (_, __, copy) => {
+      expect(copy.html).toContain('src="{{site}}/logo/email.png"');
+      expect(copy.html).toContain('>Gpool</td>');
+      expect(copy.text).toMatch(/^Gpool\n/);
+      expect(copy.html).toContain(themeOf('gpool').colors.page);
+      expect(copy.html).not.toContain(theme.colors.page);
+    }
+  );
 });

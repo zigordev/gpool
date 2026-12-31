@@ -596,7 +596,7 @@ People sign in through [`@zigordev/auth`](https://github.com/zigordev/toolkit/bl
 - **With the dev servers:** run `pnpm dev api`, and `API_URL=http://127.0.0.1:3000 pnpm dev web` as [hot reload](#while-you-edit-one-app-hot-reload) shows, then open `http://localhost:3001`. The web app forwards `/api/auth/*` to the API on its own origin, and the API has sign-in on for that origin, from `apps/gpool-api/.env.development`. The API also reads an untracked `.env.local` beside it, which is where the Google client's two values go. Git ignores every `.env*.local` file.
 - **In production:** sign-in is off until the API has `AUTH_SECRET` and `AUTH_URL`. A product sets them once its emails can reach the notifications service, as [the emails](#the-emails-through-notifications) say.
 
-Sign-in sends four emails: verify an address, choose a new password, someone tried to sign up with your address, and confirm a deletion. The API builds each with [`@zigordev/email`](https://github.com/zigordev/toolkit/blob/main/packages/email/README.md), in the language the browser asks for, and the notifications service delivers it, as the next section says.
+Sign-in sends four emails: verify an address, choose a new password, someone tried to sign up with your address, and confirm a deletion. The API builds each with [`@zigordev/email`](https://github.com/zigordev/toolkit/blob/main/packages/email/README.md), in the language the browser asks for, and the notifications service delivers it, as the next section says. Each wears the product's colours and shows its logo beside its name. The API's `src/product.ts` gives the name, and `AUTH_URL` the address that serves the logo.
 
 The web app has the pages: `/sign-in` with Google, a passkey or a password, `/sign-up` with Google or a password, `/two-factor` for the authenticator's code or a backup code, `/forgot-password` and `/reset-password` for a forgotten password, and `/account` to add a passkey, turn on two-factor, leave a pool, sign out or delete the account. They use `@zigordev/auth/client`. All but the last share one look with the page of [an invite link](#the-invite-link), a card under the product's logo, as [the pages and their security](#the-pages-and-their-security) says.
 
@@ -654,6 +654,7 @@ Kafka is optional. The three `KAFKA_` settings come all together or not at all, 
 | `declined`     | The person who asked   | An admin declined, or the last member left the pool. The email does not say which |
 
 - **Their texts** are React Email components in `apps/gpool-api/src/features/invitations/email.ts`, in English and in Spanish. `pnpm --dir apps/gpool-api run emails` writes them as HTML and plain text into `src/generated/emails.ts`, with a gap for each name and link. So the running API never loads React Email, and its image does not hold it. A test fails while the file and the components differ.
+- **Their look** is that of the emails of sign-in: Gpool's colours, and the logo beside the name above the message.
 - **Their language** is the one in `email_settings`, because an email to an admin leaves while another person has the page open.
 - **A name in them is somebody else's text.** It is escaped, ends after 60 characters, and is written so that no mail app turns it into a link. No subject holds a name, because the notifications service keeps the subjects after it has deleted the bodies.
 - **They go out once.** The request's id comes from the pool, the person, the admin and the day, so somebody who asks again and again causes one email a day for each admin. An answer goes out once for each request.
@@ -679,7 +680,7 @@ pnpm local:up
 
 The shared services start the notifications service too, from its published image, after Kafka's topics and users are made. Nothing else has to run.
 
-Sign up at `http://gpool.localhost/sign-up`, or at `http://localhost:3001/sign-up` with the dev servers of [hot reload](#while-you-edit-one-app-hot-reload). The email arrives in Mailpit at `http://mail.localhost` within a few seconds, from `no-reply@zigordev.com`, and its button confirms the address, signs the person in and opens the page they came for. The API's `email.requested` and `email.sent`, and the service's `email.accepted` and `email.sent`, carry the same trace.
+Sign up at `http://gpool.localhost/sign-up`, or at `http://localhost:3001/sign-up` with the dev servers of [hot reload](#while-you-edit-one-app-hot-reload). The email arrives in Mailpit at `http://mail.localhost` within a few seconds, from `no-reply@zigordev.com`, with the product's logo and colours, and its button confirms the address, signs the person in and opens the page they came for. The API's `email.requested` and `email.sent`, and the service's `email.accepted` and `email.sent`, carry the same trace.
 
 `pnpm dev api` reaches the broker at `localhost:9094`, the port that the shared services publish for apps outside a container, with the settings in `apps/gpool-api/.env.development`.
 
@@ -710,7 +711,8 @@ pnpm exec zigordev logo
 
 It makes every file of the logo again, for each app, and records them in `logo/made.json`.
 
-- **The web app.** Next.js finds the tab icons, the home-screen icon and the shared-link picture in `src/app`, and names them in the head of every page. The top bar and the foot of the front page show the tab icon before the product's name, and the pages on a card show it above their title. A shared link's picture needs a full address, so the web app reads its own address from `APP_URL`, and does not start without it. The proxy leaves every logo file out, so none of them carries a content security policy. The image copies `public/`, where `logo/email.png` waits for the emails, which do not show it yet.
+- **The web app.** Next.js finds the tab icons, the home-screen icon and the shared-link picture in `src/app`, and names them in the head of every page. The top bar and the foot of the front page show the tab icon before the product's name, and the pages on a card show it above their title. A shared link's picture needs a full address, so the web app reads its own address from `APP_URL`, and does not start without it. The proxy leaves every logo file out, so none of them carries a content security policy. The image copies `public/`, which holds `logo/email.png`.
+- **The emails.** Each asks the web app for `/logo/email.png` when somebody opens it, and shows it above the message, beside the product's name. A mail app that blocks pictures shows the name alone.
 
 ## The front page
 
@@ -891,7 +893,6 @@ The pipeline runs the same script on every pull request, in a job named Contract
 
 - **What a failed email changes:** the API logs `email.failed`, and nothing more. Telling the person, such as on `/account`, is left to the product.
 - **An alert for a job that failed for good:** pg-boss counts such jobs, and no alert reads that count yet. It would serve every app, so it belongs in platform.
-- **The logo in the emails:** the web app serves `/logo/email.png`, and the email layout of `@zigordev/email` does not show it yet.
 
 ## Known limits
 

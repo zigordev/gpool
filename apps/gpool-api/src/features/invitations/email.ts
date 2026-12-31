@@ -8,6 +8,7 @@ import {
   renderTemplate,
 } from '@zigordev/email/build';
 import { createElement as h, type ReactElement } from 'react';
+import { product } from '../../product.ts';
 
 export const poolEmailKinds = ['join-request', 'let-in', 'declined'] as const;
 
@@ -75,7 +76,7 @@ export const poolEmailTexts: Record<PoolEmailKind, Record<Language, Texts>> = {
 function PoolEmail({ lang, texts }: { readonly lang: Language; readonly texts: Texts }) {
   return h(
     EmailLayout,
-    { lang, preview: texts.heading, footer: h(EmailFooter, null, texts.footer) },
+    { lang, product, preview: texts.heading, footer: h(EmailFooter, null, texts.footer) },
     h(EmailHeading, null, texts.heading),
     h(EmailText, null, texts.text),
     texts.button === undefined ? null : h(EmailButton, { href: '{{link}}' }, texts.button)
