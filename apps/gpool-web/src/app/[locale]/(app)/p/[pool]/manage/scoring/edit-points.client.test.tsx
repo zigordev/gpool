@@ -2,6 +2,7 @@ import { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import {
+  bracketPoints,
   classic,
   fourThreeTwo,
   office,
@@ -10,9 +11,9 @@ import {
 } from '../../../../../../../../test/pools.ts';
 import { cleanup, render } from '../../../../../../../../test/render.tsx';
 import { rulesInShort, textsIn } from '../../../../../../../../test/texts.ts';
-import { poolPath, type Rules } from '../../../../../../../lib/pools.ts';
+import { poolPath, type Rules, rulesFor } from '../../../../../../../lib/pools.ts';
 import type { MatchScoreLine } from '../../../../rule-lines.ts';
-import { EditPoints } from './edit-points.client.tsx';
+import { EditPoints, type EditPointsProps } from './edit-points.client.tsx';
 
 const api = vi.hoisted(() => ({ put: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -30,13 +31,25 @@ afterEach(() => {
 const t = textsIn('en');
 const save = page.getByRole('button', { name: t('scoring.save') });
 const alert = page.getByRole('alert');
+const bracket = page.getByRole('checkbox', { name: t('bracket.title') });
+
+const inLeague = ruleSets.map((set) => ({
+  ...set,
+  rules: rulesFor(set.rules, { games: ['match_scores'] }),
+}));
 
 let bring: (rules: Rules) => Promise<void>;
 
-function Scoring({ first }: { readonly first: Rules }) {
+interface ScoringProps extends Partial<Pick<EditPointsProps, 'ruleSets' | 'knockout'>> {
+  readonly first: Rules;
+}
+
+function Scoring(props: ScoringProps) {
+  const { first, ruleSets: sets = ruleSets } = props;
+  const { knockout = ['quarter_finals', 'semi_finals', 'third_place', 'final'] } = props;
   const [rules, set] = useState(first);
   bring = async (next) => act(async () => set(next));
-  return <EditPoints pool={office} rules={rules} ruleSets={ruleSets} />;
+  return <EditPoints pool={office} rules={rules} ruleSets={sets} knockout={knockout} />;
 }
 
 function ruleOf(line: MatchScoreLine) {
@@ -45,6 +58,17 @@ function ruleOf(line: MatchScoreLine) {
 
 function field(line: MatchScoreLine) {
   return page.getByRole('textbox', { name: t('scoring.pointsFor', ruleOf(line)) });
+}
+
+function numberOf(rule: string) {
+  return page.getByRole('textbox', { name: t('scoring.pointsFor', { rule }) });
+}
+
+function namesOfNumbers(): (string | null)[] {
+  return page
+    .getByRole('textbox')
+    .elements()
+    .map((field) => field.getAttribute('aria-label'));
 }
 
 function set(name: string) {
@@ -73,9 +97,8 @@ describe('changing what a pick earns', () => {
     await expectPoints('10', '0', '5');
     await expect.element(set(t('rules.classic'))).toBeChecked();
     await expect.element(set(t('rules.simple'))).not.toBeChecked();
-    await expect
-      .element(page.getByText(rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 })))
-      .toBeVisible();
+    const read = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
+    await expect.element(page.getByText(`${read} ${t('rules.bracketToo')}`)).toBeVisible();
     expect(earned()).toEqual(points(10, 5, 5, 0));
   });
 
@@ -116,7 +139,10 @@ describe('changing what a pick earns', () => {
     );
     expect(api.put).toHaveBeenCalledExactlyOnceWith({
       params: { path: { poolId: office.id } },
-      body: { matchScores: { exactScore: 12, goalDifference: 1, outcome: 4 } },
+      body: {
+        matchScores: { exactScore: 12, goalDifference: 1, outcome: 4 },
+        bracket: bracketPoints,
+      },
     });
     expect(router.refresh).toHaveBeenCalled();
     await expect.element(alert).not.toBeInTheDocument();
@@ -166,6 +192,21 @@ describe('changing what a pick earns', () => {
     await expect.element(alert).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['/bracket', 'nothing_given', 'nothingInBracket'],
+    ['/bracket/semiFinals/exactMatch', 'less_than_easier', 'lessInBracket'],
+    ['/bracket', 'not_in_season', 'failed'],
+  ] as const)('says in words what is wrong in the bracket: %s %s', async (pointer, code, words) => {
+    const errors = [{ in: 'body', pointer, code, detail: 'is refused' }];
+    api.put.mockRejectedValue({ status: 400, code: 'request.invalid', params: { errors } });
+    await render(<Scoring first={classic} />);
+
+    await userEvent.click(save);
+
+    await expect.element(alert).toHaveTextContent(t(`scoring.${words}`));
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('takes the points another admin saves, unless a number was changed here', async () => {
     await render(<Scoring first={classic} />);
 
@@ -175,5 +216,124 @@ describe('changing what a pick earns', () => {
     await userEvent.fill(field('exactScore'), '9');
     await bring(fourThreeTwo);
     await expectPoints('9', '0', '1');
+  });
+});
+
+describe('the bracket among the games of a pool', () => {
+  const semiFinals = t('rounds.semiFinals');
+  const exactly = t('rules.rightMatch', { round: semiFinals });
+  const onlyScores: Rules = { matchScores: classic.matchScores };
+
+  it('has a number for each line of the rounds that the season plays', async () => {
+    await render(<Scoring first={classic} knockout={['semi_finals', 'final']} />);
+
+    const inBracket = [
+      exactly,
+      t('rules.rightRound', { round: semiFinals }),
+      t('rounds.final'),
+      t('bracket.champion'),
+    ];
+    expect(namesOfNumbers().slice(3)).toEqual(
+      inBracket.map((rule) => t('scoring.pointsFor', { rule }))
+    );
+    await expect.element(numberOf(exactly)).toHaveValue('8');
+    await expect.element(numberOf(t('bracket.champion'))).toHaveValue('15');
+    await expect.element(page.getByText(t('rules.eachFinalist'))).toBeVisible();
+    await expect.element(page.getByText(t('rules.matchOrRound'))).toBeVisible();
+    await expect
+      .element(page.getByRole('checkbox', { name: t('rules.matchScores') }))
+      .toBeDisabled();
+  });
+
+  it('saves each number of it where it belongs, also those of a round that is not shown', async () => {
+    api.put.mockResolvedValue(classic);
+    await render(<Scoring first={classic} />);
+
+    const changes = [
+      [exactly, '9'],
+      [t('rules.rightRound', { round: semiFinals }), '5'],
+      [t('rounds.final'), '11'],
+      [t('bracket.champion'), '16'],
+      [t('rounds.thirdPlace'), '6'],
+    ] as const;
+    for (const [rule, given] of changes) {
+      await userEvent.fill(numberOf(rule), given);
+    }
+    await expect.element(set(t('rules.classic'))).not.toBeChecked();
+    await userEvent.click(save);
+
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalled());
+    const changed = {
+      semiFinals: { exactMatch: 9, rightRound: 5 },
+      final: 11,
+      champion: 16,
+      thirdPlace: 6,
+    };
+    expect(api.put).toHaveBeenCalledExactlyOnceWith({
+      params: { path: { poolId: office.id } },
+      body: { matchScores: classic.matchScores, bracket: { ...bracketPoints, ...changed } },
+    });
+  });
+
+  it('goes when it is switched off, and comes back with its numbers', async () => {
+    api.put.mockResolvedValue(classic);
+    await render(<Scoring first={classic} />);
+    await userEvent.fill(numberOf(exactly), '9');
+
+    await userEvent.click(bracket);
+
+    await expect.element(bracket).not.toBeChecked();
+    expect(namesOfNumbers()).toHaveLength(3);
+    await expect.element(page.getByText(t('rules.bracketToo'))).not.toBeInTheDocument();
+    await userEvent.click(save);
+    await vi.waitFor(() =>
+      expect(api.put).toHaveBeenCalledExactlyOnceWith({
+        params: { path: { poolId: office.id } },
+        body: onlyScores,
+      })
+    );
+
+    await userEvent.click(bracket);
+    await expect.element(numberOf(exactly)).toHaveValue('9');
+  });
+
+  it('starts from the ready-made points in a pool that has not played it', async () => {
+    api.put.mockResolvedValue(classic);
+    await render(<Scoring first={onlyScores} />);
+    await expect.element(bracket).not.toBeChecked();
+    await expect.element(set(t('rules.classic'))).not.toBeChecked();
+
+    await userEvent.click(bracket);
+
+    await expect.element(numberOf(exactly)).toHaveValue('8');
+    await expect.element(set(t('rules.classic'))).toBeChecked();
+    await userEvent.click(save);
+    await vi.waitFor(() =>
+      expect(api.put).toHaveBeenCalledExactlyOnceWith({
+        params: { path: { poolId: office.id } },
+        body: classic,
+      })
+    );
+  });
+
+  it('comes and goes with the ready-made set', async () => {
+    await render(<Scoring first={classic} />);
+
+    await userEvent.click(set(t('rules.simple')));
+    await expect.element(bracket).not.toBeChecked();
+    await expect.element(set(t('rules.simple'))).toBeChecked();
+
+    await userEvent.click(set(t('rules.classic')));
+    await expect.element(bracket).toBeChecked();
+    await expect.element(numberOf(exactly)).toHaveValue('8');
+  });
+
+  it('is not offered where the season has no knockout', async () => {
+    await render(<Scoring first={onlyScores} ruleSets={inLeague} knockout={[]} />);
+
+    await expect.element(set(t('rules.classic'))).toBeChecked();
+    await expect.element(page.getByText(t('scoring.games'))).not.toBeInTheDocument();
+    expect(page.getByRole('checkbox').elements()).toEqual([]);
+    expect(namesOfNumbers()).toHaveLength(3);
   });
 });

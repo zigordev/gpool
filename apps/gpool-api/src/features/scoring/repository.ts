@@ -1,7 +1,8 @@
 import type { Database } from '@zigordev/events';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   ledgerLines,
+  type ledgerRules,
   matches,
   poolMembers,
   pools,
@@ -10,12 +11,8 @@ import {
   scorePicks,
   stages,
 } from '../../db/schema.ts';
-import type { Earned, Score } from './match-scores.ts';
-
-export interface ToCount {
-  readonly poolId: string;
-  readonly matchId?: string;
-}
+import type { Game } from '../rules/schemas.ts';
+import type { Score } from './match-scores.ts';
 
 export interface PlayedPick {
   readonly memberId: string;
@@ -24,9 +21,17 @@ export interface PlayedPick {
   readonly score: Score;
 }
 
-export interface LedgerLine extends Earned {
+export interface LedgerLine {
   readonly memberId: string;
   readonly matchId: string;
+  readonly teamId: string | null;
+  readonly rule: (typeof ledgerRules)[number];
+  readonly points: number;
+}
+
+export interface LedgerPart {
+  readonly game: Game;
+  readonly matchId?: string | undefined;
 }
 
 export const mostAtOnce = 1_000;
@@ -43,21 +48,39 @@ export async function poolsWith(db: Database, matchId: string): Promise<string[]
   return found.map(({ id }) => id);
 }
 
-export function scoringRepository(tx: Database, { poolId, matchId }: ToCount) {
+export async function poolsOf(db: Database, seasonId: string): Promise<string[]> {
+  const found = await db
+    .select({ id: pools.id })
+    .from(pools)
+    .where(eq(pools.seasonId, seasonId))
+    .orderBy(pools.id);
+  return found.map(({ id }) => id);
+}
+
+function isSame(lines: readonly LedgerLine[], others: readonly LedgerLine[]): boolean {
+  const keyOf = ({ memberId, matchId, teamId, rule, points }: LedgerLine) =>
+    `${memberId} ${matchId} ${teamId} ${rule} ${points}`;
+  const known = new Set(others.map(keyOf));
+  return lines.length === known.size && lines.every((line) => known.has(keyOf(line)));
+}
+
+export function scoringRepository(tx: Database, poolId: string) {
   const members = tx
     .select({ id: poolMembers.id })
     .from(poolMembers)
     .where(eq(poolMembers.poolId, poolId));
 
-  function counted({ memberId, matchId: ofMatch }: typeof scorePicks | typeof ledgerLines) {
+  function linesIn({ game, matchId }: LedgerPart) {
     return and(
-      inArray(memberId, members),
-      matchId === undefined ? undefined : eq(ofMatch, matchId)
+      inArray(ledgerLines.memberId, members),
+      game === 'bracket' ? isNotNull(ledgerLines.teamId) : isNull(ledgerLines.teamId),
+      matchId === undefined ? undefined : eq(ledgerLines.matchId, matchId)
     );
   }
 
   return {
-    async playedPicks(): Promise<PlayedPick[]> {
+    members,
+    async playedPicks(matchId?: string): Promise<PlayedPick[]> {
       return tx
         .select({
           memberId: scorePicks.memberId,
@@ -70,24 +93,32 @@ export function scoringRepository(tx: Database, { poolId, matchId }: ToCount) {
         })
         .from(scorePicks)
         .innerJoin(results, eq(results.matchId, scorePicks.matchId))
-        .where(counted(scorePicks));
+        .where(
+          and(
+            inArray(scorePicks.memberId, members),
+            matchId === undefined ? undefined : eq(scorePicks.matchId, matchId)
+          )
+        );
     },
-    async lines(): Promise<LedgerLine[]> {
-      return tx
+    async settle(part: LedgerPart, lines: readonly LedgerLine[]): Promise<boolean> {
+      const before = await tx
         .select({
           memberId: ledgerLines.memberId,
           matchId: ledgerLines.matchId,
+          teamId: ledgerLines.teamId,
           rule: ledgerLines.rule,
           points: ledgerLines.points,
         })
         .from(ledgerLines)
-        .where(counted(ledgerLines));
-    },
-    async replaceLines(lines: readonly LedgerLine[]): Promise<void> {
-      await tx.delete(ledgerLines).where(counted(ledgerLines));
+        .where(linesIn(part));
+      if (isSame(lines, before)) {
+        return false;
+      }
+      await tx.delete(ledgerLines).where(linesIn(part));
       for (let from = 0; from < lines.length; from += mostAtOnce) {
         await tx.insert(ledgerLines).values(lines.slice(from, from + mostAtOnce));
       }
+      return true;
     },
   };
 }

@@ -8,17 +8,22 @@ import {
   bensFirstRound,
   bensRound,
   familyRounds,
+  knockoutRounds,
   lockingAt,
   officeEmptyRound,
+  officeFinal,
   officeFirstRound,
   officeRound,
   officeRounds,
+  officeSemiFinals,
+  officeThirdPlace,
   tonight,
 } from '../../../../../../../../test/picks.ts';
 import {
   classic,
   firstMembers,
   fourThreeTwo,
+  knockoutStandings,
   noStandings,
   office,
   officeStandings,
@@ -140,6 +145,10 @@ function rowsIn(html: string): string[] {
   return rows.map((row) => textsOf(row.split('</li>')[0] ?? '').join(' | '));
 }
 
+function countsIn(html: string): string | undefined {
+  return html.match(/<\/dl><p class="[^"]*">([^<]*)<\/p>/)?.[1]?.replaceAll('\u00A0', ' ');
+}
+
 function locksIn(html: string): number {
   return html.split('lucide-lock').length - 1;
 }
@@ -157,7 +166,8 @@ describe('the page of one person in a pool', () => {
     ]);
     expect(html).toMatch(/<a class="ds-breadcrumbs__link" href="\/p\/k7qp4dxm\/standings"/);
     expect(html).toContain('aria-current="page">Ben Carter<');
-    expect(tilesIn(html)).toEqual([`${t('rules.exactScores')}: 1`, `${t('rules.outcomes')}: 4`]);
+    expect(tilesIn(html)).toEqual([`${t('rules.matchScores')}: 30`, `${t('bracket.title')}: 0`]);
+    expect(countsIn(html)).toBe(`${t('rules.exactScores')}: 1 · ${t('rules.outcomes')}: 4`);
     expect(headerIn(html)).not.toContain(t('pools.admin'));
   });
 
@@ -258,11 +268,62 @@ describe('the page of one person in a pool', () => {
   });
 
   it('counts by the rules of the pool', async () => {
-    expect(tilesIn(await open(ben, undefined, { rules: fourThreeTwo }))).toEqual([
+    const html = await open(ben, undefined, { rules: fourThreeTwo });
+
+    expect(tilesIn(html)).toEqual([
       `${t('rules.exactScores')}: 1`,
       `${t('rules.goalDifferences')}: 0`,
       `${t('rules.outcomes')}: 4`,
     ]);
+    expect(countsIn(html)).toBeUndefined();
+  });
+
+  it('says what each game gave, and what the bracket brought in a round, before its matches', async () => {
+    const html = await open(ada, undefined, {
+      rounds: knockoutRounds,
+      shown: [officeSemiFinals],
+      standings: knockoutStandings,
+    });
+
+    expect(tilesIn(html)).toEqual([`${t('rules.matchScores')}: 65`, `${t('bracket.title')}: 34`]);
+    expect(html).toContain(`>${t('matches.gained', { points: 22 })}<`);
+    const reached = [
+      t('bracket.rightMatches', { count: 1 }),
+      t('bracket.rightRounds', { count: 1 }),
+    ];
+    expect(rowsIn(html)).toEqual([
+      `${t('bracket.title')} | ${reached.join(' · ')} | +12`,
+      `Spain | 2–1 | Netherlands | ${t('matches.yourPick', { home: 2, away: 1 })} · ${t('rules.exactScore')} | +10`,
+      `France – Italy | ${t('matches.noPick')} · ${t('days.today')}, 19:00`,
+    ]);
+  });
+
+  it.each([
+    [
+      'the finalists and the champion',
+      '7',
+      officeFinal,
+      'In the final: Spain and France · Champion: Spain | +35',
+    ],
+    ['the winner of the match for third place', '6', officeThirdPlace, 'Third place: Italy | +5'],
+  ])('names %s of a bracket', async (_, round, shown, words) => {
+    const html = await open(ada, round, { rounds: knockoutRounds, shown: [shown] });
+
+    expect(rowsIn(html)[0]).toBe(`${t('bracket.title')} | ${words}`);
+  });
+
+  it('counts the teams that a bracket had right, in Spanish too', async () => {
+    testLocale.current = 'es';
+    const spanish = textsIn('es');
+    const [line] = officeSemiFinals.bracket;
+    const bracket = [line, line, line].map((one) => ({ ...one, points: 8 }));
+    const shown = { ...officeSemiFinals, bracket } as PoolRoundDetail;
+
+    const html = await open(ada, undefined, { rounds: knockoutRounds, shown: [shown] });
+
+    expect(rowsIn(html)[0]).toBe(
+      `${spanish('bracket.title')} | ${spanish('bracket.rightMatches', { count: 3 })} | +24`
+    );
   });
 
   it('has nothing to count before the first result', async () => {

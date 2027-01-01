@@ -64,7 +64,8 @@ describe('making a pool', () => {
     await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
     const setOf = (set: string, inShort: string) =>
       page.getByRole('radio', { name: `${set} ${inShort}` });
-    const classic = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
+    const scores = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
+    const classic = `${scores} ${t('rules.bracketToo')}`;
     const simple = rulesInShort('en', { exactScoreInShort: 3, outcomeInShort: 1 });
     const fourThreeTwo = rulesInShort('en', {
       exactScoreInShort: 4,
@@ -83,6 +84,18 @@ describe('making a pool', () => {
         body: { name: 'Office pool', seasonId: euro.id, ruleSet: 'four_three_two' },
       })
     );
+  });
+
+  it('speaks of the bracket only for a competition with a knockout', async () => {
+    await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />);
+    const bracketToo = page.getByText(t('rules.bracketToo'), { exact: false });
+    await expect.element(bracketToo).toBeVisible();
+
+    await userEvent.click(page.getByText('First Division 2028-29'));
+    await expect.element(bracketToo).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByText('European Championship 2028'));
+    await expect.element(bracketToo).toBeVisible();
   });
 
   it('asks for another competition when the last match of that one was played meanwhile', async () => {
@@ -117,8 +130,9 @@ describe('making a pool', () => {
     await render(<MakePool seasons={openSeasons} ruleSets={ruleSets} />, 'es');
 
     await expect.element(page.getByRole('radio', { name: 'Eurocopa 2028' })).toBeChecked();
+    const spanish = textsIn('es');
     const classic = rulesInShort('es', { exactScoreInShort: 10, outcomeInShort: 5 });
-    const set = `${textsIn('es')('rules.classic')} ${classic}`;
+    const set = `${spanish('rules.classic')} ${classic} ${spanish('rules.bracketToo')}`;
     await expect.element(page.getByRole('radio', { name: set })).toBeChecked();
   });
 });

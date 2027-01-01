@@ -10,5 +10,6 @@ export function RulesInShort({ rules }: RulesInShortProps) {
   const t = useTranslations('rules');
   const format = useFormatter();
   const lines = useMatchScoreLines(rules);
-  return t('inShort', { list: format.list(lines.map(({ inShort }) => inShort)) });
+  const scores = t('inShort', { list: format.list(lines.map(({ inShort }) => inShort)) });
+  return rules.bracket === undefined ? scores : `${scores} ${t('bracketToo')}`;
 }

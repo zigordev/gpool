@@ -1,8 +1,9 @@
 import { EmptyState, Icon, PageHeader } from '@zigordev/ui';
+import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { isReady } from '../../../../../../../lib/brackets.ts';
 import { nextLockIn } from '../../../../../../../lib/pool-matches.ts';
-import { poolPath } from '../../../../../../../lib/pools.ts';
+import { playsBracket, poolPath } from '../../../../../../../lib/pools.ts';
 import { bracketPicksOf, requirePool } from '../../../../../../../lib/pools-api.ts';
 import { bracketPage, pathAt, placeIn } from '../../../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../../../lib/round-names.ts';
@@ -23,6 +24,9 @@ interface BracketPageProps {
 export default async function BracketPage({ params, searchParams }: BracketPageProps) {
   const place = placeIn((await searchParams).round);
   const pool = await requirePool((await params).pool, pathAt(bracketPage, place));
+  if (!playsBracket(pool)) {
+    notFound();
+  }
   const bracket = await bracketPicksOf(pool.id);
   const nameOf = await roundNames();
   const nav = await getTranslations('nav');

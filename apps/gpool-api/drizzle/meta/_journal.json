@@ -148,6 +148,13 @@
       "when": 1798742962100,
       "tag": "0020_add_bracket_picks",
       "breakpoints": false
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798755952476,
+      "tag": "0021_add_bracket_points",
+      "breakpoints": false
     }
   ]
 }

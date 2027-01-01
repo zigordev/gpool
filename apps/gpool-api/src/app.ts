@@ -111,6 +111,7 @@ export async function buildApp(options: AppOptions) {
     serveLive(app, { url: config.DATABASE_URL, db, logger, isKeeper });
   }
   const work = prepareWork({ config, logger, db, ...(options.work || {}) });
+  const { scoreLater } = work;
   app.addHook('onClose', () => work.stop());
   const flags = await startFlags({ app: service, file: config.FLAGS_FILE });
   addHealthComponent(app, flags.health);
@@ -132,21 +133,12 @@ export async function buildApp(options: AppOptions) {
   await app.register(account, { prefix: '/api/v1', db, isKeeper });
   await app.register(devices, { prefix: '/api/v1/devices', db });
   await app.register(seasons, { prefix: '/api/v1/seasons', db, isKeeper });
-  await app.register(teams, { prefix: '/api/v1', db, isKeeper });
+  await app.register(teams, { prefix: '/api/v1', db, isKeeper, scoreLater });
   await app.register(players, { prefix: '/api/v1', db, isKeeper });
-  await app.register(matches, { prefix: '/api/v1', db, isKeeper });
-  await app.register(results, {
-    prefix: '/api/v1',
-    db,
-    isKeeper,
-    scoreLater: work.scoreLater,
-  });
+  await app.register(matches, { prefix: '/api/v1', db, isKeeper, scoreLater });
+  await app.register(results, { prefix: '/api/v1', db, isKeeper, scoreLater });
   await app.register(pools, { prefix: '/api/v1', db });
-  await app.register(rules, {
-    prefix: '/api/v1',
-    db,
-    scorePoolLater: work.scorePoolLater,
-  });
+  await app.register(rules, { prefix: '/api/v1', db, scoreLater });
   await app.register(standings, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(picks, { prefix: '/api/v1/pools/:poolId', db });
   await app.register(bracket, { prefix: '/api/v1/pools/:poolId', db });

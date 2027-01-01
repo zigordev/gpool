@@ -22,7 +22,7 @@ const forKeeper = 'Only the keeper of the match data reaches it.';
 export const results: ApiPlugin<ResultsOptions> = async (app, options) => {
   const { db, isKeeper, scoreLater } = options;
   const service = resultsService(resultsRepository(db, scoreLater), (tx = db) => ({
-    matchOf: matchesService(matchesRepository(tx)).get,
+    matchOf: matchesService(matchesRepository(tx, scoreLater)).get,
     teamOf: playersRepository(tx).teamOf,
   }));
   const tags = ['results'];

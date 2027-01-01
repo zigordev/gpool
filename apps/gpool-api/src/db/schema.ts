@@ -500,6 +500,8 @@ export const winnerPicks = pgTable(
 );
 
 export const matchScoreRules = ['exact_score', 'goal_difference', 'outcome'] as const;
+export const bracketRules = ['exact_match', 'right_round', 'champion', 'third_place'] as const;
+export const ledgerRules = [...matchScoreRules, ...bracketRules] as const;
 
 export const ledgerLines = pgTable(
   'ledger_lines',
@@ -511,7 +513,8 @@ export const ledgerLines = pgTable(
     matchId: uuid()
       .notNull()
       .references(() => matches.id, { onDelete: 'cascade' }),
-    rule: text({ enum: matchScoreRules }).notNull(),
+    teamId: uuid().references(() => teams.id, { onDelete: 'cascade' }),
+    rule: text({ enum: ledgerRules }).notNull(),
     points: smallint().notNull(),
     createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
@@ -519,15 +522,18 @@ export const ledgerLines = pgTable(
   (table) => [
     check(
       'ledger_lines_rule_known',
-      sql`${table.rule} in ('exact_score', 'goal_difference', 'outcome')`
+      sql`${table.rule} in ('exact_score', 'goal_difference', 'outcome', 'exact_match', 'right_round', 'champion', 'third_place')`
+    ),
+    check(
+      'ledger_lines_team_kept',
+      sql`(${table.rule} in ('exact_match', 'right_round', 'champion', 'third_place')) = (${table.teamId} is not null)`
     ),
     check('ledger_lines_points_given', sql`${table.points} <> 0`),
-    unique('ledger_lines_member_id_match_id_rule_key').on(
-      table.memberId,
-      table.matchId,
-      table.rule
-    ),
+    unique('ledger_lines_member_id_match_id_rule_team_id_key')
+      .on(table.memberId, table.matchId, table.rule, table.teamId)
+      .nullsNotDistinct(),
     index('ledger_lines_match_id_idx').on(table.matchId),
+    index('ledger_lines_team_id_idx').on(table.teamId),
   ]
 );
 

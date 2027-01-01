@@ -1,13 +1,22 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addCup, addPlayedMatch, type Cup, clearMatchData } from '../../../test/cup.ts';
+import { startBracketCup } from '../../../test/bracket.ts';
+import {
+  addCup,
+  addPlayedMatch,
+  type Cup,
+  clearMatchData,
+  hoursAgo,
+  inHours,
+} from '../../../test/cup.ts';
 import { whileOpen } from '../../../test/locks.ts';
 import { addResult, pickScore, putInPool } from '../../../test/picks.ts';
 import { makePool, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { results } from '../../db/schema.ts';
 import type { Pool } from '../pools/schemas.ts';
-import { scoreMatch } from '../scoring/service.ts';
+import { readyMade } from '../rules/ready-made.ts';
+import { scoreMatch, scoreSeason } from '../scoring/service.ts';
 import type { MovedStanding, Standing, Standings } from './schemas.ts';
 
 const { server, signIn } = useSignedInApp();
@@ -58,7 +67,8 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
     const nothing = {
       position: 1,
       points: 0,
-      matchScores: { exactScore: 0, goalDifference: 0, outcome: 0 },
+      matchScores: { points: 0, exactScore: 0, goalDifference: 0, outcome: 0 },
+      bracket: { points: 0 },
       movement: null,
     };
 
@@ -102,7 +112,8 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
         you: false,
         position: 1,
         points: 7,
-        matchScores: { exactScore: 1, goalDifference: 1, outcome: 0 },
+        matchScores: { points: 7, exactScore: 1, goalDifference: 1, outcome: 0 },
+        bracket: null,
         movement: 1,
       },
       {
@@ -111,7 +122,8 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
         you: true,
         position: 2,
         points: 6,
-        matchScores: { exactScore: 1, goalDifference: 0, outcome: 1 },
+        matchScores: { points: 6, exactScore: 1, goalDifference: 0, outcome: 1 },
+        bracket: null,
         movement: -1,
       },
       {
@@ -120,7 +132,8 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
         you: false,
         position: 3,
         points: 0,
-        matchScores: { exactScore: 0, goalDifference: 0, outcome: 0 },
+        matchScores: { points: 0, exactScore: 0, goalDifference: 0, outcome: 0 },
+        bracket: null,
         movement: 0,
       },
     ]);
@@ -130,6 +143,71 @@ describe('GET /api/v1/pools/{poolId}/standings', () => {
       position: 2,
     });
     expect(linesOf(standings.latestRound?.members)).toEqual(['1 Grace 4', '2 Ada 2', '3 Mary 0']);
+  });
+
+  it('adds what the brackets gave, each team in the round that it reached', async () => {
+    const season = await startBracketCup(keeper, '2032');
+    const { id: seasonId } = season.cup.season;
+    const pool = await makePool(ada, seasonId);
+    const graceId = await putInPool(server.app, grace, pool);
+    await season.predict(ada, pool, {
+      orders: { A: ['Spain', null, null, null], B: [null, 'Hungary', null, null] },
+      winners: { 25: 'Spain' },
+    });
+    await pickScore(server.app, graceId, season.opener.id, '2-1');
+    await season.startAt(hoursAgo(9));
+    const quarterFinal = await season.meet(25, ['Spain', 'Hungary']);
+    await scoreSeason(server.app.db, seasonId);
+
+    const before = await standingsFor(ada, pool);
+    expect(linesOf(before.members)).toEqual(['1 Ada 12', '2 Grace 0']);
+    expect(before.latestRound).toBeNull();
+
+    await end(season.opener.id, '2-1');
+    const first = await standingsFor(ada, pool);
+    expect(linesOf(first.members)).toEqual(['1 Ada 12', '2 Grace 10']);
+    expect(movesOf(first.members)).toEqual(['Ada null', 'Grace null']);
+    expect(linesOf(first.latestRound?.members)).toEqual(['1 Grace 10', '2 Ada 0']);
+
+    await end(quarterFinal, '1-0');
+    await season.meet(29, ['Spain', null], inHours(20));
+    await scoreSeason(server.app.db, seasonId);
+
+    const { members, latestRound } = await standingsFor(ada, pool);
+    const nothing = { points: 0, exactScore: 0, goalDifference: 0, outcome: 0 };
+    expect(members).toMatchObject([
+      { name: 'Ada', points: 20, matchScores: nothing, bracket: { points: 20 }, movement: 1 },
+      {
+        name: 'Grace',
+        points: 10,
+        matchScores: { ...nothing, points: 10, exactScore: 1 },
+        bracket: { points: 0 },
+        movement: -1,
+      },
+    ]);
+    expect(latestRound).toMatchObject({ kind: 'quarter_finals' });
+    expect(latestRound?.members).toMatchObject([
+      { name: 'Ada', points: 12, matchScores: nothing, bracket: { points: 12 } },
+      { name: 'Grace', points: 0, matchScores: nothing, bracket: { points: 0 } },
+    ]);
+  });
+
+  it('leaves the bracket out from the moment the pool stops playing it, also before its points are counted again', async () => {
+    const season = await startBracketCup(keeper, '2032');
+    const pool = await makePool(ada, season.cup.season.id);
+    await season.predict(ada, pool, { orders: { A: ['Spain', null, null, null] } });
+    await season.startAt(hoursAgo(9));
+    await season.meet(25, ['Spain', null]);
+    await scoreSeason(server.app.db, season.cup.season.id);
+    expect((await standingsFor(ada, pool)).members).toMatchObject([
+      { points: 6, bracket: { points: 6 } },
+    ]);
+
+    const { matchScores } = readyMade.classic;
+    const saved = await ada('PUT', `/api/v1/pools/${pool.id}/rules`, { matchScores });
+    expect(saved.statusCode).toBe(200);
+
+    expect((await standingsFor(ada, pool)).members).toMatchObject([{ points: 0, bracket: null }]);
   });
 
   it('goes back to the round before when the only result of a round goes', async () => {

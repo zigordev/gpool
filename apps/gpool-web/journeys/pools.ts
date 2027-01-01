@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { Locator, Page } from 'playwright';
 import { listening } from '../test/listening.ts';
 import { textsIn } from '../test/texts.ts';
-import { type Person, signIn, site } from './support.ts';
+import { type Person, type Speed, signIn, site, speedOf } from './support.ts';
 
 const t = textsIn('en');
 
@@ -135,6 +135,30 @@ export async function startMatch(db: pg.Client, matchId: string): Promise<void> 
   ]);
 }
 
+export async function playCup(db: pg.Client, seasonId: string): Promise<void> {
+  await db.query(
+    `WITH played AS (
+      UPDATE matches
+      SET home_team_id = home.id, away_team_id = away.id,
+        kick_off = now() - make_interval(hours => plan.hours)
+      FROM (VALUES
+        (13, 'Croatia', 'Poland', 9, 1, 0),
+        (14, 'Germany', 'Spain', 6, 1, 2),
+        (15, 'Croatia', 'Spain', 3, 0, 1)
+      ) AS plan (number, home, away, hours, home_goals, away_goals)
+      JOIN teams home ON home.season_id = $1 AND home.name_en = plan.home
+      JOIN teams away ON away.season_id = $1 AND away.name_en = plan.away
+      WHERE matches.number = plan.number AND round_id IN (
+        SELECT rounds.id FROM rounds JOIN stages ON stages.id = stage_id WHERE season_id = $1
+      )
+      RETURNING matches.id, plan.home_goals, plan.away_goals
+    )
+    INSERT INTO results (match_id, home_goals, away_goals)
+    SELECT id, home_goals, away_goals FROM played`,
+    [seasonId]
+  );
+}
+
 export async function makePool(
   page: Page,
   pool: string,
@@ -157,9 +181,19 @@ export function placeIn(page: Page, name: string, description?: string): Locator
   return places.getByRole('link', { name, description });
 }
 
-export async function openPlace(page: Page, name: string): Promise<void> {
+export async function openPlace(page: Page, name: string, title = name): Promise<void> {
   await placeIn(page, name).click();
-  await page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+  await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
+}
+
+export async function savePoints(page: Page, enter: () => Promise<void>): Promise<Speed> {
+  await openPlace(page, t('nav.scoring'), t('scoring.title'));
+  await listening(page, async () => page.reload());
+  await enter();
+  const speed = await speedOf(page);
+  await page.getByRole('button', { name: t('scoring.save') }).click();
+  await page.getByRole('heading', { level: 1, name: t('rules.title') }).waitFor();
+  return speed;
 }
 
 export async function openMembers(page: Page): Promise<URL> {

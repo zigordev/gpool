@@ -38,7 +38,7 @@ export function resultsRepository(db: Database, scoreLater: ScoreLater) {
             set: { ...columns, updatedAt: sql`now()` },
           })
           .returning();
-        await scoreLater(tx, matchId);
+        await scoreLater.match(tx, matchId);
         await announceSeason(tx, 'season.updated', seasonId);
         return saved as ResultRow;
       });
@@ -51,7 +51,7 @@ export function resultsRepository(db: Database, scoreLater: ScoreLater) {
           .where(eq(results.matchId, matchId))
           .returning({ id: results.id });
         if (removed.length > 0) {
-          await scoreLater(tx, matchId);
+          await scoreLater.match(tx, matchId);
           await announceSeason(tx, 'season.updated', seasonId);
         }
         return removed.length > 0;

@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { roundKinds } from '../../db/schema.ts';
+import { bracketRules, roundKinds } from '../../db/schema.ts';
 import { matchParams, matchSchema } from '../matches/schemas.ts';
 import { poolParams } from '../pools/schemas.ts';
 import { teamSchema } from '../teams/schemas.ts';
@@ -81,6 +81,19 @@ export const bracketPicksSchema = z.object({
 });
 
 export type BracketPicks = z.output<typeof bracketPicksSchema>;
+
+export const bracketLineSchema = z.object({
+  matchId: z.uuid().describe('The match that the team really plays'),
+  team: teamSchema,
+  rule: z
+    .enum(bracketRules)
+    .describe(
+      'Whether the bracket has the team in this very match or in another one of the round, or as the winner of the last match'
+    ),
+  points: z.int(),
+});
+
+export type BracketLine = z.output<typeof bracketLineSchema>;
 
 export const groupPickParams = poolParams.extend({ groupId: z.uuid() });
 

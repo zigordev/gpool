@@ -20,6 +20,7 @@ export async function lockPool(tx: Database, which: SQL) {
       id: pools.id,
       shortId: pools.shortId,
       name: pools.name,
+      seasonId: pools.seasonId,
       joining: pools.joining,
       memberLimit: pools.memberLimit,
       picksLock: pools.picksLock,

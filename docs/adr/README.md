@@ -24,3 +24,4 @@ To add one, use the `write-decision-record` skill, or copy [its template](../../
 | [0012](0012-an-admin-chooses-when-the-picks-lock.md)                        | An admin chooses when the picks lock                               | 2026-12-31 | accepted                            |
 | [0013](0013-a-knockout-match-says-where-its-teams-come-from.md)             | A knockout match says where its teams come from                    | 2026-12-31 | accepted                            |
 | [0014](0014-a-bracket-keeps-what-a-person-tapped-and-works-out-the-rest.md) | A bracket keeps what a person tapped, and works out the rest       | 2026-12-31 | accepted                            |
+| [0015](0015-a-team-earns-points-in-the-round-it-reached.md)                 | A team earns points in the round it reached                        | 2027-01-01 | accepted                            |

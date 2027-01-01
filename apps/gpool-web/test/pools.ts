@@ -1,4 +1,5 @@
 import type {
+  BracketPoints,
   Invitation,
   OpenSeason,
   Pool,
@@ -33,6 +34,7 @@ export const office: Pool = {
   inviteCode: 'H3KM7QPA',
   joining: 'after_approval',
   memberLimit: 20,
+  games: ['match_scores', 'bracket'],
   picksLock: { at: 'kick_off' },
   requestCount: 2,
   missingPicks: 3,
@@ -56,6 +58,7 @@ export const family: Pool = {
   inviteCode: 'W8DRT2XN',
   joining: 'at_once',
   memberLimit: 200,
+  games: ['match_scores'],
   picksLock: { at: 'kick_off' },
   requestCount: null,
   missingPicks: 0,
@@ -66,17 +69,28 @@ export const family: Pool = {
   ...times,
 };
 
-export const openSeasons: readonly OpenSeason[] = [euro, league].map((season) => ({
-  ...seasonOf(season),
-  createdAt: season.createdAt,
-  updatedAt: season.updatedAt,
+export const openSeasons: readonly OpenSeason[] = [office, family].map(({ season, games }) => ({
+  ...season,
+  games,
+  createdAt: made,
+  updatedAt: made,
 }));
 
 function matchScores(exactScore: number, goalDifference: number, outcome: number): Rules {
   return { matchScores: { exactScore, goalDifference, outcome } };
 }
 
-export const classic = matchScores(10, 0, 5);
+export const bracketPoints: BracketPoints = {
+  roundOf32: { exactMatch: 2, rightRound: 1 },
+  roundOf16: { exactMatch: 4, rightRound: 2 },
+  quarterFinals: { exactMatch: 6, rightRound: 3 },
+  semiFinals: { exactMatch: 8, rightRound: 4 },
+  final: 10,
+  champion: 15,
+  thirdPlace: 5,
+};
+
+export const classic: Rules = { ...matchScores(10, 0, 5), bracket: bracketPoints };
 export const simple = matchScores(3, 0, 1);
 export const fourThreeTwo = matchScores(4, 3, 2);
 
@@ -101,15 +115,17 @@ export const firstMembers: readonly PoolMember[] = [
   joinedAt: made,
 }));
 
-type Count = readonly [position: number, exactScore: number, outcome: number];
+type Count = readonly [position: number, exactScore: number, outcome: number, bracket?: number];
 
 function standingsBy(counts: Readonly<Record<string, Count>>): Standing[] {
-  return Object.entries(counts).map(([first, [position, exactScore, outcome]]) => {
+  return Object.entries(counts).map(([first, [position, exactScore, outcome, tree = 0]]) => {
     const { id, name, you } = firstMembers.find((member) =>
       member.name.startsWith(first)
     ) as PoolMember;
-    const matchScores = { exactScore, goalDifference: 0, outcome };
-    return { id, name, you, position, points: 10 * exactScore + 5 * outcome, matchScores };
+    const points = 10 * exactScore + 5 * outcome;
+    const matchScores = { points, exactScore, goalDifference: 0, outcome };
+    const bracket = { points: tree };
+    return { id, name, you, position, points: points + tree, matchScores, bracket };
   });
 }
 
@@ -135,6 +151,30 @@ export const officeStandings: Standings = {
       Dani: [3, 0, 1],
       Eva: [5, 0, 0],
       Fay: [5, 0, 0],
+    }),
+  },
+};
+
+export const knockoutStandings: Standings = {
+  members: standingsBy({
+    Ada: [1, 4, 5, 34],
+    Cleo: [2, 4, 7, 14],
+    Ben: [3, 1, 6, 31],
+    Dani: [4, 2, 4, 26],
+    Eva: [5, 1, 3, 9],
+    Fay: [6, 0, 1, 0],
+  }).map((member) => ({ ...member, movement: movements[member.name] ?? 0 })),
+  latestRound: {
+    id: id('22'),
+    kind: 'semi_finals',
+    position: 2,
+    members: standingsBy({
+      Ben: [1, 0, 2, 20],
+      Ada: [2, 1, 0, 12],
+      Dani: [3, 1, 0, 8],
+      Cleo: [4, 0, 1, 4],
+      Eva: [5, 0, 1, 0],
+      Fay: [6, 0, 0, 0],
     }),
   },
 };

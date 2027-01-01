@@ -2,7 +2,7 @@ import { listQuery, pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { poolChangeKinds, poolJoining, poolRoles } from '../../db/schema.ts';
 import { picksLockSchema } from '../picks/lock.ts';
-import { ruleSetSchema, rulesChangeSchema } from '../rules/schemas.ts';
+import { games, ruleSetSchema, rulesChangeSchema } from '../rules/schemas.ts';
 import { seasonSchema } from '../seasons/schemas.ts';
 
 export const mostPools = 50;
@@ -11,13 +11,13 @@ export const longestNote = 500;
 
 const memberLimit = z.int().min(2).max(mostPeople);
 
-export const openSeasonSchema = seasonSchema.pick({
-  id: true,
-  name: true,
-  competition: true,
-  createdAt: true,
-  updatedAt: true,
-});
+export const openSeasonSchema = seasonSchema
+  .pick({ id: true, name: true, competition: true, createdAt: true, updatedAt: true })
+  .extend({
+    games: z
+      .array(z.enum(games))
+      .describe('The games that a pool of it can play. The bracket needs a knockout'),
+  });
 
 export type OpenSeason = z.output<typeof openSeasonSchema>;
 
@@ -40,6 +40,9 @@ export const poolSchema = z.object({
     .nonnegative()
     .nullable()
     .describe('How many people ask to join, for an admin of the pool only'),
+  games: z
+    .array(z.enum(games))
+    .describe('The games that it plays. Its rules say what each one gives'),
   picksLock: picksLockSchema.describe(
     'When picks lock: each match at its kick-off, each round at its first kick-off, or all of them on one date. A match never locks later than its kick-off, and a round keeps the rule that it started with'
   ),

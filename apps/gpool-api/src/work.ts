@@ -2,13 +2,7 @@ import type { Database } from '@zigordev/events';
 import type { Logger } from '@zigordev/otel';
 import { PgBoss } from 'pg-boss';
 import type { Config } from './config.ts';
-import {
-  type ScoreLater,
-  type ScorePoolLater,
-  scoreLaterWith,
-  scorePoolLaterWith,
-  startScoring,
-} from './features/scoring/queue.ts';
+import { type ScoreLater, scoreLaterWith, startScoring } from './features/scoring/queue.ts';
 import { queues } from './queues.ts';
 
 const stopTimeoutMs = 20_000;
@@ -25,7 +19,6 @@ export interface WorkOptions extends WorkTuning {
 
 export interface Work {
   readonly scoreLater: ScoreLater;
-  readonly scorePoolLater: ScorePoolLater;
   start(): Promise<void>;
   stop(): Promise<void>;
 }
@@ -58,7 +51,6 @@ export function prepareWork(options: WorkOptions): Work {
   });
   return {
     scoreLater: scoreLaterWith(boss),
-    scorePoolLater: scorePoolLaterWith(boss),
     start: async () => {
       await boss.start();
       await assertQueues(boss);

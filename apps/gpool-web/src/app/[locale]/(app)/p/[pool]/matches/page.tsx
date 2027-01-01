@@ -1,8 +1,8 @@
-import { EmptyState, Icon, PageSection, Tile, Tiles } from '@zigordev/ui';
+import { Card, EmptyState, Icon, List, PageSection, Tile, Tiles } from '@zigordev/ui';
 import { getFormatter, getTimeZone, getTranslations } from 'next-intl/server';
 import { matchDays } from '../../../../../../lib/match-days.ts';
 import { momentNames } from '../../../../../../lib/moment-names.ts';
-import { nextTurnIn } from '../../../../../../lib/pool-matches.ts';
+import { gainsIn, nextTurnIn } from '../../../../../../lib/pool-matches.ts';
 import type { PoolRound, Standings } from '../../../../../../lib/pools.ts';
 import { requirePool, roundOf, roundsOf, standingsOf } from '../../../../../../lib/pools-api.ts';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../../lib/round-names.ts';
 import page from '../../../layout.module.css';
+import { BracketRow } from '../bracket-row.tsx';
 import { EditLink } from '../edit-link.tsx';
 import { lockLine } from '../lock-line.ts';
 import { LockWatch } from '../lock-watch.client.tsx';
@@ -82,8 +83,7 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
   const ranking = await getTranslations('standings');
   const format = await getFormatter();
   const momentName = await momentNames(asOf);
-  const played = matches.some(({ result }) => result !== null);
-  const points = matches.reduce((sum, { earned }) => sum + (earned?.points ?? 0), 0);
+  const { counted, points } = gainsIn(shown);
   const locks = await lockLine(shown);
   const pathOf = (one: PoolRound) => pathTo(picksPage, { shortId, rounds }, one);
   return (
@@ -92,13 +92,13 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
       <LockWatch asOf={asOf} next={nextTurnIn(watched, asOf)} />
       <RoundPager
         name={nameOf(round)}
-        detail={played ? <span className={styles.phones}>{t('gained', { points })}</span> : null}
+        detail={counted ? <span className={styles.phones}>{t('gained', { points })}</span> : null}
         {...pathsAround(around, nameOf)}
       />
       <Tiles className={`${page.wide} ${styles.computers}`}>
         <Tile
           label={ranking('thisRound')}
-          value={played ? format.number(points, { signDisplay: 'exceptZero' }) : '–'}
+          value={counted ? format.number(points, { signDisplay: 'exceptZero' }) : '–'}
         />
         <Tile label={ranking('place')} value={await placeOf(standings)} />
         <Tile label={t('missing')} value={format.number(pool.missingPicks)} />
@@ -114,6 +114,13 @@ export default async function Matches({ params, searchParams }: MatchesProps) {
           <p className={page.hint}>{locks}</p>
           {pool.role === 'admin' ? <EditLink shortId={shortId} what="locks" /> : null}
         </div>
+      )}
+      {shown.bracket.length === 0 ? null : (
+        <Card className={page.wide}>
+          <List>
+            <BracketRow round={shown} />
+          </List>
+        </Card>
       )}
       {matches.length === 0 ? await noMatches() : null}
       {matchDays(matches, await getTimeZone()).map((ofDay) => {

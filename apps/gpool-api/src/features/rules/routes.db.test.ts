@@ -1,31 +1,49 @@
+import type { FieldError } from '@zigordev/api';
 import { expectProblem } from '@zigordev/test/app';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { addCup, type Cup } from '../../../test/cup.ts';
+import { addCup, addLeague, type Cup } from '../../../test/cup.ts';
 import { putInPool } from '../../../test/picks.ts';
 import { idOf, type List, makePool, putInPools, read } from '../../../test/pools.ts';
 import { type Call, keeperEmail, useSignedInApp } from '../../../test/signed-in.ts';
 import { heard, useStreams } from '../../../test/streams.ts';
 import { poolChanges, pools } from '../../db/schema.ts';
 import type { Pool, PoolChange } from '../pools/schemas.ts';
-import type { Rules } from './schemas.ts';
+import type { SeasonDetail } from '../seasons/schemas.ts';
+import type { BracketPoints, Rules } from './schemas.ts';
 
 const { server, logs, nobody, callWith, headersOf, signIn } = useSignedInApp();
 const openStream = useStreams(server);
-const classic: Rules = { matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } };
+const scoresOnly: Rules = { matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } };
+const bracket: BracketPoints = {
+  roundOf32: { exactMatch: 2, rightRound: 1 },
+  roundOf16: { exactMatch: 4, rightRound: 2 },
+  quarterFinals: { exactMatch: 6, rightRound: 3 },
+  semiFinals: { exactMatch: 8, rightRound: 4 },
+  final: 10,
+  champion: 15,
+  thirdPlace: 5,
+};
+const classic: Rules = { ...scoresOnly, bracket };
 const simple: Rules = { matchScores: { exactScore: 3, goalDifference: 0, outcome: 1 } };
 const fourThreeTwo: Rules = { matchScores: { exactScore: 4, goalDifference: 3, outcome: 2 } };
-const own: Rules = { matchScores: { exactScore: 7, goalDifference: 2, outcome: 1 } };
+const own: Rules = {
+  matchScores: { exactScore: 7, goalDifference: 2, outcome: 1 },
+  bracket: { ...bracket, semiFinals: { exactMatch: 9, rightRound: 0 }, champion: 30 },
+};
 let ada: Call;
 let grace: Call;
 let gracesHeaders: Readonly<Record<string, string>>;
 let cup: Cup;
+let league: SeasonDetail;
 
 beforeAll(async () => {
+  const keeper = await signIn(keeperEmail);
   ada = await signIn('ada@example.com');
   gracesHeaders = await headersOf('grace@example.com', 'Grace Hopper');
   grace = callWith(gracesHeaders);
-  cup = await addCup(await signIn(keeperEmail));
+  cup = await addCup(keeper);
+  league = await addLeague(server.app, keeper);
 });
 
 afterEach(async () => {
@@ -42,6 +60,11 @@ function save(person: Call, { id }: Pick<Pool, 'id'>, rules: unknown) {
 
 async function changesOf({ id }: Pool): Promise<PoolChange[]> {
   return (await read<List<PoolChange>>(ada, `/api/v1/pools/${id}/changes`)).items;
+}
+
+function flawsIn(answer: Awaited<ReturnType<Call>>): string[] {
+  const { params } = expectProblem(answer, { status: 400, code: 'request.invalid' });
+  return (params.errors as FieldError[]).map(({ pointer, code }) => `${pointer} ${code}`);
 }
 
 async function jobsFor({ id }: Pool): Promise<unknown> {
@@ -81,7 +104,7 @@ describe('GET /api/v1/pools/{poolId}/rules', () => {
     expect(await rulesOf(pool.id)).toEqual(rules);
   });
 
-  it('gives the classic points to a pool that names no set, and to one from before', async () => {
+  it('gives the classic points to a pool that names no set, and only those of the scores to one from before the brackets', async () => {
     const pool = await makePool(ada, cup.season.id);
     await putInPools(server.app, { userId: await idOf(ada), seasonId: cup.season.id, count: 1 });
     const [older] = await server.app.db
@@ -90,7 +113,13 @@ describe('GET /api/v1/pools/{poolId}/rules', () => {
       .where(eq(pools.shortId, 'full-1'));
 
     expect(await rulesOf(pool.id)).toEqual(classic);
-    expect(await rulesOf(older?.id as string)).toEqual(classic);
+    expect(await rulesOf(older?.id as string)).toEqual(scoresOnly);
+  });
+
+  it('leaves out the bracket in a league, where nobody is knocked out', async () => {
+    const pool = await makePool(ada, league.id, 'League', 'classic');
+
+    expect(await rulesOf(pool.id)).toEqual(scoresOnly);
   });
 
   it('gives what the pool itself keeps, and not what its set says', async () => {
@@ -138,7 +167,9 @@ describe('PUT /api/v1/pools/{poolId}/rules', () => {
     const pool = await makePool(ada, cup.season.id);
     const lines = logs.find('pool.rules_changed').length;
 
+    const { roundOf32, ...others } = bracket;
     const response = await save(ada, pool, {
+      bracket: { ...others, roundOf32 },
       matchScores: { outcome: 5, goalDifference: 0, exactScore: 10 },
     });
 
@@ -148,6 +179,19 @@ describe('PUT /api/v1/pools/{poolId}/rules', () => {
     expect(await changesOf(pool)).toHaveLength(1);
     expect(await jobsFor(pool)).toBe(1);
     expect(logs.find('pool.rules_changed')).toHaveLength(lines);
+  });
+
+  it('switches the bracket off and on again, with both in History', async () => {
+    const pool = await makePool(ada, cup.season.id);
+
+    expect((await save(ada, pool, scoresOnly)).json()).toEqual(scoresOnly);
+    expect((await read<Pool>(ada, `/api/v1/pools/${pool.id}`)).games).toEqual(['match_scores']);
+    expect((await save(ada, pool, classic)).json()).toEqual(classic);
+
+    expect((await changesOf(pool)).slice(0, 2).map(({ rules }) => rules)).toEqual([
+      { before: scoresOnly, after: classic },
+      { before: classic, after: scoresOnly },
+    ]);
   });
 
   it('is for the admins of the pool only', async () => {
@@ -169,11 +213,25 @@ describe('PUT /api/v1/pools/{poolId}/rules', () => {
       prizes: {},
     });
     const missing = await save(ada, pool, { matchScores: { exactScore: 5 } });
-
-    const pointers = [wrong, missing].map((answer) => {
-      const { params } = expectProblem(answer, { status: 400, code: 'request.invalid' });
-      return (params.errors as { pointer: string }[]).map(({ pointer }) => pointer).sort();
+    const wrongInBracket = await save(ada, pool, {
+      ...scoresOnly,
+      bracket: {
+        ...bracket,
+        roundOf32: { exactMatch: 100, rightRound: -1, winner: 3 },
+        final: '10',
+        prizes: 5,
+      },
     });
+    const missingInBracket = await save(ada, pool, {
+      ...scoresOnly,
+      bracket: { roundOf32: {}, final: 1, champion: 1, thirdPlace: 1 },
+    });
+
+    const pointers = [wrong, missing, wrongInBracket, missingInBracket].map((answer) =>
+      flawsIn(answer)
+        .map((flaw) => flaw.split(' ')[0])
+        .sort()
+    );
     expect(pointers).toEqual([
       [
         '/matchScores/corners',
@@ -183,7 +241,22 @@ describe('PUT /api/v1/pools/{poolId}/rules', () => {
         '/prizes',
       ],
       ['/matchScores/goalDifference', '/matchScores/outcome'],
+      [
+        '/bracket/final',
+        '/bracket/prizes',
+        '/bracket/roundOf32/exactMatch',
+        '/bracket/roundOf32/rightRound',
+        '/bracket/roundOf32/winner',
+      ],
+      [
+        '/bracket/quarterFinals',
+        '/bracket/roundOf16',
+        '/bracket/roundOf32/exactMatch',
+        '/bracket/roundOf32/rightRound',
+        '/bracket/semiFinals',
+      ],
     ]);
+    expect(await rulesOf(pool.id)).toEqual(classic);
   });
 
   it('answers 400 to rules that no pool can play by', async () => {
@@ -202,6 +275,32 @@ describe('PUT /api/v1/pools/{poolId}/rules', () => {
         detail: 'gives less than a line that is easier to reach',
       },
     ]);
+    expect(await rulesOf(pool.id)).toEqual(classic);
+  });
+
+  it('answers 400 to a bracket that no pool of this season can play', async () => {
+    const inLeague = await makePool(ada, league.id, 'League');
+    const pool = await makePool(ada, cup.season.id);
+    const nothing = { exactMatch: 0, rightRound: 0 };
+    const onlyRoundOf32 = {
+      ...bracket,
+      roundOf16: nothing,
+      quarterFinals: nothing,
+      semiFinals: nothing,
+      final: 0,
+      champion: 0,
+      thirdPlace: 0,
+    };
+    const upsideDown = { ...bracket, semiFinals: { exactMatch: 4, rightRound: 8 } };
+
+    expect(flawsIn(await save(ada, inLeague, classic))).toEqual(['/bracket not_in_season']);
+    for (const [flawed, flaws] of [
+      [onlyRoundOf32, ['/bracket nothing_given']],
+      [upsideDown, ['/bracket/semiFinals/exactMatch less_than_easier']],
+    ] as const) {
+      expect(flawsIn(await save(ada, pool, { ...scoresOnly, bracket: flawed }))).toEqual(flaws);
+    }
+    expect(await rulesOf(inLeague.id)).toEqual(scoresOnly);
     expect(await rulesOf(pool.id)).toEqual(classic);
   });
 });

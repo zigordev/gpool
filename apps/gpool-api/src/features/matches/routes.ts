@@ -2,6 +2,7 @@ import { type ApiPlugin, problemResponses } from '@zigordev/api';
 import type { Database } from '@zigordev/events';
 import * as z from 'zod';
 import { type IsKeeper, onlyKeeper } from '../../plugins/keeper.ts';
+import type { ScoreLater } from '../scoring/queue.ts';
 import { seasonParams } from '../seasons/schemas.ts';
 import { matchesRepository } from './repository.ts';
 import {
@@ -20,12 +21,13 @@ import { matchesService } from './service.ts';
 export interface MatchesOptions {
   readonly db: Database;
   readonly isKeeper: IsKeeper;
+  readonly scoreLater: ScoreLater;
 }
 
 const forKeeper = 'Only the keeper of the match data reaches it.';
 
 export const matches: ApiPlugin<MatchesOptions> = async (app, options) => {
-  const service = matchesService(matchesRepository(options.db));
+  const service = matchesService(matchesRepository(options.db, options.scoreLater));
   const tags = ['matches'];
 
   app.addHook('preValidation', onlyKeeper(options.isKeeper));

@@ -33,7 +33,12 @@ export default async function NewPool() {
         />
       ) : (
         <MakePool
-          seasons={seasons.map(({ id, name, competition }) => ({ id, name, competition }))}
+          seasons={seasons.map(({ id, name, competition, games }) => ({
+            id,
+            name,
+            competition,
+            games,
+          }))}
           ruleSets={sets}
         />
       )}

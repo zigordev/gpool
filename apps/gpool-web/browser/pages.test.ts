@@ -59,10 +59,12 @@ import {
   lockingAt,
   missingMatch,
   officeEmptyRound,
+  officeFinal,
   officeFirstRound,
   officeNextRound,
   officeRound,
   officeRounds,
+  officeSemiFinals,
   openMatch,
   playedMatch,
   roundsDueTogether,
@@ -74,6 +76,7 @@ import {
   family,
   firstMembers,
   fourThreeTwo,
+  knockoutStandings,
   noStandings,
   office,
   officeMade,
@@ -177,6 +180,7 @@ const theOffice = `/api/v1/pools/${office.id}`;
 const membersOfOffice = `${theOffice}/members`;
 const rulesOfOffice = `${theOffice}/rules`;
 const bracketOfOffice = `${theOffice}/bracket-picks`;
+const standingsOfOffice = `${theOffice}/standings`;
 const settings = poolPath(office.shortId, '/manage/settings');
 const scoring = poolPath(office.shortId, '/manage/scoring');
 const locks = poolPath(office.shortId, '/manage/locks');
@@ -202,13 +206,15 @@ const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${office.id}/requests`, { items: askers }],
   [rulesOfOffice, classic],
   [bracketOfOffice, halfBracket],
-  [`/api/v1/pools/${office.id}/standings`, officeStandings],
+  [standingsOfOffice, officeStandings],
   [`/api/v1/pools/${office.id}/rounds`, { items: officeRounds }],
   [`/api/v1/pools/${office.id}/rounds/${officeFirstRound.id}`, officeFirstRound],
   [`/api/v1/pools/${office.id}/rounds/${officeRound.id}`, officeRound],
   [`/api/v1/pools/${office.id}/rounds/${officeNextRound.id}`, officeNextRound],
   [`/api/v1/pools/${office.id}/rounds/${officeEmptyRound.id}`, officeEmptyRound],
+  [`/api/v1/pools/${office.id}/rounds/${officeSemiFinals.id}`, officeSemiFinals],
   [roundOf(office, officeRound, ada), officeRound],
+  [roundOf(office, officeFinal, ada), officeFinal],
   [roundOf(office, bensFirstRound, ben), bensFirstRound],
   [roundOf(office, bensRound, ben), bensRound],
   [answersFor(playedMatch), playedMatch],
@@ -219,10 +225,6 @@ const forMembers = new Map<string, unknown>([
   [`/api/v1/pools/${family.id}/members/${ada.id}`, ada],
   [`/api/v1/pools/${family.id}/changes`, { items: [officeMade] }],
   [`/api/v1/pools/${family.id}/rules`, fourThreeTwo],
-  [
-    `/api/v1/pools/${family.id}/bracket-picks`,
-    { asOf: familyRound.asOf, locksAt: null, open: false, tree: null },
-  ],
   [`/api/v1/pools/${family.id}/standings`, noStandings],
   [`/api/v1/pools/${family.id}/rounds`, { items: familyRounds }],
   [`/api/v1/pools/${family.id}/rounds/${familyRound.id}`, familyRound],
@@ -279,6 +281,7 @@ const visits: readonly Visit[] = [
   { path: poolHome(office.shortId), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/matches?round=1'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/matches?round=4'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/matches?round=5'), as: 'person', status: 200 },
   { path: poolHome(family.shortId), as: 'person', status: 200 },
   { path: poolMatchPath(office.shortId, playedMatch.id), as: 'person', status: 200 },
   { path: poolMatchPath(office.shortId, startedMatch.id), as: 'person', status: 200 },
@@ -288,11 +291,13 @@ const visits: readonly Visit[] = [
   { path: poolPath(office.shortId, '/picks?round=3'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/picks'), as: 'person', status: 200 },
   { path: bracketPath(office.shortId), as: 'person', status: 200 },
-  { path: bracketPath(family.shortId), as: 'person', status: 200 },
+  { path: bracketPath(family.shortId), as: 'person', status: 404 },
   { path: poolPath(office.shortId, '/standings'), as: 'person', status: 200 },
   { path: poolPath(office.shortId, '/standings?view=round'), as: 'person', status: 200 },
+  { path: poolPath(office.shortId, '/standings?view=game'), as: 'person', status: 200 },
   { path: poolPath(family.shortId, '/standings'), as: 'person', status: 200 },
   { path: pageOf(ada), as: 'person', status: 200 },
+  { path: `${pageOf(ada)}?round=7`, as: 'person', status: 200 },
   { path: pageOf(ben), as: 'person', status: 200 },
   { path: `${pageOf(ben)}?round=1`, as: 'person', status: 200 },
   { path: pageOf(ada, family), as: 'person', status: 200 },
@@ -1045,18 +1050,27 @@ const earlyChoices = [
     as: 'person',
     choices: [spanish('locks.date')],
     opens: spanish('locks.dateLabel'),
+    drops: null,
   },
   {
     path: '/pools/new',
     as: 'person',
     choices: [titleOf(league, 'es'), spanish('rules.fourThreeTwo')],
     opens: null,
+    drops: spanish('rules.bracketToo'),
   },
-  { path: '/data/new', as: 'keeper', choices: [spanish('seasonForm.teams48')], opens: null },
+  {
+    path: '/data/new',
+    as: 'keeper',
+    choices: [spanish('seasonForm.teams48')],
+    opens: null,
+    drops: null,
+  },
 ];
 
 describe('a choice made before the scripts of its page have arrived', () => {
-  it.each(earlyChoices)('stays once they run, at $path', async ({ path, as, choices, opens }) => {
+  it.each(earlyChoices)('stays once they run, at $path', async (choice) => {
+    const { path, as, choices, opens, drops } = choice;
     const context = await watchedContext({ locale: 'es' });
     await context.addCookies([{ name: sessionCookie, value: as, url: base }]);
     const page = await context.newPage();
@@ -1069,12 +1083,18 @@ describe('a choice made before the scripts of its page have arrived', () => {
       if (opens !== null) {
         await page.getByLabel(opens).waitFor();
       }
+      if (drops !== null) {
+        await page.getByText(drops).waitFor();
+      }
 
       letScriptsIn();
       await page.waitForLoadState('networkidle');
 
       for (const name of choices) {
         expect(await page.getByRole('radio', { name }).isChecked(), name).toBe(true);
+      }
+      if (drops !== null) {
+        expect(await page.getByText(drops).count(), drops).toBe(0);
       }
       expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
     } finally {
@@ -2117,6 +2137,53 @@ describe('the standings', () => {
   });
 });
 
+describe('the standings by game', () => {
+  afterEach(() => {
+    forMembers.set(standingsOfOffice, officeStandings);
+  });
+
+  it('say what each game gave, in a row on a phone and in columns on a wider screen, under the policy', async () => {
+    forMembers.set(standingsOfOffice, knockoutStandings);
+    const context = await watchedContext({
+      locale: 'es',
+      colorScheme: 'dark',
+      viewport: { width: 320, height: 700 },
+    });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const t = textsIn('es');
+    const list = page.getByRole('list', { name: t('standings.byGame') });
+    const table = page.getByRole('table', { name: t('standings.byGame') });
+    try {
+      await page.goto(`${base}/es${poolPath(office.shortId, '/standings')}`, {
+        waitUntil: 'networkidle',
+      });
+      await page.getByRole('link', { name: t('standings.byGame') }).click();
+      await page.waitForURL(`${base}/es${poolPath(office.shortId, '/standings?view=game')}`);
+
+      const rows = await list.getByRole('listitem').allInnerTexts();
+      expect(rows).toHaveLength(knockoutStandings.members.length);
+      for (const [index, { points, matchScores, bracket }] of knockoutStandings.members.entries()) {
+        const scores = `${t('rules.matchScores')}:\u00A0${matchScores.points}`;
+        const inBracket = `${t('bracket.title')}:\u00A0${bracket?.points}`;
+        expect(rows[index]).toContain(`${scores} · ${inBracket}`);
+        expect(rows[index]).toMatch(new RegExp(`\\n${points}$`));
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await check(page);
+
+      await page.setViewportSize({ width: 768, height: 1024 });
+      const own = t('members.you', { name: ada.name });
+      await table.getByRole('row', { name: `${own} 65 34 99` }).waitFor();
+      expect(await list.isVisible()).toBe(false);
+      await check(page);
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('the page of one person', () => {
   it('is reached from the standings on a phone, and hides each pick until its match starts, under the policy', async () => {
     const context = await watchedContext({
@@ -2251,6 +2318,48 @@ describe('what the picks earn', () => {
     } finally {
       letScriptsIn();
       forMembers.set(rulesOfOffice, classic);
+      await context.close();
+    }
+  });
+});
+
+describe('the games of a pool', () => {
+  afterEach(() => {
+    forMembers.set(rulesOfOffice, classic);
+  });
+
+  it('leave the bracket out as soon as an admin switches it off, also before the scripts arrive', async () => {
+    const context = await watchedContext({ locale: 'en', viewport: { width: 390, height: 844 } });
+    await context.addCookies([{ name: sessionCookie, value: 'person', url: base }]);
+    const page = await context.newPage();
+    const letScriptsIn = await holdScripts(page);
+    const t = textsIn('en');
+    const bracket = page.getByRole('checkbox', { name: t('bracket.title') });
+    const champion = page.getByRole('textbox', {
+      name: t('scoring.pointsFor', { rule: t('bracket.champion') }),
+    });
+    try {
+      await page.goto(`${base}${scoring}`, { waitUntil: 'commit' });
+      await bracket.uncheck();
+      expect(await champion.inputValue()).toBe('15');
+
+      letScriptsIn();
+
+      await champion.waitFor({ state: 'detached', timeout: 10_000 });
+      expect(await bracket.isChecked()).toBe(false);
+      await check(page);
+
+      await bracket.check();
+      await champion.fill('20');
+      await bracket.uncheck();
+      await page.getByRole('button', { name: t('scoring.save') }).click();
+      await page.waitForURL(`${base}${poolPath(office.shortId, '/rules')}`);
+      await page.getByText(t('rules.bestLine')).waitFor();
+      expect(await page.getByRole('heading', { name: t('bracket.title') }).count()).toBe(0);
+      expect(forMembers.get(rulesOfOffice)).toEqual({ matchScores: classic.matchScores });
+      expect(await page.evaluate(() => window.blockedByPolicy)).toEqual([]);
+    } finally {
+      letScriptsIn();
       await context.close();
     }
   });

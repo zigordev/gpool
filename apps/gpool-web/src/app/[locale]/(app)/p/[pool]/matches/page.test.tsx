@@ -7,11 +7,13 @@ import { titleIn } from '../../../../../../../test/markup.tsx';
 import {
   familyRound,
   familyRounds,
+  knockoutRounds,
   lockingAt,
   officeFirstRound,
   officeNextRound,
   officeRound,
   officeRounds,
+  officeSemiFinals,
   played,
   roundsDueTogether,
   started,
@@ -54,20 +56,21 @@ interface Answers {
   readonly pool?: Pool;
   readonly rounds?: readonly PoolRound[];
   readonly matches?: PoolRoundDetail['matches'];
+  readonly bracket?: PoolRoundDetail['bracket'];
   readonly locksAt?: string;
   readonly standings?: Standings;
 }
 
 async function open(round?: string, answers: Answers = {}): Promise<string> {
   const { pool = office, rounds = officeRounds, standings = officeStandings } = answers;
-  const { matches, locksAt } = answers;
+  const { matches, bracket = [], locksAt } = answers;
   api.requirePool.mockResolvedValue(pool);
   api.roundsOf.mockResolvedValue(rounds);
   api.standingsOf.mockResolvedValue(standings);
   api.roundOf.mockImplementation(async (_poolId: string, id: string) => {
     const asked = rounds.find((one) => one.id === id) as PoolRound;
     const planned = details.find((one) => one.id === id)?.matches ?? [];
-    const detail: PoolRoundDetail = { ...asked, asOf, matches: matches ?? planned };
+    const detail: PoolRoundDetail = { ...asked, asOf, bracket, matches: matches ?? planned };
     return locksAt === undefined ? detail : lockingAt(detail, locksAt);
   });
   return render(
@@ -222,6 +225,50 @@ describe('the page of the matches', () => {
     expect(arrowsIn(html)).toEqual([
       `next ${t('rounds.matchday', { number: 2 })} /p/k7qp4dxm/matches`,
     ]);
+  });
+
+  it('counts what the bracket has brought in the round, and says it before the first day', async () => {
+    const t = textsIn('en');
+    const { matches, bracket } = officeSemiFinals;
+
+    const html = await open('5', { rounds: knockoutRounds, matches, bracket });
+
+    const [row = '', ...others] = html.split('<li class="ds-list__item">').slice(1);
+    const reached = [
+      t('bracket.rightMatches', { count: 1 }),
+      t('bracket.rightRounds', { count: 1 }),
+    ];
+    expect(textsOf(`>${row.split('</li>')[0]}<`)).toEqual([
+      t('bracket.title'),
+      reached.join(' · '),
+      '+12',
+    ]);
+    expect(row).toContain(`>${headingsIn(html)[2]}</h2>`);
+    expect(others).toEqual([]);
+    expect(tilesIn(html)[0]).toBe(`${t('standings.thisRound')}: +22`);
+    expect(html).toContain(`>${t('matches.gained', { points: 22 })}<`);
+  });
+
+  it('counts the bracket also while no match of the round has a result', async () => {
+    const t = textsIn('en');
+    const matches = officeSemiFinals.matches.slice(1);
+
+    const html = await open('5', {
+      rounds: knockoutRounds,
+      matches,
+      bracket: officeSemiFinals.bracket,
+    });
+
+    expect(tilesIn(html)[0]).toBe(`${t('standings.thisRound')}: +12`);
+    expect(html).toContain(`>${t('matches.gained', { points: 12 })}<`);
+  });
+
+  it('has no row for a bracket that has earned nothing in the round', async () => {
+    const { matches } = officeSemiFinals;
+
+    const html = await open('5', { rounds: knockoutRounds, matches });
+
+    expect(html).not.toContain(`>${textsIn('en')('bracket.title')}<`);
   });
 
   it('leaves the points and the place open until a match has brought some', async () => {

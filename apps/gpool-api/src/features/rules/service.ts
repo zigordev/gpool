@@ -1,5 +1,4 @@
 import { invalidFields, type Page } from '@zigordev/api';
-import { noPool } from '../pools/membership.ts';
 import { flawsOf } from './flaws.ts';
 import { readyMade } from './ready-made.ts';
 import type { RulesRepository } from './repository.ts';
@@ -10,15 +9,9 @@ export function rulesService(repository: RulesRepository) {
     sets(): Page<RuleSet> {
       return { items: ruleSetIds.map((id) => ({ id, rules: readyMade[id] })) };
     },
-    async ofPool(poolId: string): Promise<Rules> {
-      const rules = await repository.find(poolId);
-      if (rules === undefined) {
-        throw noPool(poolId);
-      }
-      return rules;
-    },
+    ofPool: repository.find,
     async save(poolId: string, rules: Rules, userId: string): Promise<boolean> {
-      const flaws = flawsOf(rules);
+      const flaws = flawsOf(rules, await repository.knockoutOf(poolId));
       if (flaws.length > 0) {
         throw invalidFields(flaws);
       }

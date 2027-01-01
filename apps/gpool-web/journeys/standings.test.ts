@@ -15,6 +15,7 @@ import {
   openMembers,
   openPlace,
   placeIn,
+  savePoints,
   startMatch,
 } from './pools.ts';
 import {
@@ -94,23 +95,18 @@ async function earned(page: Page, counts: string): Promise<void> {
 
 async function choosePoints(page: Page): Promise<Speed> {
   const exactScore = t('scoring.pointsFor', { rule: t('rules.exactScore') });
-  const save = page.getByRole('button', { name: t('scoring.save') });
-  await openPlace(page, t('nav.scoring'));
-  await listening(page, async () => page.reload());
-  await page.getByRole('textbox', { name: exactScore }).fill('4');
-  await save.click();
-  await page.getByText(t('scoring.lessThanEasier')).waitFor();
-  await page.getByText(t('rules.fourThreeTwo'), { exact: true }).click();
-  const speed = await speedOf(page);
-  await save.click();
-  await page.getByRole('heading', { level: 1, name: t('rules.title') }).waitFor();
+  const speed = await savePoints(page, async () => {
+    await page.getByRole('textbox', { name: exactScore }).fill('4');
+    await page.getByRole('button', { name: t('scoring.save') }).click();
+    await page.getByText(t('scoring.lessThanEasier')).waitFor();
+    await page.getByText(t('rules.fourThreeTwo'), { exact: true }).click();
+  });
   await page.getByText(t('rules.points', { points: 4 }), { exact: true }).waitFor();
   return speed;
 }
 
 async function chooseLock(page: Page): Promise<Speed> {
-  await placeIn(page, t('nav.locks')).click();
-  await page.getByRole('heading', { level: 1, name: t('locks.title') }).waitFor();
+  await openPlace(page, t('nav.locks'), t('locks.title'));
   await listening(page, async () => page.reload());
   await page.getByRole('radio', { name: t('locks.roundStart') }).check();
   const speed = await speedOf(page);

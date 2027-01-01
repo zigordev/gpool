@@ -1,7 +1,14 @@
 import { expectProblem } from '@zigordev/test/app';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addCup, type Cup, clearMatchData, hoursAgo, whileSeasonGoes } from '../../../test/cup.ts';
+import {
+  addCup,
+  addLeague,
+  type Cup,
+  clearMatchData,
+  hoursAgo,
+  whileSeasonGoes,
+} from '../../../test/cup.ts';
 import {
   historyOf,
   idOf,
@@ -125,6 +132,7 @@ describe('POST /api/v1/pools', () => {
       joining: 'at_once',
       memberLimit: 200,
       picksLock: { at: 'kick_off' },
+      games: ['match_scores', 'bracket'],
       requestCount: 0,
       missingPicks: 0,
       memberId: expect.any(String),
@@ -166,6 +174,20 @@ describe('POST /api/v1/pools', () => {
     expect(logs.find('pool.created')).toContainEqual(
       expect.objectContaining({ poolId: pool.id, seasonId: cup.season.id, ruleSet: 'classic' })
     );
+  });
+
+  it('plays the games of its set of rules that the season can run', async () => {
+    const league = await addLeague(server.app, keeper);
+    const simple = { seasonId: cup.season.id, ruleSet: 'simple' };
+    const inLeague = { seasonId: league.id, ruleSet: 'classic' };
+
+    for (const made of [simple, inLeague]) {
+      const response = await ada('POST', '/api/v1/pools', { name: 'Family', ...made });
+      const pool = response.json() as Pool;
+
+      expect(pool.games).toEqual(['match_scores']);
+      expect((await read<List<Pool>>(ada, '/api/v1/pools')).items).toContainEqual(pool);
+    }
   });
 
   it('answers 400 and names every invalid field', async () => {
@@ -402,12 +424,24 @@ describe('GET /api/v1/open-seasons', () => {
         id: next.season.id,
         name: '2032',
         competition: next.season.competition,
+        games: ['match_scores', 'bracket'],
         createdAt: next.season.createdAt,
         updatedAt: next.season.updatedAt,
       },
     ]);
     expect(rest.items.map(({ id }) => id)).toEqual([cup.season.id]);
     expect(rest.nextCursor).toBeUndefined();
+  });
+
+  it('names the bracket only for a season with a knockout stage', async () => {
+    const league = await addLeague(server.app, keeper);
+
+    const { items } = await read<List<OpenSeason>>(ada, '/api/v1/open-seasons');
+
+    expect(items.map(({ id, games }) => ({ id, games }))).toEqual([
+      { id: league.id, games: ['match_scores'] },
+      { id: cup.season.id, games: ['match_scores', 'bracket'] },
+    ]);
   });
 
   it('keeps a season open until its last result is in', async () => {

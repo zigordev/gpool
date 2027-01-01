@@ -2,6 +2,7 @@ import { conflict, decodeCursor, invalidFields, type Page, pageOf, parseSort } f
 import type { Language } from '@zigordev/email';
 import { breaksReference } from '../../db/errors.ts';
 import { type PicksLock, toPicksLock } from '../picks/lock.ts';
+import { gamesFor, gamesIn } from '../rules/bracket.ts';
 import { noPool } from './membership.ts';
 import type {
   Listing,
@@ -37,7 +38,7 @@ export interface ChangedPool {
   readonly changes: readonly PoolChange['kind'][];
 }
 
-type SeasonNames = Omit<OpenSeasonRow, 'createdAt' | 'updatedAt'>;
+type SeasonNames = Omit<OpenSeasonRow, 'hasKnockout' | 'createdAt' | 'updatedAt'>;
 
 export function seasonOf(row: SeasonNames): Pool['season'] {
   return {
@@ -53,6 +54,7 @@ export function seasonOf(row: SeasonNames): Pool['season'] {
 function toOpenSeason(row: OpenSeasonRow): OpenSeason {
   return {
     ...seasonOf(row),
+    games: gamesFor(row.hasKnockout),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -75,6 +77,7 @@ function toPool(row: PoolRow): Pool {
     inviteCode: row.inviteCode,
     joining: row.joining,
     memberLimit: row.memberLimit,
+    games: gamesIn(row.rules),
     picksLock: toPicksLock(row),
     requestCount: row.role === 'admin' ? row.requestCount : null,
     missingPicks: row.missingPicks,

@@ -2,11 +2,14 @@ import type { Database } from '@zigordev/events';
 import type { Logger } from '@zigordev/otel';
 import { sql } from 'drizzle-orm';
 import { type DrizzleTransactionLike, fromDrizzle, type PgBoss, type SendOptions } from 'pg-boss';
-import { matchScoring, poolScoring } from '../../queues.ts';
-import { PoolsNotScored, scoreMatch, scorePool } from './service.ts';
+import { matchScoring, poolScoring, seasonScoring } from '../../queues.ts';
+import { PoolsNotScored, scoreMatch, scorePool, scoreSeason } from './service.ts';
 
-export type ScoreLater = (tx: Database, matchId: string) => Promise<void>;
-export type ScorePoolLater = (tx: Database, poolId: string) => Promise<void>;
+export interface ScoreLater {
+  match(tx: Database, matchId: string): Promise<void>;
+  pool(tx: Database, poolId: string): Promise<void>;
+  season(tx: Database, seasonId: string): Promise<void>;
+}
 
 export interface ScoringOptions {
   readonly boss: PgBoss;
@@ -21,6 +24,10 @@ interface MatchJob {
 
 interface PoolJob {
   readonly poolId: string;
+}
+
+interface SeasonJob {
+  readonly seasonId: string;
 }
 
 interface Counting<Job> {
@@ -46,11 +53,11 @@ async function send(boss: PgBoss, tx: Database, queue: string, job: object): Pro
 }
 
 export function scoreLaterWith(boss: PgBoss): ScoreLater {
-  return (tx, matchId) => send(boss, tx, matchScoring, { matchId } satisfies MatchJob);
-}
-
-export function scorePoolLaterWith(boss: PgBoss): ScorePoolLater {
-  return (tx, poolId) => send(boss, tx, poolScoring, { poolId } satisfies PoolJob);
+  return {
+    match: (tx, matchId) => send(boss, tx, matchScoring, { matchId } satisfies MatchJob),
+    pool: (tx, poolId) => send(boss, tx, poolScoring, { poolId } satisfies PoolJob),
+    season: (tx, seasonId) => send(boss, tx, seasonScoring, { seasonId } satisfies SeasonJob),
+  };
 }
 
 async function work<Job extends object>(
@@ -90,5 +97,11 @@ export async function startScoring(options: ScoringOptions): Promise<void> {
     counted: 'pool.scored',
     failed: 'pool.scoring_failed',
     count: ({ poolId }) => scorePool(db, poolId),
+  });
+  await work<SeasonJob>(options, {
+    queue: seasonScoring,
+    counted: 'season.scored',
+    failed: 'season.scoring_failed',
+    count: ({ seasonId }) => scoreSeason(db, seasonId),
   });
 }

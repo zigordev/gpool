@@ -9,9 +9,18 @@ export function problemCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
-export function fieldCode(error: unknown): string | undefined {
+function firstField(error: unknown): unknown {
   const errors = partOf(partOf(error, 'params'), 'errors');
-  return Array.isArray(errors) ? problemCode(errors[0]) : undefined;
+  return Array.isArray(errors) ? errors[0] : undefined;
+}
+
+export function fieldCode(error: unknown): string | undefined {
+  return problemCode(firstField(error));
+}
+
+export function isAbout(error: unknown, part: string): boolean {
+  const pointer = partOf(firstField(error), 'pointer');
+  return typeof pointer === 'string' && `${pointer}/`.startsWith(`/${part}/`);
 }
 
 export function isRefusal(error: unknown): boolean {
