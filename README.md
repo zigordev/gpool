@@ -31,33 +31,33 @@ Its product name is `gpool`, and each app's name starts with it, such as `gpool-
 
 ## What it is built with
 
-| Tool                              | What it does here                                                                                                                            |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js 26                        | Runs both apps. The API's TypeScript files run directly, with no build step                                                                  |
-| Fastify 5                         | Serves the API's routes                                                                                                                      |
-| Next.js 16                        | Builds the web app, and renders its page on the server at each request                                                                       |
-| React 19                          | The web app's pages                                                                                                                          |
-| next-intl                         | Picks each request's language, and gives each page its texts in English or Spanish                                                           |
-| `@zigordev/ui`                    | Every button, field, checkbox and message on the pages, from the design system, in light and in dark                                         |
-| React Hook Form                   | Every form, checked by a Zod schema, with each problem shown under its field in the person's language                                        |
-| TanStack Query                    | A page's calls to the API from the browser, through `openapi-react-query` on the typed client                                                |
-| Playwright and axe                | Open every page in Chromium and check it for accessibility and for its content security policy, and walk the journeys against the containers |
-| `@zigordev/rum`                   | Browser monitoring with Grafana Faro, once `RUM_URL` is set                                                                                  |
-| The inlang CLI                    | Checks the texts inside `pnpm check`, through the `texts` rule of `zigordev check`                                                           |
-| `@zigordev/config`                | Reads each app's settings from the environment once, and stops the app when one is wrong                                                     |
-| `@zigordev/otel`                  | Each app's traces, metrics and log lines, and the answer of its health route                                                                 |
-| `@zigordev/api`                   | The API's base: the error format, paging, sign-in checks, the OpenAPI pages, the database and the stop                                       |
-| PostgreSQL 18                     | The product's database, in a container of its own on a network of its own                                                                    |
-| Drizzle                           | The API's queries, and with drizzle-kit the SQL of each migration                                                                            |
-| pg-boss                           | Keeps the jobs that count the points, in the product's own database, and runs each of them                                                   |
-| `@zigordev/test`                  | A real PostgreSQL for the API's tests, with one migrated copy per test file, and a real Kafka                                                |
-| `@zigordev/events`                | Saves each email request in the API's own database, sends it on to Kafka, and reads what became of it                                        |
-| `@zigordev/notifications-events`  | The request and outcome events of the notifications service, and the names of their topics                                                   |
-| `@zigordev/email` and React Email | Write each email in English and in Spanish, as HTML and as plain text, before the app starts                                                 |
-| `@zigordev/live`                  | Tells the open pages at once that a season, a pool or a person's pools changed, so they fetch them again                                     |
-| Docker Compose                    | Runs the product as one project of two containers, on the network of the shared services                                                     |
-| The Node.js image                 | The official image on Alpine Linux, at the same Node.js version as `mise.toml`. Both images are built on                                     |
-| Vitest 5                          | Tests the routes and the page, each app once as a real process, and the compose files                                                        |
+| Tool                              | What it does here                                                                                                                                  |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 26                        | Runs both apps. The API's TypeScript files run directly, with no build step                                                                        |
+| Fastify 5                         | Serves the API's routes                                                                                                                            |
+| Next.js 16                        | Builds the web app, and renders its page on the server at each request                                                                             |
+| React 19                          | The web app's pages                                                                                                                                |
+| next-intl                         | Picks each request's language, and gives each page its texts in English or Spanish                                                                 |
+| `@zigordev/ui`                    | Every button, field, checkbox and message on the pages, from the design system, in light and in dark                                               |
+| React Hook Form                   | Every form, checked by a Zod schema, with each problem shown under its field in the person's language                                              |
+| TanStack Query                    | A page's calls to the API from the browser, through `openapi-react-query` on the typed client                                                      |
+| Playwright and axe                | Open every page in Chromium and check it for accessibility and for its content security policy, and walk the journeys against the containers       |
+| `@zigordev/rum`                   | Browser monitoring with Grafana Faro, once `RUM_URL` is set                                                                                        |
+| The inlang CLI                    | Checks the texts inside `pnpm check`, through the `texts` rule of `zigordev check`                                                                 |
+| `@zigordev/config`                | Reads each app's settings from the environment once, and stops the app when one is wrong                                                           |
+| `@zigordev/otel`                  | Each app's traces, metrics and log lines, and the answer of its health route                                                                       |
+| `@zigordev/api`                   | The API's base: the error format, paging, sign-in checks, the OpenAPI pages, the database and the stop                                             |
+| PostgreSQL 18                     | The product's database, in a container of its own on a network of its own                                                                          |
+| Drizzle                           | The API's queries, and with drizzle-kit the SQL of each migration                                                                                  |
+| pg-boss                           | Keeps the jobs that count the points, in the product's own database, and runs each of them                                                         |
+| `@zigordev/test`                  | A real PostgreSQL for the API's tests, with one migrated copy per test file, and a real Kafka                                                      |
+| `@zigordev/events`                | Saves each email request in the API's own database, sends it on to Kafka, and reads what became of it                                              |
+| `@zigordev/notifications-events`  | The request and outcome events of the notifications service, and the names of their topics                                                         |
+| `@zigordev/email` and React Email | Write each email in English and in Spanish, as HTML and as plain text, before the app starts                                                       |
+| `@zigordev/live`                  | Tells the open pages at once that a season, a pool or a person's pools changed, so they fetch them again, and keeps a page whose refresh gets lost |
+| Docker Compose                    | Runs the product as one project of two containers, on the network of the shared services                                                           |
+| The Node.js image                 | The official image on Alpine Linux, at the same Node.js version as `mise.toml`. Both images are built on                                           |
+| Vitest 5                          | Tests the routes and the page, each app once as a real process, and the compose files                                                              |
 
 ## Quick start
 
@@ -612,8 +612,9 @@ An open page shows what changes elsewhere without a reload: in another tab, on a
 - Each write that changes one of these runs in a transaction that also sends the notice, with `tellPerson()`, `tellPool()` or `tellAdmins()` in `src/features/pools/live.ts`, or `announceSeason()` in `src/features/seasons/live.ts`.
 - `<LivePage />`, in `apps/gpool-web/src/app/[locale]/(app)/live-page.client.tsx`, keeps the stream open and asks the server for the page again on any change. The API settles what a stream hears when it opens, so "Your pools" and the account page open a new one whenever the list of pools changes. Both draw it, and so do the page of an invite link for somebody who is signed in, the keeper's lists and the keeper's pages of a season, a team, a round and a match. The pages of a pool draw `<LivePool />` in its place, from `p/[pool]/live-pool.client.tsx`. On every change, and whenever the stream comes back after a gap, it first asks the API whether the person is still in the pool, and takes somebody who is not to "Your pools". A pick of the person's own waits until 1.5 seconds have passed without another one, because the page that saved it shows it already. On the page of a match, what the keeper has entered stays until the match has another result, and on the pages Settings, Scoring and When picks lock, what an admin has changed stays until they save it. The other pages with a form do not listen, so nothing moves while a person types.
 - A page's stream opens a moment after the server read the page's data, and seconds after it on a slow phone. So the shell of the `(app)` pages, in its `layout.tsx`, takes the time before it reads anything, and hands it on through `<DrawnAt>`, in `drawn-at.client.tsx`. The page of an invite link stands outside that shell, so its own `layout.tsx` does the same. `<LivePage />` and `<LivePool />` name that time when they open their stream, and the API asks for another read at once when something on it changed since, as toolkit's [record 0105](https://github.com/zigordev/toolkit/blob/main/docs/adr/0105-a-live-page-says-when-it-was-drawn.md) says. A page that the browser's Back button brings back catches up the same way.
+- `apps/gpool-web/src/instrumentation-client.ts` keeps a page when the network drops while it refreshes itself. The page stays as it is, with what the person has typed, and the refresh goes out again once the app can be reached, as toolkit's [record 0114](https://github.com/zigordev/toolkit/blob/main/docs/adr/0114-a-refresh-that-gets-lost-waits-for-the-network.md) says.
 - In the template each page takes that time itself. Here it would come too late: the shell reads the person's pools first, and the page uses the same answer. The shell also shows them itself, with the missing picks and the requests, and it stays as it is while somebody moves from page to page. So its time is the oldest on the screen, and a change after it reaches the whole page.
-- The page check proves it on the built app: the stand-in API adds a pool, takes the person out of one, and changes a season and a match, and each open page shows it. It also gives a pool another name before a page's stream opens, while the page is being drawn, while a form is open, and before somebody goes back, and the page catches up each time.
+- The page check proves it on the built app: the stand-in API adds a pool, takes the person out of one, and changes a season and a match, and each open page shows it. It also gives a pool another name before a page's stream opens, while the page is being drawn, while a form is open, and before somebody goes back, and the page catches up each time. And it drops the network in the middle of a refresh, and looks for what was typed.
 
 ## The phones for push
 
@@ -951,4 +952,3 @@ The pipeline runs the same script on every pull request, in a job named Contract
 - The web app's duration metric has no route, and the first span of a request is named by its method only. Next.js names the route on a span of its own, one level down.
 - The web app loses its last seconds of telemetry at each stop, and exits with code 143, because Next.js ends the process itself on a SIGTERM.
 - More than half of the web image is Next.js. Its compiler alone is 87 MB unpacked, and a running app does not use it.
-- The API's image holds Next.js too, although the API never runs it: `@zigordev/auth` names it for its part in the web app.

@@ -2734,6 +2734,41 @@ describe('live updates', () => {
     });
   });
 
+  it('stay with what an admin has typed when the network drops during a refresh, and catch up once it is back', async () => {
+    await asSomeoneWhoStays(async (page) => {
+      const t = textsIn('en');
+      const address = `${base}${settings}`;
+      const typed = 'Picks lock at the first kick-off of each round';
+      const switcher = (name: string) =>
+        page.getByRole('button', { name: `${t('pools.switch')}: ${name}` });
+      const dropped = Promise.withResolvers<void>();
+      await listening(page, async () => page.goto(address, { waitUntil: 'domcontentloaded' }));
+      const note = page.getByRole('textbox', { name: t('settings.note') });
+      await note.fill(typed);
+      await page.route(
+        ({ pathname }) => pathname === settings,
+        async (route) => {
+          await page.context().setOffline(true);
+          await route.abort('internetdisconnected');
+          dropped.resolve();
+        },
+        { times: 1 }
+      );
+
+      renameTheOffice();
+      announce(`pool:${office.id}`, 'pool.updated', office.id);
+      await dropped.promise;
+      await page.waitForTimeout(1_000);
+
+      expect(page.url()).toBe(address);
+      expect(await note.inputValue()).toBe(typed);
+
+      await page.context().setOffline(false);
+      await switcher(renamed).waitFor({ timeout: 10_000 });
+      expect(await note.inputValue()).toBe(typed);
+    });
+  });
+
   it('refresh the competition data when the API says that a season changed, through the proxy, and keep its title', async () => {
     const context = await watchedContext(whereTheServerIs);
     await context.addCookies([{ name: sessionCookie, value: 'keeper-who-stays', url: base }]);
