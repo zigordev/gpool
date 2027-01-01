@@ -1,9 +1,8 @@
 import type { Database } from '@zigordev/events';
+import { asOfOneMoment } from '../../db/reading.ts';
 import { movedBy, ranked } from './ranking.ts';
 import { type StandingsRepository, standingsRepository, type TallyRow } from './repository.ts';
 import type { Standing, Standings } from './schemas.ts';
-
-const asOfOneMoment = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 
 function standingsOf(rows: readonly TallyRow[]): Standing[] {
   return ranked(

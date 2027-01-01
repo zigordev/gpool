@@ -1,10 +1,8 @@
 import { type ApiPlugin, problemResponses } from '@zigordev/api';
-import { userOf } from '@zigordev/auth/fastify';
 import type { Database } from '@zigordev/events';
-import type { FastifyRequest } from 'fastify';
-import { onlyMembers } from '../pools/membership.ts';
-import { type PoolParams, poolParams } from '../pools/schemas.ts';
-import { type Membership, picksRepository } from './repository.ts';
+import { membershipOf, onlyMembers } from '../pools/membership.ts';
+import { poolParams } from '../pools/schemas.ts';
+import { picksRepository } from './repository.ts';
 import {
   getPoolRoundQuery,
   listPoolRoundsQuery,
@@ -25,10 +23,6 @@ export interface PicksOptions {
 const tags = ['picks'];
 const forMembers =
   'Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.';
-
-function membershipOf(request: FastifyRequest, { poolId }: PoolParams): Membership {
-  return { poolId, userId: userOf(request).id };
-}
 
 export const picks: ApiPlugin<PicksOptions> = async (app, { db }) => {
   const service = picksService(picksRepository(db));

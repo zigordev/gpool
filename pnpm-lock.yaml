@@ -447,6 +447,9 @@ importers:
       fastify:
         specifier: 'catalog:'
         version: 5.12.10
+      gpool-bracket:
+        specifier: workspace:*
+        version: link:../../packages/gpool-bracket
       pg:
         specifier: catalog:shipped
         version: 8.23.1
@@ -526,6 +529,9 @@ importers:
       gpool-api-client:
         specifier: workspace:*
         version: link:../../packages/gpool-api-client
+      gpool-bracket:
+        specifier: workspace:*
+        version: link:../../packages/gpool-bracket
       next:
         specifier: 'catalog:'
         version: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -618,6 +624,21 @@ importers:
       gpool-client-generator:
         specifier: workspace:*
         version: link:../gpool-client-generator
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/gpool-bracket:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@zigordev/dev':
+        specifier: 'catalog:'
+        version: 1.123.2(@biomejs/biome@2.6.12)(@commitlint/cli@21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.2))(lefthook@2.3.3)(markdownlint-cli2@0.25.0(supports-color@10.2.2))
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

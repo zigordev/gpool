@@ -69,6 +69,66 @@ export async function addMatch(
   return rows[0] as AddedMatch;
 }
 
+export async function addCup(db: pg.Client, cup: string): Promise<AddedMatch> {
+  await db.query(
+    `WITH competition AS (
+      INSERT INTO competitions (name_en, name_es) VALUES ($1, 'Copa del Viaje') RETURNING id
+    ), season AS (
+      INSERT INTO seasons (competition_id, name, team_count)
+      SELECT id, '2028-29', 8 FROM competition RETURNING id
+    ), stage AS (
+      INSERT INTO stages (season_id, position, kind)
+      SELECT season.id, plan.position, plan.kind
+      FROM season, (VALUES (1, 'table'), (2, 'knockout')) AS plan (position, kind)
+      RETURNING id, kind
+    ), round AS (
+      INSERT INTO rounds (stage_id, position, kind, match_count)
+      SELECT stage.id, plan.position, plan.kind, plan.matches
+      FROM stage JOIN (VALUES
+        ('table', 1, 'matchday', 4), ('knockout', 1, 'semi_finals', 2), ('knockout', 2, 'final', 1)
+      ) AS plan (stage, position, kind, matches) ON plan.stage = stage.kind
+    ), team_group AS (
+      INSERT INTO groups (stage_id, position, name, team_count)
+      SELECT stage.id, plan.position, plan.name, 4
+      FROM stage, (VALUES (1, 'A'), (2, 'B')) AS plan (position, name)
+      WHERE stage.kind = 'table' RETURNING id, name
+    )
+    INSERT INTO teams (season_id, group_id, name_en, name_es)
+    SELECT season.id, team_group.id, plan.name, plan.name
+    FROM season, team_group JOIN (VALUES
+      ('A', 'Spain'), ('A', 'Croatia'), ('A', 'Italy'), ('A', 'Albania'),
+      ('B', 'Germany'), ('B', 'Poland'), ('B', 'Austria'), ('B', 'Norway')
+    ) AS plan (team_group, name) ON plan.team_group = team_group.name`,
+    [cup]
+  );
+  const { rows } = await db.query<AddedMatch>(
+    `WITH round AS (
+      SELECT rounds.id, rounds.kind, season_id FROM rounds
+      JOIN stages ON stages.id = stage_id JOIN seasons ON seasons.id = season_id
+      JOIN competitions ON competitions.id = competition_id WHERE competitions.name_en = $1
+    ), added AS (
+      INSERT INTO matches
+        (round_id, home_team_id, away_team_id, number, home_origin, away_origin, kick_off)
+      SELECT round.id, home.id, away.id, plan.number, plan.home_origin, plan.away_origin,
+        now() + make_interval(hours => plan.hours)
+      FROM round JOIN (VALUES
+        ('matchday', 'Spain', 'Croatia', 1, NULL, NULL, 3),
+        ('semi_finals', NULL, NULL, 13, '1A', '2B', 200),
+        ('semi_finals', NULL, NULL, 14, '1B', '2A', 224),
+        ('final', NULL, NULL, 15, 'W13', 'W14', 300)
+      ) AS plan (round, home, away, number, home_origin, away_origin, hours)
+        ON plan.round = round.kind
+      LEFT JOIN teams home ON home.season_id = round.season_id AND home.name_en = plan.home
+      LEFT JOIN teams away ON away.season_id = round.season_id AND away.name_en = plan.away
+      RETURNING id, round_id
+    )
+    SELECT added.id AS "matchId", season_id AS "seasonId"
+    FROM added JOIN round ON round.id = round_id WHERE round.kind = 'matchday'`,
+    [cup]
+  );
+  return rows[0] as AddedMatch;
+}
+
 export async function startMatch(db: pg.Client, matchId: string): Promise<void> {
   await db.query("UPDATE matches SET kick_off = now() - interval '3 hours' WHERE id = $1", [
     matchId,

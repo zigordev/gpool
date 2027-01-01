@@ -23,7 +23,7 @@
     "local:up": "zigordev-stack up && docker compose --file compose.yaml --file compose.local.yaml up --build --detach --wait",
     "local:down": "docker compose --file compose.yaml --file compose.local.yaml down",
     "local:reset": "docker compose --file compose.yaml --file compose.local.yaml down --volumes && pnpm run local:up",
-    "dev": "sh -c 'test -n \"$1\" || { echo \"Name the app: pnpm dev api, or pnpm dev web\" >&2; exit 2; }; exec pnpm --fail-if-no-match --filter \"./apps/*-$1\" run dev' --",
+    "dev": "sh -c 'test -n \"$1\" || { echo \"Name the app: pnpm dev api, or pnpm dev web\" >&2; exit 2; }; pnpm --filter \"{./apps/*-$1}^...\" --if-present run build && exec pnpm --fail-if-no-match --filter \"./apps/*-$1\" run dev' --",
     "check:contract": "docker compose --file compose.yaml --file compose.local.yaml build && POSTGRES_PASSWORD=contract-only GPOOL_API_DATABASE_PASSWORD=contract-only KAFKA_PASSWORD=contract-only KEEPER_EMAILS=contract@example.com zigordev contract",
     "test:journeys": "pnpm --dir apps/gpool-web run test:journeys"
   },

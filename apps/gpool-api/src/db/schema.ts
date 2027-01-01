@@ -1,6 +1,7 @@
 import { users } from '@zigordev/auth/drizzle';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -451,6 +452,50 @@ export const scorePicks = pgTable(
     check('score_picks_goals_counted', sql`least(${table.homeGoals}, ${table.awayGoals}) >= 0`),
     unique('score_picks_member_id_match_id_key').on(table.memberId, table.matchId),
     index('score_picks_match_id_idx').on(table.matchId),
+  ]
+);
+
+export const groupPicks = pgTable(
+  'group_picks',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    memberId: uuid()
+      .notNull()
+      .references(() => poolMembers.id, { onDelete: 'cascade' }),
+    groupId: uuid()
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    teamIds: uuid().array().$type<(string | null)[]>().notNull(),
+    wildCard: boolean().notNull(),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('group_picks_member_id_group_id_key').on(table.memberId, table.groupId),
+    index('group_picks_group_id_idx').on(table.groupId),
+  ]
+);
+
+export const winnerPicks = pgTable(
+  'winner_picks',
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    memberId: uuid()
+      .notNull()
+      .references(() => poolMembers.id, { onDelete: 'cascade' }),
+    matchId: uuid()
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    teamId: uuid()
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('winner_picks_member_id_match_id_key').on(table.memberId, table.matchId),
+    index('winner_picks_match_id_idx').on(table.matchId),
+    index('winner_picks_team_id_idx').on(table.teamId),
   ]
 );
 

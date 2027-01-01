@@ -143,7 +143,7 @@ export function matchesService(repository: MatchesRepository) {
       seasonId,
       stage,
       round: { id, kind, position },
-      pickCount: await repository.picksOf(matchId),
+      ...(await repository.picksOf(matchId)),
     };
   }
 

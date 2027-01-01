@@ -19,6 +19,11 @@ export function adminsOf(poolId: string | SQLWrapper): SQL | undefined {
   return and(eq(poolMembers.poolId, poolId), eq(poolMembers.role, 'admin'));
 }
 
+export interface Membership {
+  readonly poolId: string;
+  readonly userId: string;
+}
+
 export interface MemberKey {
   readonly poolId: string;
   readonly memberId: string;
@@ -30,6 +35,10 @@ export function theMember({ poolId, memberId }: MemberKey): SQL | undefined {
 
 function poolIn(request: FastifyRequest): string {
   return (request.params as PoolParams).poolId;
+}
+
+export function membershipOf(request: FastifyRequest, { poolId }: PoolParams): Membership {
+  return { poolId, userId: userOf(request).id };
 }
 
 async function roleIn(db: Database, poolId: string, userId: string) {

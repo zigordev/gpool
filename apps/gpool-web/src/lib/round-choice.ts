@@ -52,8 +52,14 @@ export function placeIn(round: string | string[] | undefined): number | undefine
   return typeof round === 'string' && /^[1-9]\d?$/.test(round) ? Number(round) : undefined;
 }
 
-export function pathAt({ at }: RoundsPage, place: number | undefined): string {
+export function pathAt({ at }: Pick<RoundsPage, 'at'>, place: number | undefined): string {
   return place === undefined ? at : `${at}?round=${place}`;
+}
+
+export const bracketPage = { at: '/picks/bracket' } as const;
+
+export function bracketPath(shortId: string, step = 1): string {
+  return poolPath(shortId, pathAt(bracketPage, step === 1 ? undefined : step));
 }
 
 export function pathTo(

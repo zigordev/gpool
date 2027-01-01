@@ -1,12 +1,6 @@
 import { keyOf } from '../pasted-list.ts';
 import { cut } from './moments.ts';
 
-export type Origin =
-  | { readonly from: 'group'; readonly place: number; readonly groups: readonly string[] }
-  | { readonly from: 'winner' | 'loser'; readonly match: number };
-
-export const originSign = /^(?:[1-9][A-Z]{1,26}|[WL][1-9]\d{0,2})$/;
-
 const role = '(?:winners?|losers?|runners?[ -]up|ganador(?:es)?|vencedor(?:es)?|perdedor(?:es)?)';
 const words = String.raw`(?:\s+(?!(?:group|grupo|[a-l]|vs?|x|contra|\d+)\b|[-–—−])[\p{L}\d.-]+){0,3}?`;
 const endOfName = String.raw`[^\S${cut}]*(?:$|${cut}|[^\p{L}\d\s#]|(?:vs?|x|contra)\b)`;
@@ -82,14 +76,6 @@ export function originOf(name: string): string | undefined {
 export function tidySign(sign: string): string {
   const [place, ...groups] = sign;
   return /^\d/.test(sign) ? `${place}${[...new Set(groups)].sort().join('')}` : sign;
-}
-
-export function originIn(sign: string): Origin {
-  const [first = '', ...others] = sign;
-  if (first === 'W' || first === 'L') {
-    return { from: first === 'W' ? 'winner' : 'loser', match: Number(others.join('')) };
-  }
-  return { from: 'group', place: Number(first), groups: others };
 }
 
 export function numbersIn(text: string): {

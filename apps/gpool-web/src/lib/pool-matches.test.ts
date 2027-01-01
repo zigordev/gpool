@@ -52,6 +52,14 @@ describe('the next lock', () => {
     expect(nextLockIn([started, played, waiting])).toBeUndefined();
     expect(nextLockIn([])).toBeUndefined();
   });
+
+  it('is the one of the bracket when that locks before them', () => {
+    const bracket = { open: true, locksAt: '2028-06-14T18:00:00.000Z' };
+
+    expect(nextLockIn([tonight, bracket])).toBe(bracket.locksAt);
+    expect(nextLockIn([tonight, { ...bracket, open: false }])).toBe(tonight.locksAt);
+    expect(nextLockIn([{ open: true, locksAt: null }])).toBeUndefined();
+  });
 });
 
 describe('the next turn', () => {

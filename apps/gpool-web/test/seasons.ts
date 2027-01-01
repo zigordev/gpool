@@ -212,6 +212,7 @@ function detailOf(match: Match, { kind, position, stage }: Omit<RoundDetail, 'ma
     stage,
     round: { id: match.roundId, kind, position },
     pickCount: 0,
+    winnerPickCount: 0,
   } satisfies MatchDetail;
 }
 

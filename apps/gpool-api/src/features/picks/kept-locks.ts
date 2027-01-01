@@ -1,6 +1,7 @@
 import type { Database } from '@zigordev/events';
 import { and, eq, exists, lte, or, sql } from 'drizzle-orm';
 import {
+  groupPicks,
   matches,
   poolMembers,
   pools,
@@ -8,8 +9,19 @@ import {
   rounds,
   scorePicks,
   stages,
+  winnerPicks,
 } from '../../db/schema.ts';
-import { locksAt } from './open.ts';
+import { firstMatch, locksAt } from './open.ts';
+
+function hasBracket(tx: Database, picks: typeof groupPicks | typeof winnerPicks) {
+  return exists(
+    tx
+      .select({ id: picks.id })
+      .from(picks)
+      .innerJoin(poolMembers, eq(poolMembers.id, picks.memberId))
+      .where(eq(poolMembers.poolId, pools.id))
+  );
+}
 
 export async function keepLocks(tx: Database, poolId: string): Promise<void> {
   const soon = sql`clock_timestamp() + interval '1 minute'`;
@@ -18,6 +30,13 @@ export async function keepLocks(tx: Database, poolId: string): Promise<void> {
     .from(scorePicks)
     .innerJoin(poolMembers, eq(poolMembers.id, scorePicks.memberId))
     .where(and(eq(scorePicks.matchId, matches.id), eq(poolMembers.poolId, pools.id)));
+  const pickedFor = or(
+    exists(picked),
+    and(
+      eq(matches.id, firstMatch(tx, pools.seasonId)),
+      or(hasBracket(tx, groupPicks), hasBracket(tx, winnerPicks))
+    )
+  );
   const begun = await tx
     .selectDistinct({
       poolId: pools.id,
@@ -32,7 +51,7 @@ export async function keepLocks(tx: Database, poolId: string): Promise<void> {
     .where(
       and(
         eq(pools.id, poolId),
-        or(lte(matches.kickOff, soon), and(lte(locksAt(matches, pools), soon), exists(picked)))
+        or(lte(matches.kickOff, soon), and(lte(locksAt(matches, pools), soon), pickedFor))
       )
     );
   if (begun.length > 0) {

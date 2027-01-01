@@ -2,6 +2,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  bracketWith,
+  emptyBracket,
+  halfBracket,
+  wholeBracket,
+} from '../../../../../../../test/brackets.ts';
 import { testLocale, testTimeZone } from '../../../../../../../test/locale.ts';
 import { titleIn } from '../../../../../../../test/markup.tsx';
 import {
@@ -18,13 +24,19 @@ import {
 import { classic, family, fourThreeTwo, office } from '../../../../../../../test/pools.ts';
 import { asHtml, tabTitle, textsIn } from '../../../../../../../test/texts.ts';
 import { messagesOf } from '../../../../../../i18n/messages.ts';
-import type { Pool, PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
+import type {
+  BracketPicks,
+  Pool,
+  PoolRound,
+  PoolRoundDetail,
+} from '../../../../../../lib/pools.ts';
 import { Providers } from '../../../providers.tsx';
 import type { LockWatchProps } from '../lock-watch.client.tsx';
 import { PickSaver } from '../pick-saver.client.tsx';
 import Picks from './page.tsx';
 
 const api = vi.hoisted(() => ({
+  bracketPicksOf: vi.fn(),
   requirePool: vi.fn(),
   roundsOf: vi.fn(),
   roundOf: vi.fn(),
@@ -46,8 +58,10 @@ afterEach(() => {
 });
 
 const { asOf } = officeRound;
+const noBracket: BracketPicks = { asOf, locksAt: null, open: false, tree: null };
 
 interface Answers {
+  readonly bracket?: BracketPicks;
   readonly pool?: Pool;
   readonly rounds?: readonly PoolRound[];
   readonly details?: readonly PoolRoundDetail[];
@@ -56,6 +70,7 @@ interface Answers {
 function answerForOffice(answers: Answers = {}): void {
   const { pool = office, rounds = officeRounds } = answers;
   const { details = [officeFirstRound, officeRound, officeNextRound] } = answers;
+  api.bracketPicksOf.mockResolvedValue(answers.bracket ?? noBracket);
   api.requirePool.mockResolvedValue(pool);
   api.roundsOf.mockResolvedValue(rounds);
   api.roundOf.mockImplementation(async (_poolId: string, id: string) =>
@@ -256,7 +271,7 @@ describe('the page of the picks', () => {
       expect(cardsIn(html)).toEqual([]);
       expect(alertIn(html)).toBeUndefined();
     }
-    expect(watchIn(without)).toBeUndefined();
+    expect(watchIn(without)).toBe(`${asOf} undefined`);
     expect(watchIn(second)).toBe(`${asOf} undefined`);
   });
 
@@ -310,6 +325,7 @@ describe('the page of the picks', () => {
   });
 
   it('says so while no round takes a pick, without asking for one', async () => {
+    api.bracketPicksOf.mockResolvedValue(noBracket);
     api.requirePool.mockResolvedValue(family);
     api.roundsOf.mockResolvedValue(familyRounds);
     api.rulesOf.mockResolvedValue(fourThreeTwo);
@@ -322,5 +338,92 @@ describe('the page of the picks', () => {
     expect(html).toContain(asHtml(t('picks.emptyTitle')));
     expect(html).not.toContain('<nav');
     expect(linksIn(html)).toEqual(['/p/m3t8wz2c/rules']);
+  });
+});
+
+describe('the bracket on the page of the picks', () => {
+  const locksAt = '2028-06-14T18:00:00.000Z';
+  const today = { near: 'today', day: '', time: '18:00' };
+
+  function bracketCardIn(html: string) {
+    const link = html.indexOf('/picks/bracket');
+    if (link < 0) {
+      return undefined;
+    }
+    const card = html.slice(html.lastIndexOf('<h2', link), html.indexOf('/p>', link));
+    const [section, ...says] = textsOf(card);
+    return { section, says, leadsTo: linksIn(card)[0] };
+  }
+
+  it('is open too, says how much is chosen, and leads to the first step that misses something', async () => {
+    const t = textsIn('en');
+    answerForOffice({ bracket: { ...halfBracket, asOf, locksAt } });
+
+    const html = await open();
+
+    expect(api.bracketPicksOf).toHaveBeenCalledExactlyOnceWith(office.id);
+    expect(bracketCardIn(html)).toEqual({
+      section: t('bracket.alsoOpen'),
+      says: [
+        t('bracket.title'),
+        t('bracket.count', { chosen: 33, count: 38 }),
+        t('bracket.fillIn'),
+        t('bracket.locks', today),
+      ],
+      leadsTo: '/p/k7qp4dxm/picks/bracket?round=2',
+    });
+    expect(watchIn(html)).toBe(`${asOf} ${locksAt}`);
+  });
+
+  it('starts at the groups, also while no match takes a pick, in Spanish too', async () => {
+    testLocale.current = 'es';
+    const t = textsIn('es');
+    answerForOffice({ bracket: { ...emptyBracket, asOf, locksAt }, rounds: lockedRounds });
+
+    const html = await open();
+
+    expect(html).toContain(asHtml(t('picks.emptyTitle')));
+    expect(bracketCardIn(html)).toMatchObject({
+      section: t('bracket.alsoOpen'),
+      says: expect.arrayContaining([t('bracket.count', { chosen: 0, count: 38 })]),
+      leadsTo: '/es/p/k7qp4dxm/picks/bracket',
+    });
+    expect(watchIn(html)).toBe(`${asOf} ${locksAt}`);
+  });
+
+  it('can be changed once it is whole', async () => {
+    const t = textsIn('en');
+    answerForOffice({ bracket: { ...wholeBracket, asOf, locksAt } });
+
+    const card = bracketCardIn(await open());
+
+    expect(card?.says).toContain(t('bracket.count', { chosen: 38, count: 38 }));
+    expect(card?.says).toContain(t('bracket.change'));
+    expect(card?.leadsTo).toBe('/p/k7qp4dxm/picks/bracket');
+  });
+
+  it('names the champion once it has locked', async () => {
+    const t = textsIn('en');
+    const [locked, date] = [{ asOf, open: false }, '2028-06-09T16:00:00.000Z'];
+    const line = t('bracket.locked', { near: 'other', day: 'Friday, June 9', time: '16:00' });
+    answerForOffice({ bracket: { ...wholeBracket, ...locked, locksAt: date } });
+
+    const html = await open();
+
+    expect(bracketCardIn(html)).toEqual({
+      section: t('bracket.yours'),
+      says: [t('bracket.champion'), 'Spain', t('bracket.see'), line],
+      leadsTo: '/p/k7qp4dxm/picks/bracket',
+    });
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.locksAt}`);
+
+    answerForOffice({ bracket: { ...bracketWith({}), ...locked, locksAt: date } });
+    expect(bracketCardIn(await open())?.says).toContain(t('matches.noPick'));
+  });
+
+  it('is not there while the tournament has no whole tree', async () => {
+    answerForOffice();
+
+    expect(await open()).not.toContain('picks/bracket');
   });
 });

@@ -5,7 +5,13 @@ import { matchDays } from '../../../../../../lib/match-days.ts';
 import { momentNames } from '../../../../../../lib/moment-names.ts';
 import { nextLockIn } from '../../../../../../lib/pool-matches.ts';
 import type { Pool, PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
-import { requirePool, roundOf, roundsOf, rulesOf } from '../../../../../../lib/pools-api.ts';
+import {
+  bracketPicksOf,
+  requirePool,
+  roundOf,
+  roundsOf,
+  rulesOf,
+} from '../../../../../../lib/pools-api.ts';
 import {
   chooseRound,
   duePicks,
@@ -22,6 +28,7 @@ import { LockWatch } from '../lock-watch.client.tsx';
 import { missingPicks } from '../matches/missing-picks.tsx';
 import { poolHeader } from '../pool-header.tsx';
 import { RulesCard } from '../rules-card.tsx';
+import { bracketCard } from './bracket/bracket-card.tsx';
 import { NothingToPick } from './nothing-to-pick.tsx';
 import { type DayOfPicks, PickList, PicksPager } from './pick-list.client.tsx';
 
@@ -67,7 +74,11 @@ function allLockedAt(
 export default async function Picks({ params, searchParams }: PicksProps) {
   const place = placeIn((await searchParams).round);
   const pool = await requirePool((await params).pool, pathAt(picksPage, place));
-  const [rounds, rules] = await Promise.all([roundsOf(pool.id), rulesOf(pool.id)]);
+  const [rounds, rules, bracket] = await Promise.all([
+    roundsOf(pool.id),
+    rulesOf(pool.id),
+    bracketPicksOf(pool.id),
+  ]);
   const { shortId } = pool;
   const { round, named, ...around } = chooseRound(picksPage, { shortId, rounds }, place);
   const others = duePicks(rounds).filter((one) => one !== round);
@@ -78,21 +89,20 @@ export default async function Picks({ params, searchParams }: PicksProps) {
   const nameOf = await roundNames();
   const { before, after } = pathsAround(around, nameOf);
   const days = shown === undefined ? [] : await daysToPick(shown);
+  const details = shown === undefined ? otherDetails : [shown, ...otherDetails];
+  const watched = details.flatMap(({ matches }) => matches);
   const lockedAt = allLockedAt(pool, rounds);
   const menu = await getTranslations('nav');
   return (
     <>
       {await poolHeader(pool, menu('picks'), named && nameOf(named))}
+      <LockWatch asOf={bracket.asOf} next={nextLockIn([...watched, bracket])} />
       <div className={page.columns}>
         <div className={page.column}>
           {shown === undefined ? (
             <NothingToPick lockedAt={lockedAt} />
           ) : (
             <>
-              <LockWatch
-                asOf={shown.asOf}
-                next={nextLockIn([shown, ...otherDetails].flatMap(({ matches }) => matches))}
-              />
               <PicksPager
                 name={nameOf(shown)}
                 before={before}
@@ -129,6 +139,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
               nameOf,
             })
           }
+          {await bracketCard(pool, bracket)}
           <RulesCard shortId={shortId} rules={rules} />
         </div>
       </div>
