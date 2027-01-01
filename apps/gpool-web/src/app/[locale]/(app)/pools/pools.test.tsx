@@ -84,6 +84,7 @@ let asked: (string | undefined)[];
 const t = textsIn('en');
 
 beforeEach(async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-30T08:00:00.000Z'), toFake: ['Date'] });
   auth.signedInUser.mockResolvedValue({ name: 'Ada Lovelace' });
   asked = [];
   answers = new Map<string, unknown>([
@@ -252,7 +253,6 @@ describe("a pool's own page", () => {
 
     const row = t('locks.title');
     expect(await lockOf({ at: 'round_start' })).toContain(`${row} ${t('locks.roundStart')}`);
-    vi.useFakeTimers({ now: Date.parse('2026-06-01T08:00:00.000Z'), toFake: ['Date'] });
     const moment = t('locks.on', { moment: 'Jun 14, 18:00' });
     expect(await lockOf(onDate)).toContain(`${row} ${moment}`);
   });
@@ -372,7 +372,7 @@ describe('the rules of a pool', () => {
 
     expect(await words({ at: 'kick_off' })).toContain(section(t('locks.atKickOff')));
     expect(await words({ at: 'round_start' })).toContain(section(t('locks.atRoundStart')));
-    vi.useFakeTimers({ now: Date.parse('2027-01-02T08:00:00.000Z'), toFake: ['Date'] });
+    vi.setSystemTime('2027-01-02T08:00:00.000Z');
     const moment = 'Jun 14, 2026, 18:00';
     expect(await words(onDate)).toContain(section(t('locks.atDate', { moment })));
   });
@@ -1067,7 +1067,7 @@ describe('the history of a pool', () => {
   }
 
   it('shows each change with its time, and with its year once that year is over', async () => {
-    vi.useFakeTimers({ now: Date.parse('2027-01-02T08:00:00.000Z'), toFake: ['Date'] });
+    vi.setSystemTime('2027-01-02T08:00:00.000Z');
     const later: PoolChange = { ...officeMade, id: family.id, createdAt: '2026-12-31T23:30:00Z' };
     answers.set(changesPath, { items: [later, officeMade], nextCursor: 'a+b' });
 
