@@ -1,5 +1,5 @@
 import type { Database } from '@zigordev/events';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, type SQLWrapper, sql } from 'drizzle-orm';
 import {
   groupPicks,
   groups,
@@ -11,18 +11,21 @@ import {
   teams,
   winnerPicks,
 } from '../../db/schema.ts';
-import { knockoutMatches } from '../matches/repository.ts';
+import { knockoutMatches, roundsOfSeason } from '../matches/repository.ts';
 import { bracketLocksAt, isBracketOpen } from '../picks/open.ts';
 import { tellPerson } from '../pools/live.ts';
 import { holdMembership, type Membership, membershipIn } from '../pools/membership.ts';
+import type { Rules } from '../rules/schemas.ts';
 import type { NewGroupPick, NewWinnerPick } from './schemas.ts';
 
 export interface GroupForPick {
+  readonly rules: Rules;
   readonly open: boolean;
   readonly teamIds: readonly string[];
 }
 
 export interface MatchForPick {
+  readonly rules: Rules;
   readonly open: boolean;
   readonly takesTeam: boolean;
 }
@@ -50,6 +53,7 @@ export function bracketRepository(db: Database) {
           asOf,
           locksAt: bracketLocksAt(db, pools),
           open: isBracketOpen(db, pools),
+          rules: pools.rules,
         })
         .from(poolMembers)
         .innerJoin(pools, eq(pools.id, poolMembers.poolId))
@@ -84,10 +88,30 @@ export function bracketRepository(db: Database) {
         matches: await knockoutMatches(db, seasonId),
       };
     },
-    async picks(memberId: string) {
+    async isOpen(poolId: string): Promise<boolean> {
+      const [pool] = await db
+        .select({ open: isBracketOpen(db, pools) })
+        .from(pools)
+        .where(eq(pools.id, poolId));
+      return pool?.open ?? false;
+    },
+    async holdTree(seasonId: string): Promise<void> {
+      await db
+        .select({ id: matches.id })
+        .from(matches)
+        .where(inArray(matches.roundId, roundsOfSeason(db, seasonId)))
+        .for('key share');
+      await db
+        .select({ id: teams.id })
+        .from(teams)
+        .where(eq(teams.seasonId, seasonId))
+        .for('key share');
+    },
+    async picks(memberIds: readonly string[] | SQLWrapper) {
+      const ofMembers = (memberId: SQLWrapper) => inArray(memberId, memberIds);
       return {
-        groups: await db.select().from(groupPicks).where(eq(groupPicks.memberId, memberId)),
-        winners: await db.select().from(winnerPicks).where(eq(winnerPicks.memberId, memberId)),
+        groups: await db.select().from(groupPicks).where(ofMembers(groupPicks.memberId)),
+        winners: await db.select().from(winnerPicks).where(ofMembers(winnerPicks.memberId)),
       };
     },
     async saveGroup(
@@ -97,7 +121,7 @@ export function bracketRepository(db: Database) {
       return db.transaction(async (tx) => {
         const member = await holdMembership(tx, poolId, userId);
         const [group] = await tx
-          .select({ open: isBracketOpen(tx, pools) })
+          .select({ rules: pools.rules, open: isBracketOpen(tx, pools) })
           .from(groups)
           .innerJoin(stages, eq(stages.id, groups.stageId))
           .innerJoin(pools, and(eq(pools.id, poolId), eq(pools.seasonId, stages.seasonId)))
@@ -126,7 +150,7 @@ export function bracketRepository(db: Database) {
       return db.transaction(async (tx) => {
         const member = await holdMembership(tx, poolId, userId);
         const [match] = await tx
-          .select({ open: isBracketOpen(tx, pools) })
+          .select({ rules: pools.rules, open: isBracketOpen(tx, pools) })
           .from(matches)
           .innerJoin(rounds, eq(rounds.id, matches.roundId))
           .innerJoin(stages, and(eq(stages.id, rounds.stageId), eq(stages.kind, 'knockout')))

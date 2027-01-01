@@ -4,7 +4,12 @@ import { Link } from '../../../../../../lib/link.ts';
 import { matchDays } from '../../../../../../lib/match-days.ts';
 import { momentNames } from '../../../../../../lib/moment-names.ts';
 import { nextLockIn } from '../../../../../../lib/pool-matches.ts';
-import type { Pool, PoolRound, PoolRoundDetail } from '../../../../../../lib/pools.ts';
+import {
+  type Pool,
+  type PoolRound,
+  type PoolRoundDetail,
+  playsBracket,
+} from '../../../../../../lib/pools.ts';
 import {
   bracketPicksOf,
   requirePool,
@@ -77,7 +82,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
   const [rounds, rules, bracket] = await Promise.all([
     roundsOf(pool.id),
     rulesOf(pool.id),
-    bracketPicksOf(pool.id),
+    playsBracket(pool) ? bracketPicksOf(pool.id) : undefined,
   ]);
   const { shortId } = pool;
   const { round, named, ...around } = chooseRound(picksPage, { shortId, rounds }, place);
@@ -90,13 +95,14 @@ export default async function Picks({ params, searchParams }: PicksProps) {
   const { before, after } = pathsAround(around, nameOf);
   const days = shown === undefined ? [] : await daysToPick(shown);
   const details = shown === undefined ? otherDetails : [shown, ...otherDetails];
-  const watched = details.flatMap(({ matches }) => matches);
+  const watched = [...details.flatMap(({ matches }) => matches), ...(bracket ? [bracket] : [])];
+  const asOf = bracket?.asOf ?? details[0]?.asOf;
   const lockedAt = allLockedAt(pool, rounds);
   const menu = await getTranslations('nav');
   return (
     <>
       {await poolHeader(pool, menu('picks'), named && nameOf(named))}
-      <LockWatch asOf={bracket.asOf} next={nextLockIn([...watched, bracket])} />
+      {asOf === undefined ? null : <LockWatch asOf={asOf} next={nextLockIn(watched)} />}
       <div className={page.columns}>
         <div className={page.column}>
           {shown === undefined ? (
@@ -139,7 +145,7 @@ export default async function Picks({ params, searchParams }: PicksProps) {
               nameOf,
             })
           }
-          {await bracketCard(pool, bracket)}
+          {bracket === undefined ? null : await bracketCard(pool, bracket)}
           <RulesCard shortId={shortId} rules={rules} />
         </div>
       </div>

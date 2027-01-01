@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   alsoTonight,
   lockingAt,
+  officeFinal,
+  officeFirstRound,
   officeRound,
+  officeSemiFinals,
   played,
   started,
   tonight,
   waiting,
 } from '../../test/picks.ts';
 import {
+  gainsIn,
   hasStarted,
   lockPlanOf,
   nextLockIn,
@@ -71,6 +75,29 @@ describe('the next turn', () => {
     expect(nextTurnIn([lockedEarly, locksSoon], asOf)).toBe(locksSoon.locksAt);
     expect(nextTurnIn([started, played], asOf)).toBeUndefined();
     expect(nextTurnIn([{ kickOff: asOf, locksAt: asOf }], asOf)).toBeUndefined();
+  });
+});
+
+describe('what a round has brought', () => {
+  it('is the points of its matches and of the bracket together', () => {
+    expect(gainsIn(officeFirstRound)).toEqual({ counted: true, points: 15 });
+    expect(gainsIn(officeSemiFinals)).toEqual({ counted: true, points: 22 });
+    expect(gainsIn(officeFinal)).toEqual({ counted: true, points: 40 });
+  });
+
+  it('counts from the first result on, also when it brought nothing', () => {
+    expect(gainsIn(officeRound)).toEqual({ counted: false, points: 0 });
+    const missed = [...officeRound.matches, { ...played, pick: null, earned: null }];
+    expect(gainsIn({ matches: missed, bracket: [] })).toEqual({ counted: true, points: 0 });
+  });
+
+  it('counts the bracket before any match of the round has a result', () => {
+    const { bracket } = officeSemiFinals;
+
+    expect(gainsIn({ matches: officeRound.matches, bracket })).toEqual({
+      counted: true,
+      points: 12,
+    });
   });
 });
 

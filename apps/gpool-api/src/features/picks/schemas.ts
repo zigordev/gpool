@@ -1,6 +1,7 @@
 import { pageSchema } from '@zigordev/api';
 import * as z from 'zod';
 import { matchScoreRules, stageKinds } from '../../db/schema.ts';
+import { bracketLineSchema } from '../bracket/schemas.ts';
 import { matchDetailSchema, matchParams, matchSchema, roundParams } from '../matches/schemas.ts';
 import { poolMemberSchema, poolParams } from '../pools/schemas.ts';
 import { scoreBody } from '../results/schemas.ts';
@@ -87,6 +88,11 @@ export type MatchOfRound = z.output<typeof matchOfRoundSchema>;
 export const poolRoundDetailSchema = poolRoundSchema.extend({
   asOf,
   matches: z.array(matchOfRoundSchema).describe('The matches that Gpool knows, by kick-off'),
+  bracket: z
+    .array(bracketLineSchema)
+    .describe(
+      'What the bracket of that person earned with the teams that reached this round. Empty without any'
+    ),
 });
 
 export type PoolRoundDetail = z.output<typeof poolRoundDetailSchema>;

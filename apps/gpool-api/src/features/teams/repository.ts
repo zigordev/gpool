@@ -1,6 +1,7 @@
 import type { Database } from '@zigordev/events';
 import { and, asc, eq, notExists, or, sql } from 'drizzle-orm';
 import { groups, matches, seasons, stages, teams } from '../../db/schema.ts';
+import type { ScoreLater } from '../scoring/queue.ts';
 import { announceSeason } from '../seasons/live.ts';
 import { lockSeason } from '../seasons/lock.ts';
 import type { NewTeam, TeamChange } from './schemas.ts';
@@ -17,7 +18,7 @@ function mayPlayIn(tx: Database, groupId: string | null) {
   return or(sql`${teams.groupId} is not distinct from ${groupId}`, notExists(itsMatches));
 }
 
-export function teamsRepository(db: Database) {
+export function teamsRepository(db: Database, scoreLater: ScoreLater) {
   return {
     async hasSeason(seasonId: string): Promise<boolean> {
       return (await db.$count(seasons, eq(seasons.id, seasonId))) > 0;
@@ -51,6 +52,7 @@ export function teamsRepository(db: Database) {
             }))
           )
           .returning();
+        await scoreLater.season(tx, seasonId);
         await announceSeason(tx, 'season.updated', seasonId);
         return rows;
       });
@@ -76,6 +78,7 @@ export function teamsRepository(db: Database) {
           .where(and(eq(teams.id, id), groupId === undefined ? undefined : mayPlayIn(tx, groupId)))
           .returning();
         if (team !== undefined) {
+          await scoreLater.season(tx, seasonId);
           await announceSeason(tx, 'season.updated', seasonId);
         }
         return team;
@@ -88,6 +91,7 @@ export function teamsRepository(db: Database) {
         if (removed.length === 0) {
           return false;
         }
+        await scoreLater.season(tx, seasonId);
         await announceSeason(tx, 'season.updated', seasonId);
         return true;
       });

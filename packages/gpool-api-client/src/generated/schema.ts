@@ -3882,6 +3882,7 @@ export interface operations {
                             };
                             createdAt: string;
                             updatedAt: string;
+                            games: ("match_scores" | "bracket")[];
                         }[];
                         nextCursor?: string;
                     };
@@ -3965,6 +3966,7 @@ export interface operations {
                             joining: "at_once" | "after_approval";
                             memberLimit: number;
                             requestCount: number | null;
+                            games: ("match_scores" | "bracket")[];
                             picksLock: {
                                 at: "kick_off" | "round_start";
                             } | {
@@ -4070,6 +4072,7 @@ export interface operations {
                         joining: "at_once" | "after_approval";
                         memberLimit: number;
                         requestCount: number | null;
+                        games: ("match_scores" | "bracket")[];
                         picksLock: {
                             at: "kick_off" | "round_start";
                         } | {
@@ -4183,6 +4186,7 @@ export interface operations {
                         joining: "at_once" | "after_approval";
                         memberLimit: number;
                         requestCount: number | null;
+                        games: ("match_scores" | "bracket")[];
                         picksLock: {
                             at: "kick_off" | "round_start";
                         } | {
@@ -4311,6 +4315,7 @@ export interface operations {
                         joining: "at_once" | "after_approval";
                         memberLimit: number;
                         requestCount: number | null;
+                        games: ("match_scores" | "bracket")[];
                         picksLock: {
                             at: "kick_off" | "round_start";
                         } | {
@@ -4650,12 +4655,54 @@ export interface operations {
                                         goalDifference: number;
                                         outcome: number;
                                     };
+                                    bracket?: {
+                                        roundOf32: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        roundOf16: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        quarterFinals: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        semiFinals: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        final: number;
+                                        champion: number;
+                                        thirdPlace: number;
+                                    };
                                 };
                                 after: {
                                     matchScores: {
                                         exactScore: number;
                                         goalDifference: number;
                                         outcome: number;
+                                    };
+                                    bracket?: {
+                                        roundOf32: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        roundOf16: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        quarterFinals: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        semiFinals: {
+                                            exactMatch: number;
+                                            rightRound: number;
+                                        };
+                                        final: number;
+                                        champion: number;
+                                        thirdPlace: number;
                                     };
                                 };
                             } | null;
@@ -4861,6 +4908,27 @@ export interface operations {
                                     goalDifference: number;
                                     outcome: number;
                                 };
+                                bracket?: {
+                                    roundOf32: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    roundOf16: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    quarterFinals: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    semiFinals: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    final: number;
+                                    champion: number;
+                                    thirdPlace: number;
+                                };
                             };
                         }[];
                         nextCursor?: string;
@@ -4926,6 +4994,27 @@ export interface operations {
                             exactScore: number;
                             goalDifference: number;
                             outcome: number;
+                        };
+                        bracket?: {
+                            roundOf32: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            roundOf16: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            quarterFinals: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            semiFinals: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            final: number;
+                            champion: number;
+                            thirdPlace: number;
                         };
                     };
                 };
@@ -5003,6 +5092,27 @@ export interface operations {
                         goalDifference: number;
                         outcome: number;
                     };
+                    bracket?: {
+                        roundOf32: {
+                            exactMatch: number;
+                            rightRound: number;
+                        };
+                        roundOf16: {
+                            exactMatch: number;
+                            rightRound: number;
+                        };
+                        quarterFinals: {
+                            exactMatch: number;
+                            rightRound: number;
+                        };
+                        semiFinals: {
+                            exactMatch: number;
+                            rightRound: number;
+                        };
+                        final: number;
+                        champion: number;
+                        thirdPlace: number;
+                    };
                 };
             };
         };
@@ -5017,6 +5127,27 @@ export interface operations {
                             exactScore: number;
                             goalDifference: number;
                             outcome: number;
+                        };
+                        bracket?: {
+                            roundOf32: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            roundOf16: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            quarterFinals: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            semiFinals: {
+                                exactMatch: number;
+                                rightRound: number;
+                            };
+                            final: number;
+                            champion: number;
+                            thirdPlace: number;
                         };
                     };
                 };
@@ -5119,10 +5250,14 @@ export interface operations {
                             position: number;
                             points: number;
                             matchScores: {
+                                points: number;
                                 exactScore: number;
                                 goalDifference: number;
                                 outcome: number;
                             };
+                            bracket: {
+                                points: number;
+                            } | null;
                             movement: number | null;
                         }[];
                         latestRound: {
@@ -5136,10 +5271,14 @@ export interface operations {
                                 position: number;
                                 points: number;
                                 matchScores: {
+                                    points: number;
                                     exactScore: number;
                                     goalDifference: number;
                                     outcome: number;
                                 };
+                                bracket: {
+                                    points: number;
+                                } | null;
                             }[];
                         } | null;
                     };
@@ -5369,6 +5508,19 @@ export interface operations {
                                 rule: "exact_score" | "goal_difference" | "outcome";
                                 points: number;
                             } | null;
+                        }[];
+                        bracket: {
+                            matchId: string;
+                            team: {
+                                id: string;
+                                groupId: string | null;
+                                names: {
+                                    en: string;
+                                    es: string;
+                                };
+                            };
+                            rule: "exact_match" | "right_round" | "champion" | "third_place";
+                            points: number;
                         }[];
                     };
                 };
@@ -6357,6 +6509,27 @@ export interface operations {
                                     goalDifference: number;
                                     outcome: number;
                                 };
+                                bracket?: {
+                                    roundOf32: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    roundOf16: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    quarterFinals: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    semiFinals: {
+                                        exactMatch: number;
+                                        rightRound: number;
+                                    };
+                                    final: number;
+                                    champion: number;
+                                    thirdPlace: number;
+                                };
                             };
                             admins: string[];
                             full: boolean;
@@ -6447,6 +6620,27 @@ export interface operations {
                                 exactScore: number;
                                 goalDifference: number;
                                 outcome: number;
+                            };
+                            bracket?: {
+                                roundOf32: {
+                                    exactMatch: number;
+                                    rightRound: number;
+                                };
+                                roundOf16: {
+                                    exactMatch: number;
+                                    rightRound: number;
+                                };
+                                quarterFinals: {
+                                    exactMatch: number;
+                                    rightRound: number;
+                                };
+                                semiFinals: {
+                                    exactMatch: number;
+                                    rightRound: number;
+                                };
+                                final: number;
+                                champion: number;
+                                thirdPlace: number;
                             };
                         };
                         admins: string[];

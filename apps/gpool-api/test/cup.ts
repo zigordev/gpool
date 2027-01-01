@@ -5,6 +5,7 @@ import { seasons } from '../src/db/schema.ts';
 import type { Match } from '../src/features/matches/schemas.ts';
 import type { RoundKind, Tournament } from '../src/features/seasons/formats.ts';
 import { lockSeason } from '../src/features/seasons/lock.ts';
+import { seasonsRepository } from '../src/features/seasons/repository.ts';
 import type { SeasonDetail } from '../src/features/seasons/schemas.ts';
 import type { Team } from '../src/features/teams/schemas.ts';
 import { whileOpen } from './locks.ts';
@@ -142,6 +143,23 @@ export async function addCupWith<Name extends string>(
 
 export function addCup(keeper: Call, name = '2028'): Promise<Cup> {
   return addCupWith(keeper, { name, size: 16, groups });
+}
+
+export async function addLeague({ db }: Pick<App, 'db'>, keeper: Call): Promise<SeasonDetail> {
+  const seasonId = await seasonsRepository(db).create(
+    { competitionNames: { en: 'First Division', es: 'Primera División' }, name: '2028-29' },
+    {
+      teamCount: 4,
+      stages: [
+        {
+          kind: 'table',
+          groups: [{ name: null, teamCount: 4 }],
+          rounds: [{ kind: 'matchday', matchCount: 2 }],
+        },
+      ],
+    }
+  );
+  return answer<SeasonDetail>(keeper('GET', `/api/v1/seasons/${seasonId}`), 200);
 }
 
 export async function whileSeasonChanges(

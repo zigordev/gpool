@@ -15,7 +15,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '../../../../../../lib/link.ts';
 import type { MovedStanding, Rules, Standing } from '../../../../../../lib/pools.ts';
 import page from '../../../layout.module.css';
-import { useMatchScoreLines } from '../../../rule-lines.ts';
+import { inOneLine, useCounts, useGames } from '../../../rule-lines.ts';
 import styles from './standings.module.css';
 
 interface MarkProps {
@@ -27,6 +27,7 @@ export interface RankingProps {
   readonly rules: Rules;
   readonly pathOf: (memberId: string) => string;
   readonly gained?: boolean;
+  readonly byGame?: boolean;
 }
 
 function Mark({ by }: MarkProps) {
@@ -40,24 +41,28 @@ function Mark({ by }: MarkProps) {
   );
 }
 
-export function Ranking({ members, rules, pathOf, gained = false }: RankingProps) {
+export function Ranking(props: RankingProps) {
+  const { members, rules, pathOf, gained = false, byGame = false } = props;
   const t = useTranslations('standings');
   const people = useTranslations('members');
   const format = useFormatter();
-  const lines = useMatchScoreLines(rules);
+  const games = useGames(rules);
+  const counts = useCounts(rules);
+  const columns = byGame ? games : counts;
+  const caption = byGame ? t('byGame') : t('byPoints');
   const moved = members.some(({ movement }) => typeof movement === 'number');
-  const shown = members.map(({ name, points, movement, ...member }) => ({
+  const shown = members.map((member) => ({
     ...member,
-    name,
-    mark: moved ? <Mark by={movement ?? 0} /> : null,
-    who: member.you ? people('you', { name }) : name,
-    points: format.number(points, { signDisplay: gained ? 'exceptZero' : 'auto' }),
+    mark: moved ? <Mark by={member.movement ?? 0} /> : null,
+    who: member.you ? people('you', { name: member.name }) : member.name,
+    parts: columns.map(({ title, of }) => ({ title, value: format.number(of(member)) })),
+    points: format.number(member.points, { signDisplay: gained ? 'exceptZero' : 'auto' }),
   }));
   return (
     <>
       <Card className={styles.list}>
-        <List aria-label={t('byPoints')}>
-          {shown.map(({ id, position, name, who, you, points, mark }) => (
+        <List aria-label={caption}>
+          {shown.map(({ id, position, name, who, you, points, mark, parts }) => (
             <ListRow
               key={id}
               render={<Link href={pathOf(id)} prefetch={false} />}
@@ -70,12 +75,13 @@ export function Ranking({ members, rules, pathOf, gained = false }: RankingProps
                 </>
               }
               title={who}
+              detail={byGame ? inOneLine(parts) : undefined}
               value={points}
             />
           ))}
         </List>
       </Card>
-      <Table caption={t('byPoints')} layout="stack" className={`${page.wide} ${styles.table}`}>
+      <Table caption={caption} layout="stack" className={`${page.wide} ${styles.table}`}>
         <TableHead>
           <TableRow>
             <TableHeaderCell numeric>{t('place')}</TableHeaderCell>
@@ -85,16 +91,16 @@ export function Ranking({ members, rules, pathOf, gained = false }: RankingProps
               </TableHeaderCell>
             ) : null}
             <TableHeaderCell>{t('member')}</TableHeaderCell>
-            {lines.map(({ line, counted }) => (
-              <TableHeaderCell key={line} numeric>
-                {counted}
+            {columns.map(({ title }) => (
+              <TableHeaderCell key={title} numeric>
+                {title}
               </TableHeaderCell>
             ))}
             <TableHeaderCell numeric>{t('points')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
-          {shown.map(({ id, position, who, you, matchScores, points, mark }) => (
+          {shown.map(({ id, position, who, you, points, mark, parts }) => (
             <TableRow key={id} current={you}>
               <TableCell numeric>{position}</TableCell>
               {moved ? <TableCell>{mark}</TableCell> : null}
@@ -103,9 +109,9 @@ export function Ranking({ members, rules, pathOf, gained = false }: RankingProps
                   {who}
                 </Link>
               </TableCell>
-              {lines.map(({ line }) => (
-                <TableCell key={line} numeric>
-                  {matchScores[line]}
+              {parts.map(({ title, value }) => (
+                <TableCell key={title} numeric>
+                  {value}
                 </TableCell>
               ))}
               <TableCell numeric>

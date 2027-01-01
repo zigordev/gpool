@@ -3,20 +3,25 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '../../../../../../../lib/link.ts';
 import type { NamedMoment } from '../../../../../../../lib/moment-names.ts';
 import { hasStarted, stateOf } from '../../../../../../../lib/pool-matches.ts';
-import { type PickedMatch, poolMatchPath } from '../../../../../../../lib/pools.ts';
+import {
+  type PickedMatch,
+  type PoolRoundDetail,
+  poolMatchPath,
+} from '../../../../../../../lib/pools.ts';
 import { useRuleTitle } from '../../../../rule-lines.ts';
+import { BracketRow } from '../../bracket-row.tsx';
 import { MatchTitle } from '../../matches/pool-match.tsx';
 
 export interface MemberPicksProps {
-  readonly matches: readonly PickedMatch[];
-  readonly asOf: string;
+  readonly round: PoolRoundDetail;
   readonly you: boolean;
   readonly shortId: string;
   readonly nameOf: (moment: string) => NamedMoment;
 }
 
 export function MemberPicks(props: MemberPicksProps) {
-  const { matches, asOf, you, shortId, nameOf } = props;
+  const { round, you, shortId, nameOf } = props;
+  const { matches, bracket, asOf } = round;
   const t = useTranslations('standings');
   const words = useTranslations('matches');
   const picks = useTranslations('picks');
@@ -63,6 +68,7 @@ export function MemberPicks(props: MemberPicksProps) {
   return (
     <Card>
       <List>
+        {bracket.length === 0 ? null : <BracketRow round={round} />}
         {matches.map((match) => {
           const { detail, ...ending } = partsOf(match);
           return (

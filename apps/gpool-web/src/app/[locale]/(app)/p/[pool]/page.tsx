@@ -39,6 +39,7 @@ export default async function PoolPage({ params }: PoolPageProps) {
   ]);
   const pools = await getTranslations('pools');
   const nav = await getTranslations('nav');
+  const scoring = await getTranslations('scoring');
   const locks = await getTranslations('locks');
   const t = await getTranslations('pool');
   const format = await getFormatter();
@@ -70,7 +71,7 @@ export default async function PoolPage({ params }: PoolPageProps) {
               <ListRow
                 render={<Link href={poolPath(pool.shortId, '/manage/scoring')} />}
                 lead={<Icon name="sliders-horizontal" />}
-                title={nav('scoring')}
+                title={scoring('title')}
                 detail={t('scoring')}
                 end={<Icon name="chevron-right" />}
               />

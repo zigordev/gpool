@@ -16,6 +16,7 @@ import {
   type OpenSeason,
   poolPath,
   type RuleSet,
+  rulesFor,
 } from '../../../../../lib/pools.ts';
 import { titleOf } from '../../../../../lib/seasons.ts';
 import styles from '../../../forms.module.css';
@@ -23,7 +24,7 @@ import { useRuleSetName } from '../../rule-lines.ts';
 import { RulesInShort } from '../../rules-in-short.tsx';
 
 export interface MakePoolProps {
-  readonly seasons: readonly Pick<OpenSeason, 'id' | 'name' | 'competition'>[];
+  readonly seasons: readonly Pick<OpenSeason, 'id' | 'name' | 'competition' | 'games'>[];
   readonly ruleSets: readonly RuleSet[];
 }
 
@@ -43,9 +44,12 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
   const form = useForm({ resolver: zodResolver(poolFields), defaultValues: starting });
   const {
     register,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = form;
+  const chosen = watch('seasonId');
+  const { games } = seasons.find(({ id }) => id === chosen) ?? { games: [] };
 
   const make = handleSubmit(async (body) => {
     setFailure(null);
@@ -97,7 +101,7 @@ export function MakePool({ seasons, ruleSets }: MakePoolProps) {
           >
             {nameOf(id)}
             <span className={styles.detail}>
-              <RulesInShort rules={rules} />
+              <RulesInShort rules={rulesFor(rules, { games })} />
             </span>
           </RadioCard>
         ))}

@@ -3,7 +3,16 @@ import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { listening } from '../test/listening.ts';
 import { textsIn } from '../test/texts.ts';
-import { type AddedMatch, addCup, forgetLeague, makePool, openPlace, startMatch } from './pools.ts';
+import {
+  type AddedMatch,
+  addCup,
+  forgetLeague,
+  makePool,
+  openPlace,
+  playCup,
+  savePoints,
+  startMatch,
+} from './pools.ts';
 import {
   expectWithinBudget,
   forget,
@@ -43,6 +52,11 @@ async function win(page: Page, match: string, team: string): Promise<number> {
   return (await answered).status();
 }
 
+async function hasPoints(page: Page, counts: string, mark: string[] = []): Promise<void> {
+  const cells = ['1', ...mark, t('members.you', { name: player.name }), counts];
+  await page.getByRole('row', { name: cells.join(' '), exact: true }).waitFor();
+}
+
 beforeAll(async () => {
   db = await openDatabase();
   await forgetLeague(db, cup);
@@ -61,9 +75,11 @@ afterAll(async () => {
 });
 
 describe('the journey of a bracket', () => {
-  it('goes from the groups to the champion, is known in every window, and ends when the first match starts', async ({
+  it('goes from the groups to the champion, is known in every window, ends when the first match starts, and earns points that an admin chooses', async ({
     expect,
   }) => {
+    const client = db as pg.Client;
+    const { seasonId, matchId } = opener as AddedMatch;
     const page = await pageOf(browser);
     const watching = await page.context().newPage();
     const speeds: Record<string, Speed> = {};
@@ -93,7 +109,7 @@ describe('the journey of a bracket', () => {
         await watching.getByText(chosen(9)).waitFor();
       });
 
-      await startMatch(db as pg.Client, (opener as AddedMatch).matchId);
+      await startMatch(client, matchId);
       expect(await win(page, 'Croatia – Spain', 'Croatia')).toBe(409);
       await page.getByText(t('bracket.isLocked')).waitFor();
       await page.getByText(t('picks.locked'), { exact: true }).waitFor();
@@ -107,6 +123,37 @@ describe('the journey of a bracket', () => {
         await watching.reload();
         await watching.getByText('Spain', { exact: true }).waitFor();
         await watching.getByRole('link', { name: t('bracket.see') }).waitFor();
+      });
+
+      await playCup(client, seasonId);
+      const byGame = watching.getByRole('link', { name: t('standings.byGame') });
+      await showing(watching, async () => {
+        await openPlace(watching, t('nav.standings'));
+        await byGame.click();
+        await watching.getByRole('columnheader', { name: t('bracket.title') }).waitFor();
+        await hasPoints(watching, '0 0 0');
+        await listening(watching, async () => watching.reload());
+      });
+      speeds['/p/[pool]/manage/scoring'] = await savePoints(page, async () => {
+        const champion = t('scoring.pointsFor', { rule: t('bracket.champion') });
+        await page.getByRole('textbox', { name: champion }).fill('20');
+      });
+      await page
+        .getByRole('listitem')
+        .filter({ hasText: t('bracket.champion') })
+        .getByText(t('rules.points', { points: 20 }))
+        .waitFor();
+      await showing(watching, async () => {
+        await hasPoints(watching, '0 72 72', [t('standings.same')]);
+        speeds['/p/[pool]/standings?view=game'] = await speedOf(watching);
+      });
+
+      await savePoints(page, async () => {
+        await page.getByRole('checkbox', { name: t('bracket.title') }).uncheck();
+      });
+      await showing(watching, async () => {
+        await hasPoints(watching, '0 0 0');
+        await byGame.waitFor({ state: 'detached' });
       });
     });
 

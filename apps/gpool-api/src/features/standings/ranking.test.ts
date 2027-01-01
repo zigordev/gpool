@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { movedBy, ranked, type Tally } from './ranking.ts';
+import { movedSince, ranked, type Tally } from './ranking.ts';
 
 function tally(
   name: string,
@@ -13,7 +13,8 @@ function tally(
     name,
     you: false,
     points,
-    matchScores: { exactScore, goalDifference, outcome },
+    matchScores: { points, exactScore, goalDifference, outcome },
+    bracket: null,
   };
 }
 
@@ -61,17 +62,22 @@ describe('the order of the standings', () => {
   });
 });
 
-function movesOf(round: readonly Tally[], all: readonly Tally[]): string[] {
-  return movedBy(ranked(round), ranked(all)).map(
+function movesOf(before: readonly Tally[], now: readonly Tally[]): string[] {
+  return movedSince(ranked(before), ranked(now)).map(
     ({ position, name, movement }) => `${position} ${name} ${movement}`
   );
 }
 
-describe('how far the latest round moved each member', () => {
-  it('counts the positions up and down since the round before', () => {
+describe('how far each member moved since the latest round began', () => {
+  it('counts the positions up and down', () => {
     expect(
       movesOf(
-        [tally('Ada', 9, 1, 0, 1), tally('Grace', 0), tally('Mary', 1, 0, 0, 1), tally('Edith', 0)],
+        [
+          tally('Ada', 5, 0, 0, 1),
+          tally('Grace', 10, 1),
+          tally('Mary', 8, 0, 2),
+          tally('Edith', 1),
+        ],
         [
           tally('Ada', 14, 1, 0, 2),
           tally('Grace', 10, 1),
@@ -82,10 +88,10 @@ describe('how far the latest round moved each member', () => {
     ).toEqual(['1 Ada 2', '2 Grace -1', '3 Mary -1', '4 Edith 0']);
   });
 
-  it('puts the members in the order of the round before by the same rules, exact scores included', () => {
+  it('puts the members in the order of that moment by the same rules, exact scores included', () => {
     expect(
       movesOf(
-        [tally('Ada', 10, 1), tally('Grace', 10, 0, 0, 2)],
+        [tally('Ada', 10, 0, 0, 2), tally('Grace', 10, 1)],
         [tally('Ada', 20, 1, 0, 2), tally('Grace', 20, 1, 0, 2)]
       )
     ).toEqual(['1 Ada 1', '1 Grace 0']);
@@ -94,21 +100,18 @@ describe('how far the latest round moved each member', () => {
   it('counts from the position that two members shared', () => {
     expect(
       movesOf(
-        [tally('Ada', 0), tally('Grace', 5, 0, 0, 1), tally('Mary', 0)],
+        [tally('Ada', 10, 1), tally('Grace', 10, 1), tally('Mary', 5, 0, 0, 1)],
         [tally('Ada', 10, 1), tally('Grace', 15, 1, 0, 1), tally('Mary', 5, 0, 0, 1)]
       )
     ).toEqual(['1 Grace 0', '2 Ada -1', '3 Mary 0']);
   });
 
-  it('says nothing while nobody has points from a round before', () => {
-    const round = [tally('Ada', 10, 1), tally('Grace', 5, 0, 0, 1), tally('Mary', 0)];
-
-    expect(movesOf(round, round)).toEqual(['1 Ada null', '2 Grace null', '3 Mary null']);
-  });
-
-  it('counts somebody whom the round does not know yet as without points in it', () => {
+  it('says nothing while nobody had points by then', () => {
     expect(
-      movesOf([tally('Ada', 5, 0, 0, 1)], [tally('Ada', 15, 1, 0, 1), tally('Grace', 0)])
-    ).toEqual(['1 Ada 0', '2 Grace 0']);
+      movesOf(
+        [tally('Ada', 0), tally('Grace', 0), tally('Mary', 0)],
+        [tally('Ada', 10, 1), tally('Grace', 5, 0, 0, 1), tally('Mary', 0)]
+      )
+    ).toEqual(['1 Ada null', '2 Grace null', '3 Mary null']);
   });
 });

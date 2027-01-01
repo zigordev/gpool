@@ -1,10 +1,9 @@
 import { conflict, notFound } from '@zigordev/api';
 import type { Database } from '@zigordev/events';
 import { asOfOneMoment } from '../../db/reading.ts';
-import type { MatchRow } from '../matches/repository.ts';
 import { missingMatch, toMatch } from '../matches/service.ts';
 import type { Membership } from '../pools/membership.ts';
-import { flawsInTree } from '../seasons/tree.ts';
+import type { Rules } from '../rules/schemas.ts';
 import { toTeam } from '../teams/service.ts';
 import {
   bracketRepository,
@@ -23,6 +22,7 @@ import type {
   SavedGroupPick,
   SavedWinnerPick,
 } from './schemas.ts';
+import { isWhole } from './tree.ts';
 
 function toGroupPick({ teamIds, wildCard, updatedAt }: GroupPickRow) {
   return { teamIds, wildCard, updatedAt: updatedAt.toISOString() };
@@ -30,22 +30,6 @@ function toGroupPick({ teamIds, wildCard, updatedAt }: GroupPickRow) {
 
 function toWinnerPick({ teamId, updatedAt }: WinnerPickRow) {
   return { teamId, updatedAt: updatedAt.toISOString() };
-}
-
-function hasBothSides({ match }: MatchRow): boolean {
-  return (
-    (match.homeOrigin ?? match.homeTeamId) !== null &&
-    (match.awayOrigin ?? match.awayTeamId) !== null
-  );
-}
-
-function isWhole({ groups, rounds, matches }: TreeRows): boolean {
-  return (
-    rounds.length > 0 &&
-    groups.every(({ teams, teamCount }) => teams.length === teamCount) &&
-    matches.every(hasBothSides) &&
-    flawsInTree({ groups, rounds, matches: matches.map(({ match }) => match) }).length === 0
-  );
 }
 
 function toTree(season: TreeRows, picks: PickRows): PickedTree {
@@ -74,15 +58,22 @@ function toTree(season: TreeRows, picks: PickRows): PickedTree {
 
 async function readBracket(db: Database, membership: Membership): Promise<BracketPicks> {
   const repository = bracketRepository(db);
-  const { memberId, seasonId, asOf, locksAt, open } = await repository.frame(membership);
+  const { memberId, seasonId, asOf, locksAt, open, rules } = await repository.frame(membership);
+  checkPlays(rules, membership);
   const season = await repository.tree(seasonId);
-  const tree = isWhole(season) ? toTree(season, await repository.picks(memberId)) : null;
+  const tree = isWhole(season) ? toTree(season, await repository.picks([memberId])) : null;
   return {
     asOf: asOf.toISOString(),
     locksAt: locksAt?.toISOString() ?? null,
     open: open && tree !== null,
     tree,
   };
+}
+
+function checkPlays({ bracket }: Rules, { poolId }: Pick<Membership, 'poolId'>): void {
+  if (bracket === undefined) {
+    throw notFound('bracket.not_played', 'This pool does not play the bracket.', { poolId });
+  }
 }
 
 function checkOpen({ open }: { readonly open: boolean }, poolId: string): void {
@@ -108,6 +99,7 @@ export function bracketService(db: Database) {
     if (group === undefined) {
       throw notFound('group.not_found', 'No group of this pool has this id.', { groupId });
     }
+    checkPlays(group.rules, { poolId });
     const isThere = teamIds.every((id) => id === null || group.teamIds.includes(id));
     if (!isThere || teamIds.length !== group.teamIds.length) {
       throw teamsChanged('These are not the teams of this group.', { groupId });
@@ -123,6 +115,7 @@ export function bracketService(db: Database) {
     if (match === undefined) {
       throw missingMatch(matchId);
     }
+    checkPlays(match.rules, { poolId });
     if (!match.takesTeam) {
       throw teamsChanged('This team does not take part.', { matchId });
     }

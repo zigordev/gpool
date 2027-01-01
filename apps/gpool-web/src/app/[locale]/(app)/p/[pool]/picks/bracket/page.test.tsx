@@ -176,6 +176,16 @@ describe('the page of the bracket', () => {
     expect(watchIn(html)).toBeUndefined();
   });
 
+  it('is no page of a pool that does not play the bracket', async () => {
+    const pool: Pool = { ...office, games: ['match_scores'] };
+
+    await expect(open(halfBracket, undefined, pool)).rejects.toHaveProperty(
+      'digest',
+      'NEXT_HTTP_ERROR_FALLBACK;404'
+    );
+    expect(api.bracketPicksOf).not.toHaveBeenCalled();
+  });
+
   it('says nothing about a moment while the first kick-off is not known', async () => {
     const t = textsIn('en');
 

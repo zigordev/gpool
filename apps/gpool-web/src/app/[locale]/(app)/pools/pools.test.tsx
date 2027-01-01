@@ -5,13 +5,16 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testLocale } from '../../../../../test/locale.ts';
+import { titleIn } from '../../../../../test/markup.tsx';
 import { officeRounds } from '../../../../../test/picks.ts';
 import {
   askers,
+  bracketPoints,
   classic,
   family,
   firstMembers,
   fourThreeTwo,
+  knockoutStandings,
   noStandings,
   office,
   officeChanged,
@@ -23,7 +26,7 @@ import {
   toFamily,
   toOffice,
 } from '../../../../../test/pools.ts';
-import { asHtml, rulesInShort, textsIn } from '../../../../../test/texts.ts';
+import { asHtml, rulesInShort, tabTitle, textsIn } from '../../../../../test/texts.ts';
 import { messagesOf } from '../../../../i18n/messages.ts';
 import type {
   Invitation,
@@ -31,6 +34,7 @@ import type {
   PoolChange,
   PoolMember,
   PoolRound,
+  Rules,
   Standing,
   Standings,
 } from '../../../../lib/pools.ts';
@@ -74,7 +78,9 @@ const settingsPage = '/p/k7qp4dxm/manage/settings';
 const scoringPage = '/p/k7qp4dxm/manage/scoring';
 const locksPage = '/p/k7qp4dxm/manage/locks';
 const onDate = { at: 'date', date: '2026-06-14T18:00:00.000Z' } as const;
-const lessForTheWinner = { matchScores: { ...classic.matchScores, outcome: 4 } };
+const lessForTheWinner = { ...classic, matchScores: { ...classic.matchScores, outcome: 4 } };
+const onlyScores: Rules = { matchScores: classic.matchScores };
+const withoutBracket: Pool = { ...office, games: ['match_scores'] };
 const invitationPath = '/api/v1/invitations';
 const [ada, ben] = firstMembers as [PoolMember, PoolMember];
 
@@ -226,7 +232,7 @@ describe("a pool's own page", () => {
         t('nav.manage'),
         `${t('nav.settings')} ${t('pool.settings')}`,
         `${t('nav.members')} 8 members · 2 people ask to join`,
-        `${t('nav.scoring')} ${t('pool.scoring')}`,
+        `${t('scoring.title')} ${t('pool.scoring')}`,
         `${t('locks.title')} ${t('locks.kickOff')}`,
         t('pool.manageNote'),
       ].join(' ')
@@ -289,14 +295,18 @@ describe("a pool's own page", () => {
     expect(await show()).not.toContain(asHtml(t('pool.editNote')));
   });
 
-  it('says in one line what a pick earns', async () => {
+  it('says in one line what a pick earns, and whether the bracket scores too', async () => {
     const two = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
     const links = `${t('pool.edit')} ${t('rules.all')}`;
-    expect(textOf(await show())).toContain(`${t('rules.title')} ${links} ${two}`);
+    expect(textOf(await show())).toContain(
+      `${t('rules.title')} ${links} ${two} ${t('rules.bracketToo')}`
+    );
 
     answers.set(rulesPath, fourThreeTwo);
     const three = { exactScoreInShort: 4, goalDifferenceInShort: 3, outcomeInShort: 2 };
-    expect(textOf(await show())).toContain(rulesInShort('en', three));
+    const text = textOf(await show());
+    expect(text).toContain(rulesInShort('en', three));
+    expect(text).not.toContain(t('rules.bracketToo'));
   });
 
   it('counts nobody twice while it shows them all, and says nothing of requests without one', async () => {
@@ -329,6 +339,17 @@ describe('the rules of a pool', () => {
     return asHtml([...parts, inWords('rules.points', { points })].join(' '));
   }
 
+  function inBracket(place: string, detail: string, points: number): string {
+    return asHtml([place, detail, t('rules.points', { points })].join(' '));
+  }
+
+  const final = t('rounds.final');
+  const lastLines = [
+    inBracket(final, t('rules.eachFinalist'), 10),
+    inBracket(t('bracket.champion'), t('rules.onTop'), 15),
+    inBracket(t('rounds.thirdPlace'), t('rules.thirdWinner'), 5),
+  ];
+
   beforeEach(() => {
     answers.set(changesPath, { items: [] });
   });
@@ -340,8 +361,55 @@ describe('the rules of a pool', () => {
 
     expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/rules');
     expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
-    expect(linesIn(html)).toEqual([lineOf('exactScore', 10), lineOf('outcome', 5)]);
+    expect(linesIn(html).slice(0, 2)).toEqual([lineOf('exactScore', 10), lineOf('outcome', 5)]);
     expect(html).toContain(asHtml(t('rules.bestLine')));
+  });
+
+  it('show what the bracket gives in each round that the season plays', async () => {
+    const html = await show();
+
+    expect(html).toContain(`>${t('bracket.title')}</h2>`);
+    expect(html).toContain(asHtml(t('rules.bracketText')));
+    expect(linesIn(html).slice(2)).toEqual([
+      inBracket(t('rounds.quarterFinals'), t('rules.matchThenRound', { points: 3 }), 6),
+      inBracket(t('rounds.semiFinals'), t('rules.matchThenRound', { points: 4 }), 8),
+      ...lastLines,
+    ]);
+  });
+
+  it('say in words what a round of the bracket asks for, and leave out what gives nothing', async () => {
+    const [table, last] = [officeRounds.slice(0, 3), officeRounds.slice(3)] as [
+      PoolRound[],
+      [PoolRound, ...PoolRound[]],
+    ];
+    const sooner = (['round_of_32', 'round_of_16'] as const).map((kind) => ({ ...last[0], kind }));
+    answers.set(roundsPath, { items: [...table, ...sooner, ...last] });
+    const bracket = {
+      ...bracketPoints,
+      roundOf32: { exactMatch: 0, rightRound: 0 },
+      roundOf16: { exactMatch: 0, rightRound: 2 },
+      quarterFinals: { exactMatch: 6, rightRound: 0 },
+      semiFinals: { exactMatch: 8, rightRound: 8 },
+      champion: 0,
+    };
+    answers.set(rulesPath, { ...onlyScores, bracket });
+
+    expect(linesIn(await show()).slice(2)).toEqual([
+      inBracket(t('rounds.roundOf16'), t('rules.anyMatch'), 2),
+      inBracket(t('rounds.quarterFinals'), t('rules.onlyRightMatch'), 6),
+      inBracket(t('rounds.semiFinals'), t('rules.anyMatch'), 8),
+      lastLines[0],
+      lastLines[2],
+    ]);
+  });
+
+  it('say nothing of a bracket that the pool does not play', async () => {
+    answers.set(rulesPath, onlyScores);
+
+    const html = await show();
+
+    expect(linesIn(html)).toEqual([lineOf('exactScore', 10), lineOf('outcome', 5)]);
+    expect(html).not.toContain(`>${t('bracket.title')}<`);
   });
 
   it('show the goal difference where it gives points, in Spanish too', async () => {
@@ -461,20 +529,51 @@ describe('changing what the picks earn', () => {
     return [...chosen].map(([, set]) => set ?? '');
   }
 
+  function numbersIn(html: string): number[] {
+    const numbers = html.matchAll(/<input [^>]*type="text"[^>]* value="(\d+)"/g);
+    return [...numbers].map(([, points]) => Number(points));
+  }
+
+  function bracketBoxIn(html: string): string | undefined {
+    return html.match(/<input[^>]* name="bracket"[^>]*>/)?.[0];
+  }
+
   it('starts an admin from the points of the pool, and says that every round counts again', async () => {
     const html = await open();
 
     expect(auth.requireUser).toHaveBeenCalledWith(scoringPage);
-    expect(asked.toSorted()).toEqual([`${poolsPath}?limit=100`, rulesPath, setsPath].toSorted());
+    expect(asked.toSorted()).toEqual(
+      [`${poolsPath}?limit=100`, rulesPath, setsPath, roundsPath].toSorted()
+    );
     expect(linksIn(html)).toEqual(['/p/k7qp4dxm']);
-    expect(textOf(html)).toContain(`${t('nav.scoring')} ${t('scoring.what')}`);
+    expect(textOf(html)).toContain(`${t('scoring.title')} ${t('scoring.what')}`);
     expect(html).toContain(asHtml(t('scoring.everyRound')));
     expect(html).toContain(asHtml(t('scoring.everyRoundText')));
     expect(html).toMatch(/<form [^>]*method="post"/);
-    const [exactScore, goalDifference, outcome] = [
-      ...html.matchAll(/<input [^>]*type="text"[^>]* value="(\d+)"/g),
-    ].map(([, points]) => points);
-    expect([exactScore, goalDifference, outcome]).toEqual(['10', '0', '5']);
+    expect(numbersIn(html)).toEqual([10, 0, 5, 6, 3, 8, 4, 10, 15, 5]);
+    expect(bracketBoxIn(html)).toContain(' checked=""');
+    expect(chosenIn(html)).toEqual(['classic']);
+  });
+
+  it('shows the points of the bracket only while the pool plays it', async () => {
+    answers.set(rulesPath, onlyScores);
+
+    const html = await open();
+
+    expect(numbersIn(html)).toEqual([10, 0, 5]);
+    expect(bracketBoxIn(html)).not.toContain('checked');
+    expect(chosenIn(html)).toEqual([]);
+  });
+
+  it('offers no bracket in a season without a knockout, where Classic is its scores alone', async () => {
+    answers.set(rulesPath, onlyScores);
+    answers.set(roundsPath, { items: officeRounds.slice(0, 3) });
+
+    const html = await open();
+
+    expect(bracketBoxIn(html)).toBeUndefined();
+    expect(html).not.toContain(`>${t('scoring.games')}<`);
+    expect(numbersIn(html)).toEqual([10, 0, 5]);
     expect(chosenIn(html)).toEqual(['classic']);
   });
 
@@ -570,13 +669,12 @@ describe('the standings of a pool', () => {
     return textOf(html.match(/<a[^>]* aria-current="page"[^>]*>[^<]*/)?.[0] ?? '');
   }
 
+  const views = ['', '?view=round', '?view=game'].map((view) => `/p/k7qp4dxm/standings${view}`);
+
   function peopleIn(html: string): string[] {
-    const [toOverall, toRound, ...people] = linksIn(html);
-    expect([toOverall, toRound]).toEqual([
-      '/p/k7qp4dxm/standings',
-      '/p/k7qp4dxm/standings?view=round',
-    ]);
-    return people;
+    const links = linksIn(html);
+    expect(links.slice(0, 3)).toEqual(views);
+    return links.slice(3);
   }
 
   function pagesOf(members: readonly Standing[], round = ''): string[] {
@@ -668,10 +766,60 @@ describe('the standings of a pool', () => {
     expect(peopleIn(await show('round'))).toEqual(pagesOf(latestRound.members, '?round=1'));
   });
 
+  it('say what each game gave to each one, beside the points in all', async () => {
+    answers.set(standingsPath, knockoutStandings);
+
+    const html = await show('game');
+
+    expect(auth.requireUser).toHaveBeenCalledWith('/p/k7qp4dxm/standings?view=game');
+    expect(viewIn(html)).toBe(t('standings.byGame'));
+    expect(titleIn(html)).toBe(
+      tabTitle('en', t('nav.standings'), t('standings.byGame'), office.name)
+    );
+    expect(partOf(html, 'table')).toContain(
+      [
+        'By game Place Movement Member Match scores Bracket Points',
+        '1 Same place Ada Lovelace (you) 65 34 99',
+        '2 Same place Cleo Duarte 75 14 89',
+        '3 1 Up one place Ben Carter 40 31 71',
+      ].join(' ')
+    );
+    expect(partOf(html, 'ul')).toContain(
+      [
+        '1 Same place Ada Lovelace (you) Match scores: 65 · Bracket: 34 99',
+        '2 Same place Cleo Duarte Match scores: 75 · Bracket: 14 89',
+      ].join(' ')
+    );
+    expect(html).toContain(`${t('rules.matchScores')}:\u00A065 · ${t('bracket.title')}:\u00A034<`);
+    expect(peopleIn(html)).toEqual(pagesOf(knockoutStandings.members));
+    expect(asked).not.toContain(roundsPath);
+  });
+
+  it('count a member for whom the bracket has no points yet as 0', async () => {
+    const members = officeStandings.members.map((member) => ({ ...member, bracket: null }));
+    answers.set(standingsPath, { ...officeStandings, members });
+
+    expect(partOf(await show('game'), 'ul')).toContain(
+      '1 Same place Cleo Duarte Match scores: 55 · Bracket: 0 55'
+    );
+  });
+
   it('are the overall ones for a view that is not there', async () => {
-    for (const view of ['game', ['round', 'round']]) {
+    for (const view of ['games', ['round', 'round']]) {
       expect(viewIn(await show(view))).toBe(t('standings.overall'));
     }
+  });
+
+  it('are not split by game where the pool plays only one', async () => {
+    answers.set(poolsPath, { items: [withoutBracket] });
+    answers.set(rulesPath, onlyScores);
+
+    const html = await show('game');
+
+    expect(viewIn(html)).toBe(t('standings.overall'));
+    expect(linksIn(html).slice(0, 2)).toEqual(views.slice(0, 2));
+    expect(linksIn(html)).not.toContain(views[2]);
+    expect(html).not.toContain(asHtml(t('standings.byGame')));
   });
 
   it('count the right goal differences where they give points, in Spanish too', async () => {
@@ -935,7 +1083,7 @@ describe('an invitation', () => {
     expect(html).not.toContain('ds-sign-in-frame__foot');
     const inShort = rulesInShort('en', { exactScoreInShort: 10, outcomeInShort: 5 });
     expect(textOf(html)).toContain(
-      `Office pool European Championship 2028 · 8 members · run by Ada Lovelace ${inShort}`
+      `Office pool European Championship 2028 · 8 members · run by Ada Lovelace ${inShort} ${t('rules.bracketToo')}`
     );
     expect(linksIn(html)).toEqual([
       '/',
@@ -1154,6 +1302,33 @@ describe('the history of a pool', () => {
     answers.set(changesPath, { items: [{ ...officeMade, ...change }] });
 
     expect(textOf(await show())).toContain(words);
+  });
+
+  const moreInBracket: Rules = {
+    ...classic,
+    bracket: { ...bracketPoints, semiFinals: { exactMatch: 9, rightRound: 4 }, champion: 20 },
+  };
+
+  it.each([
+    [onlyScores, classic, 'Ada Lovelace turned on the bracket.'],
+    [classic, onlyScores, 'Ada Lovelace turned off the bracket.'],
+    [
+      fourThreeTwo,
+      classic,
+      'Ada Lovelace turned on the bracket. Ada Lovelace changed Exact score from 4 to 10, Right goal difference from 3 to 0, and Right winner or draw from 2 to 5, for every round.',
+    ],
+    [
+      classic,
+      moreInBracket,
+      'Ada Lovelace changed Semi-finals (right match) from 8 to 9 and Champion from 15 to 20, for every round.',
+    ],
+  ])('says of the bracket only what changed, from %j to %j', async (before, after, words) => {
+    const rules = { before, after };
+    answers.set(changesPath, { items: [{ ...officeMade, kind: 'rules_changed', rules }] });
+
+    const [, told] = (await show()).match(/<\/time>(.*?)<\/li>/) ?? [];
+
+    expect(textOf(told ?? '')).toBe(words);
   });
 });
 

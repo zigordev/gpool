@@ -25,6 +25,8 @@ export type BracketPicks = AnswerOf<operations['getBracketPicks']>;
 export type SavedGroupPick = AnswerOf<operations['saveGroupPick']>;
 export type SavedWinnerPick = AnswerOf<operations['saveWinnerPick']>;
 export type Rules = RuleSet['rules'];
+export type BracketPoints = NonNullable<Rules['bracket']>;
+export type BracketLine = PoolRoundDetail['bracket'][number];
 
 export const longestPoolName = 50;
 export const longestNote = 500;
@@ -44,6 +46,14 @@ export const lockRules = [
 ] as const satisfies readonly PicksLock['at'][];
 
 export const lastPoolCookie = 'gpool.last-pool';
+
+export function playsBracket({ games }: Pick<Pool, 'games'>): boolean {
+  return games.includes('bracket');
+}
+
+export function rulesFor({ bracket, ...rules }: Rules, season: Pick<OpenSeason, 'games'>): Rules {
+  return bracket !== undefined && playsBracket(season) ? { ...rules, bracket } : rules;
+}
 
 export function peopleIn({
   memberCount,

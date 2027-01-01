@@ -1,10 +1,11 @@
 import { conflict, notFound, type Page } from '@zigordev/api';
+import type { BracketLine } from '../bracket/schemas.ts';
 import { missingMatch } from '../matches/service.ts';
 import { type Membership, noMember } from '../pools/membership.ts';
 import { toResult } from '../results/service.ts';
 import { toTeam } from '../teams/service.ts';
 import type {
-  LedgerRow,
+  BracketLineRow,
   MatchForPick,
   MemberPickRow,
   PickedMatchRow,
@@ -14,7 +15,6 @@ import type {
   RoundRow,
 } from './repository.ts';
 import type {
-  Earned,
   MatchOfRound,
   MemberPick,
   NewPick,
@@ -36,8 +36,8 @@ function toPick({ homeGoals, awayGoals, updatedAt }: PickRow): Pick {
   return { home: homeGoals, away: awayGoals, updatedAt: updatedAt.toISOString() };
 }
 
-function toEarned(line: LedgerRow | null): Earned {
-  return line === null ? null : { rule: line.rule, points: line.points };
+function toBracketLine({ team, ...line }: BracketLineRow): BracketLine {
+  return { ...line, team: toTeam(team) };
 }
 
 function toMatch(row: PickedMatchRow): PickedMatch {
@@ -54,7 +54,7 @@ function toMatch(row: PickedMatchRow): PickedMatch {
     locksAt: locksAt.toISOString(),
     open,
     pick: pick === null ? null : toPick(pick),
-    earned: toEarned(earned),
+    earned,
   };
 }
 
@@ -69,7 +69,7 @@ function toMemberPick({ pick, earned, ...member }: MemberPickRow): MemberPick {
   return {
     ...member,
     pick: pick === null ? null : { home: pick.homeGoals, away: pick.awayGoals },
-    earned: toEarned(earned),
+    earned,
   };
 }
 
@@ -114,10 +114,12 @@ export function picksService(repository: PicksRepository) {
           ? { id: row.memberId, you: true, poolId: membership.poolId }
           : await pickerOf(membership, memberId);
       const matches = await repository.matchesOf(roundId, picker);
+      const lines = await repository.bracketLinesOf(roundId, picker);
       return {
         ...toRound(row),
         asOf: row.asOf.toISOString(),
         matches: matches.map((match) => toMatchOf(picker, match)),
+        bracket: lines.map(toBracketLine),
       };
     },
     async match(membership: Membership, matchId: string): Promise<PoolMatch> {

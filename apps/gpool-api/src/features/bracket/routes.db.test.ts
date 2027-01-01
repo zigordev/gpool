@@ -13,7 +13,7 @@ import {
   putOrder,
   putWinner,
 } from '../../../test/bracket.ts';
-import { addMatch, clearMatchData, hoursAgo, inHours } from '../../../test/cup.ts';
+import { addLeague, addMatch, clearMatchData, hoursAgo, inHours } from '../../../test/cup.ts';
 import { whileOpen } from '../../../test/locks.ts';
 import { putInPool } from '../../../test/picks.ts';
 import { makePool, read } from '../../../test/pools.ts';
@@ -32,8 +32,8 @@ import {
 import type { Match, MatchDetail } from '../matches/schemas.ts';
 import type { PicksLock } from '../picks/lock.ts';
 import type { Pool } from '../pools/schemas.ts';
+import type { Rules } from '../rules/schemas.ts';
 import type { RoundKind } from '../seasons/formats.ts';
-import { seasonsRepository } from '../seasons/repository.ts';
 import type { BracketPicks, PickedTree } from './schemas.ts';
 
 type Expected = Parameters<typeof expectProblem>[1];
@@ -127,27 +127,6 @@ async function winnersFor(person: Call, where: Pool = pool): Promise<Record<stri
 
 function savedAt(response: Awaited<ReturnType<Call>>): number {
   return Date.parse(response.json().updatedAt);
-}
-
-async function addLeague(): Promise<{ readonly pool: Pool; readonly tableId: string }> {
-  const seasonId = await seasonsRepository(server.app.db).create(
-    { competitionNames: { en: 'First Division', es: 'Primera División' }, name: '2028-29' },
-    {
-      teamCount: 4,
-      stages: [
-        {
-          kind: 'table',
-          groups: [{ name: null, teamCount: 4 }],
-          rounds: [{ kind: 'matchday', matchCount: 2 }],
-        },
-      ],
-    }
-  );
-  const season = await read<BracketCup['season']>(keeper, `/api/v1/seasons/${seasonId}`);
-  return {
-    pool: await makePool(ada, seasonId, 'League'),
-    tableId: season.stages[0]?.groups[0]?.id as string,
-  };
 }
 
 function pointersOf(problem: { readonly params: Readonly<Record<string, unknown>> }): string[] {
@@ -273,12 +252,6 @@ describe('GET /api/v1/pools/{poolId}/bracket-picks', () => {
     expect(saved.statusCode).toBe(200);
   });
 
-  it('has no tree in a league, where nobody is knocked out', async () => {
-    const league = await addLeague();
-
-    expect(await bracketFor(ada, league.pool)).toMatchObject({ open: false, tree: null });
-  });
-
   it('starts with the teams of the first round when the season has no groups', async () => {
     const table = and(eq(stages.seasonId, cup.season.id), eq(stages.kind, 'table'));
     await server.app.db.delete(stages).where(table);
@@ -331,6 +304,46 @@ describe('GET /api/v1/pools/{poolId}/bracket-picks', () => {
   });
 });
 
+describe('a pool that does not play the bracket', () => {
+  function expectNotPlayed(answer: Awaited<ReturnType<Call>>, poolId: string): void {
+    const problem = expectProblem(answer, { status: 404, code: 'bracket.not_played' });
+    expect(problem.params).toEqual({ poolId });
+  }
+
+  it('has none, and takes no picks for one', async () => {
+    const scores = await makePool(ada, cup.season.id, 'Scores only', 'simple');
+
+    for (const answer of [
+      await ada('GET', `/api/v1/pools/${scores.id}/bracket-picks`),
+      await putOrder(ada, scores, groupIn(cup, 'A'), pickOf(orderOfA)),
+      await putWinner(ada, scores, match(25).id, cup.team('Spain').id),
+    ]) {
+      expectNotPlayed(answer, scores.id);
+    }
+    expect(await server.app.db.$count(groupPicks)).toBe(0);
+    expect(await server.app.db.$count(winnerPicks)).toBe(0);
+  });
+
+  it('is every pool of a league, where nobody is knocked out', async () => {
+    const league = await addLeague(server.app, keeper);
+    const { id } = await makePool(ada, league.id, 'League', 'classic');
+
+    expectNotPlayed(await ada('GET', `/api/v1/pools/${id}/bracket-picks`), id);
+  });
+
+  it('keeps the brackets for when it plays it again', async () => {
+    const url = `/api/v1/pools/${pool.id}`;
+    expect((await saveOrder(ada, 'A', orderOfA)).statusCode).toBe(200);
+    const { bracket, ...without } = await read<Rules>(ada, `${url}/rules`);
+
+    expect((await ada('PUT', `${url}/rules`, without)).statusCode).toBe(200);
+    expectNotPlayed(await ada('GET', `${url}/bracket-picks`), pool.id);
+
+    expect((await ada('PUT', `${url}/rules`, { ...without, bracket })).statusCode).toBe(200);
+    expect(await ordersFor(ada)).toMatchObject({ A: orderOfA });
+  });
+});
+
 describe('PUT /api/v1/pools/{poolId}/group-picks/{groupId}', () => {
   it('saves the order, and a second one takes its place', async () => {
     const response = await saveOrder(ada, 'A', orderOfA);
@@ -375,12 +388,13 @@ describe('PUT /api/v1/pools/{poolId}/group-picks/{groupId}', () => {
 
   it('answers 404 to no group, to one of another season, and to the one table of a league', async () => {
     const other = await addBracketCup(keeper, '2032');
-    const league = await addLeague();
+    const league = await addLeague(server.app, keeper);
+    const inLeague = await makePool(ada, league.id, 'League');
 
     for (const [where, groupId] of [
       [pool, missing],
       [pool, groupIn(other, 'A')],
-      [league.pool, league.tableId],
+      [inLeague, league.stages[0]?.groups[0]?.id as string],
     ] as const) {
       const problem = expectProblem(await putOrder(ada, where, groupId, pickOf(orderOfA)), {
         status: 404,

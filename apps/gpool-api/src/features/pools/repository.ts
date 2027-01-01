@@ -21,7 +21,8 @@ import { roundsOfSeason } from '../matches/repository.ts';
 import { keepLocks } from '../picks/kept-locks.ts';
 import { lockColumns, type PicksLock, toPicksLock } from '../picks/lock.ts';
 import { isDue, missingPicks } from '../picks/open.ts';
-import { readyMade } from '../rules/ready-made.ts';
+import { rulesFor } from '../rules/ready-made.ts';
+import { hasKnockout, knockoutRounds } from '../seasons/knockout.ts';
 import { plannedMatches } from '../seasons/repository.ts';
 import { tellPerson, tellPool } from './live.ts';
 import { type LockedPool, lockPerson } from './lock.ts';
@@ -85,6 +86,7 @@ function poolRows(db: Database) {
       inviteCode: pools.inviteCode,
       joining: pools.joining,
       memberLimit: pools.memberLimit,
+      rules: pools.rules,
       picksLock: pools.picksLock,
       picksLockAt: pools.picksLockAt,
       requestCount: db.$count(poolRequests, eq(poolRequests.poolId, pools.id)),
@@ -166,7 +168,8 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
     tx: Database,
     { name, seasonId, ruleSet }: CreatePool
   ): Promise<string> {
-    const rules = readyMade[ruleSet];
+    const knockout = await knockoutRounds(tx, seasonId);
+    const rules = rulesFor(ruleSet, knockout.length > 0);
     for (let left = tries; left > 0; left -= 1) {
       const [made] = await tx
         .insert(pools)
@@ -204,7 +207,12 @@ export function poolsRepository(db: Database, shortId: NewShortId = newShortId) 
     async openSeasons({ direction, after, limit }: Listing) {
       const columns = [seasons.createdAt, seasons.id] as const;
       return db
-        .select({ ...seasonColumns, createdAt: seasons.createdAt, updatedAt: seasons.updatedAt })
+        .select({
+          ...seasonColumns,
+          hasKnockout: hasKnockout(db, seasons.id),
+          createdAt: seasons.createdAt,
+          updatedAt: seasons.updatedAt,
+        })
         .from(seasons)
         .innerJoin(competitions, eq(competitions.id, seasons.competitionId))
         .where(and(stillPlayed(db), afterCursor(columns, direction, after)))

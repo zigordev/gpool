@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { classic, family, fourThreeTwo, office } from '../../test/pools.ts';
 import {
   codeIn,
   joinPath,
   memberPath,
+  playsBracket,
   poolHome,
   poolMatchPath,
   poolPath,
+  rulesFor,
   shortIdIn,
 } from './pools.ts';
 
@@ -24,6 +27,19 @@ describe('the address of a pool', () => {
     for (const pathname of ['/', '/p', '/p/', '/pools', '/pools/new', '/account/p/k7qp4dxm']) {
       expect(shortIdIn(pathname)).toBeUndefined();
     }
+  });
+});
+
+describe('the games of a pool', () => {
+  it('hold the bracket or not', () => {
+    expect(playsBracket(office)).toBe(true);
+    expect(playsBracket(family)).toBe(false);
+  });
+
+  it('decide which rules a set brings', () => {
+    expect(rulesFor(classic, office)).toEqual(classic);
+    expect(rulesFor(classic, family)).toEqual({ matchScores: classic.matchScores });
+    expect(rulesFor(fourThreeTwo, office)).toEqual(fourThreeTwo);
   });
 });
 

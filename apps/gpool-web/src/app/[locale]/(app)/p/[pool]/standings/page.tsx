@@ -1,7 +1,7 @@
 import { EmptyState, Icon, PageSection, Segment, SegmentedControl } from '@zigordev/ui';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '../../../../../../lib/link.ts';
-import { poolPath } from '../../../../../../lib/pools.ts';
+import { playsBracket, poolPath } from '../../../../../../lib/pools.ts';
 import { requirePool, roundsOf, rulesOf, standingsOf } from '../../../../../../lib/pools-api.ts';
 import { pathTo, standingPage } from '../../../../../../lib/round-choice.ts';
 import { roundNames } from '../../../../../../lib/round-names.ts';
@@ -11,30 +11,46 @@ import { Ranking } from './ranking.tsx';
 
 export const dynamic = 'force-dynamic';
 
-const overall = '/standings';
-const thisRound = '/standings?view=round';
+const views = {
+  overall: '/standings',
+  round: '/standings?view=round',
+  game: '/standings?view=game',
+} as const;
+
+type View = keyof typeof views;
 
 interface StandingsProps {
   readonly params: Promise<{ readonly pool: string }>;
   readonly searchParams: Promise<{ readonly view?: string | string[] }>;
 }
 
+function viewIn(view: string | string[] | undefined): View {
+  return view === 'round' || view === 'game' ? view : 'overall';
+}
+
 export default async function Standings({ params, searchParams }: StandingsProps) {
-  const byRound = (await searchParams).view === 'round';
-  const pool = await requirePool((await params).pool, byRound ? thisRound : overall);
+  const asked = viewIn((await searchParams).view);
+  const pool = await requirePool((await params).pool, views[asked]);
   const { shortId } = pool;
+  const shown = asked === 'game' && !playsBracket(pool) ? 'overall' : asked;
+  const byRound = shown === 'round';
   const [{ members, latestRound }, rules, rounds] = await Promise.all([
     standingsOf(pool.id),
     rulesOf(pool.id),
     byRound ? roundsOf(pool.id) : [],
   ]);
   const nameOf = await roundNames();
-  const round = byRound && latestRound !== null ? nameOf(latestRound) : undefined;
   const nav = await getTranslations('nav');
   const t = await getTranslations('standings');
+  const nameOfView = () =>
+    byRound && latestRound !== null
+      ? nameOf(latestRound)
+      : shown === 'game'
+        ? t('byGame')
+        : undefined;
   return (
     <>
-      {await poolHeader(pool, nav('standings'), round)}
+      {await poolHeader(pool, nav('standings'), nameOfView())}
       {latestRound === null ? (
         <EmptyState
           icon={<Icon name="trophy" />}
@@ -44,12 +60,23 @@ export default async function Standings({ params, searchParams }: StandingsProps
       ) : (
         <>
           <SegmentedControl label={t('view')}>
-            <Segment current={!byRound} render={<Link href={poolPath(shortId, overall)} />}>
+            <Segment
+              current={shown === 'overall'}
+              render={<Link href={poolPath(shortId, views.overall)} />}
+            >
               {t('overall')}
             </Segment>
-            <Segment current={byRound} render={<Link href={poolPath(shortId, thisRound)} />}>
+            <Segment current={byRound} render={<Link href={poolPath(shortId, views.round)} />}>
               {t('thisRound')}
             </Segment>
+            {playsBracket(pool) ? (
+              <Segment
+                current={shown === 'game'}
+                render={<Link href={poolPath(shortId, views.game)} />}
+              >
+                {t('byGame')}
+              </Segment>
+            ) : null}
           </SegmentedControl>
           {byRound ? (
             <PageSection title={nameOf(latestRound)}>
@@ -65,6 +92,7 @@ export default async function Standings({ params, searchParams }: StandingsProps
               members={members}
               rules={rules}
               pathOf={(id) => poolPath(shortId, standingPage(id).at)}
+              byGame={shown === 'game'}
             />
           )}
           <p className={page.hint}>

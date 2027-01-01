@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldCode, isRefusal, problemCode } from './api-problems.ts';
+import { fieldCode, isAbout, isRefusal, problemCode } from './api-problems.ts';
 
 describe('the code of a problem', () => {
   it('is what the API answered, and nothing for any other failure', () => {
@@ -25,6 +25,26 @@ describe('the code of a field', () => {
       expect(fieldCode({ code: 'pool.too_many', params })).toBeUndefined();
     }
     expect(fieldCode(new TypeError('Failed to fetch'))).toBeUndefined();
+  });
+});
+
+describe('the part that a refused field is about', () => {
+  const refused = (...pointers: unknown[]) => ({
+    params: { errors: pointers.map((pointer) => ({ in: 'body', pointer, code: 'any' })) },
+  });
+
+  it('is found by the start of its place in the document', () => {
+    expect(isAbout(refused('/bracket'), 'bracket')).toBe(true);
+    expect(isAbout(refused('/bracket/semiFinals/exactMatch'), 'bracket')).toBe(true);
+    expect(isAbout(refused('/brackets/final'), 'bracket')).toBe(false);
+    expect(isAbout(refused('/matchScores/bracket'), 'bracket')).toBe(false);
+  });
+
+  it('is that of the first field, and no part where the API names none', () => {
+    expect(isAbout(refused('/matchScores', '/bracket'), 'bracket')).toBe(false);
+    for (const error of [refused(), refused(3), new TypeError('Failed to fetch'), undefined]) {
+      expect(isAbout(error, 'bracket')).toBe(false);
+    }
   });
 });
 

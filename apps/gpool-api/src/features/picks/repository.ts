@@ -9,12 +9,15 @@ import {
   rounds,
   scorePicks,
   stages,
+  teams,
   users,
 } from '../../db/schema.ts';
 import { awayTeams, homeTeams } from '../matches/repository.ts';
 import { tellPerson } from '../pools/live.ts';
 import { holdMembership, type Membership, membershipIn, theMember } from '../pools/membership.ts';
 import { memberRows } from '../pools/repository.ts';
+import type { BracketRule } from '../scoring/bracket-lines.ts';
+import type { MatchScoreRule } from '../scoring/match-scores.ts';
 import {
   currentRound,
   hasLocked,
@@ -45,6 +48,10 @@ export interface Saving extends Membership {
 }
 
 const asOf = sql`now()`.mapWith(matches.kickOff);
+const scoreLine = {
+  rule: sql<MatchScoreRule>`${ledgerLines.rule}`,
+  points: ledgerLines.points,
+};
 const theRound = {
   id: rounds.id,
   kind: rounds.kind,
@@ -97,7 +104,7 @@ export function picksRepository(db: Database) {
         locksAt: locksAt(matches, pools),
         open: isOpen(matches, pools),
         pick: scorePicks,
-        earned: ledgerLines,
+        earned: scoreLine,
       })
       .from(matches)
       .innerJoin(rounds, eq(rounds.id, matches.roundId))
@@ -112,7 +119,12 @@ export function picksRepository(db: Database) {
       )
       .leftJoin(
         ledgerLines,
-        and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, memberId), visible)
+        and(
+          eq(ledgerLines.matchId, matches.id),
+          eq(ledgerLines.memberId, memberId),
+          isNull(ledgerLines.teamId),
+          visible
+        )
       );
   }
 
@@ -131,6 +143,20 @@ export function picksRepository(db: Database) {
         .where(eq(matches.roundId, roundId))
         .orderBy(asc(matches.kickOff), asc(matches.id));
     },
+    async bracketLinesOf(roundId: string, { id: memberId }: Picker) {
+      return db
+        .select({
+          matchId: ledgerLines.matchId,
+          team: teams,
+          rule: sql<BracketRule>`${ledgerLines.rule}`,
+          points: ledgerLines.points,
+        })
+        .from(ledgerLines)
+        .innerJoin(teams, eq(teams.id, ledgerLines.teamId))
+        .innerJoin(matches, eq(matches.id, ledgerLines.matchId))
+        .where(and(eq(ledgerLines.memberId, memberId), eq(matches.roundId, roundId)))
+        .orderBy(asc(matches.kickOff), asc(matches.id), desc(ledgerLines.points), asc(teams.id));
+    },
     async match({ poolId, userId }: Membership, matchId: string) {
       const member = await membershipIn(db, poolId, userId);
       const [match] = await matchRows({ id: member.id, you: true, poolId }).where(
@@ -145,7 +171,7 @@ export function picksRepository(db: Database) {
           name: users.name,
           you: sql<boolean>`${poolMembers.userId} = ${userId}`,
           pick: scorePicks,
-          earned: ledgerLines,
+          earned: scoreLine,
         })
         .from(matches)
         .innerJoin(pools, eq(pools.id, poolId))
@@ -157,7 +183,11 @@ export function picksRepository(db: Database) {
         )
         .leftJoin(
           ledgerLines,
-          and(eq(ledgerLines.matchId, matches.id), eq(ledgerLines.memberId, poolMembers.id))
+          and(
+            eq(ledgerLines.matchId, matches.id),
+            eq(ledgerLines.memberId, poolMembers.id),
+            isNull(ledgerLines.teamId)
+          )
         )
         .where(and(eq(matches.id, matchId), hasLocked(matches, pools)))
         .orderBy(
@@ -207,4 +237,4 @@ export type PicksRepository = ReturnType<typeof picksRepository>;
 export type RoundRow = Awaited<ReturnType<PicksRepository['rounds']>>[number];
 export type PickedMatchRow = Awaited<ReturnType<PicksRepository['matchesOf']>>[number];
 export type MemberPickRow = Awaited<ReturnType<PicksRepository['lockedPicks']>>[number];
-export type LedgerRow = typeof ledgerLines.$inferSelect;
+export type BracketLineRow = Awaited<ReturnType<PicksRepository['bracketLinesOf']>>[number];

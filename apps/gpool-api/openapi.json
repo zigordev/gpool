@@ -10378,9 +10378,24 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "games": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["match_scores", "bracket"]
+                            },
+                            "description": "The games that a pool of it can play. The bracket needs a knockout"
                           }
                         },
-                        "required": ["id", "name", "competition", "createdAt", "updatedAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "competition",
+                          "createdAt",
+                          "updatedAt",
+                          "games"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -10625,6 +10640,14 @@
                             ],
                             "description": "How many people ask to join, for an admin of the pool only"
                           },
+                          "games": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["match_scores", "bracket"]
+                            },
+                            "description": "The games that it plays. Its rules say what each one gives"
+                          },
                           "picksLock": {
                             "oneOf": [
                               {
@@ -10729,6 +10752,7 @@
                           "joining",
                           "memberLimit",
                           "requestCount",
+                          "games",
                           "picksLock",
                           "missingPicks",
                           "memberId",
@@ -10984,6 +11008,14 @@
                       ],
                       "description": "How many people ask to join, for an admin of the pool only"
                     },
+                    "games": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["match_scores", "bracket"]
+                      },
+                      "description": "The games that it plays. Its rules say what each one gives"
+                    },
                     "picksLock": {
                       "oneOf": [
                         {
@@ -11088,6 +11120,7 @@
                     "joining",
                     "memberLimit",
                     "requestCount",
+                    "games",
                     "picksLock",
                     "missingPicks",
                     "memberId",
@@ -11349,6 +11382,14 @@
                       ],
                       "description": "How many people ask to join, for an admin of the pool only"
                     },
+                    "games": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["match_scores", "bracket"]
+                      },
+                      "description": "The games that it plays. Its rules say what each one gives"
+                    },
                     "picksLock": {
                       "oneOf": [
                         {
@@ -11453,6 +11494,7 @@
                     "joining",
                     "memberLimit",
                     "requestCount",
+                    "games",
                     "picksLock",
                     "missingPicks",
                     "memberId",
@@ -11786,6 +11828,14 @@
                       ],
                       "description": "How many people ask to join, for an admin of the pool only"
                     },
+                    "games": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["match_scores", "bracket"]
+                      },
+                      "description": "The games that it plays. Its rules say what each one gives"
+                    },
                     "picksLock": {
                       "oneOf": [
                         {
@@ -11890,6 +11940,7 @@
                     "joining",
                     "memberLimit",
                     "requestCount",
+                    "games",
                     "picksLock",
                     "missingPicks",
                     "memberId",
@@ -12749,6 +12800,116 @@
                                         "required": ["exactScore", "goalDifference", "outcome"],
                                         "additionalProperties": false,
                                         "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                                      },
+                                      "bracket": {
+                                        "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                                        "type": "object",
+                                        "properties": {
+                                          "roundOf32": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "roundOf16": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "quarterFinals": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "semiFinals": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "final": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 99,
+                                            "description": "For each team that reaches the final"
+                                          },
+                                          "champion": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 99,
+                                            "description": "For the team that wins it, on top of the points for the final"
+                                          },
+                                          "thirdPlace": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 99,
+                                            "description": "For the team that wins the match for third place"
+                                          }
+                                        },
+                                        "required": [
+                                          "roundOf32",
+                                          "roundOf16",
+                                          "quarterFinals",
+                                          "semiFinals",
+                                          "final",
+                                          "champion",
+                                          "thirdPlace"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": ["matchScores"],
@@ -12782,6 +12943,116 @@
                                         "required": ["exactScore", "goalDifference", "outcome"],
                                         "additionalProperties": false,
                                         "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                                      },
+                                      "bracket": {
+                                        "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                                        "type": "object",
+                                        "properties": {
+                                          "roundOf32": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "roundOf16": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "quarterFinals": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "semiFinals": {
+                                            "type": "object",
+                                            "properties": {
+                                              "exactMatch": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in the very match where the bracket has it"
+                                              },
+                                              "rightRound": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 99,
+                                                "description": "For each team that plays in another match of that round"
+                                              }
+                                            },
+                                            "required": ["exactMatch", "rightRound"],
+                                            "additionalProperties": false
+                                          },
+                                          "final": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 99,
+                                            "description": "For each team that reaches the final"
+                                          },
+                                          "champion": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 99,
+                                            "description": "For the team that wins it, on top of the points for the final"
+                                          },
+                                          "thirdPlace": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 99,
+                                            "description": "For the team that wins the match for third place"
+                                          }
+                                        },
+                                        "required": [
+                                          "roundOf32",
+                                          "roundOf16",
+                                          "quarterFinals",
+                                          "semiFinals",
+                                          "final",
+                                          "champion",
+                                          "thirdPlace"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": ["matchScores"],
@@ -13292,7 +13563,7 @@
         "operationId": "listRuleSets",
         "summary": "List the ready-made rule sets",
         "tags": ["pools"],
-        "description": "A new pool starts with a copy of one of them.",
+        "description": "A new pool starts with a copy of one of them. It leaves out the games that its season cannot run.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -13339,6 +13610,116 @@
                                 "required": ["exactScore", "goalDifference", "outcome"],
                                 "additionalProperties": false,
                                 "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                              },
+                              "bracket": {
+                                "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                                "type": "object",
+                                "properties": {
+                                  "roundOf32": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "roundOf16": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "quarterFinals": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "semiFinals": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "final": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For each team that reaches the final"
+                                  },
+                                  "champion": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the team that wins it, on top of the points for the final"
+                                  },
+                                  "thirdPlace": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the team that wins the match for third place"
+                                  }
+                                },
+                                "required": [
+                                  "roundOf32",
+                                  "roundOf16",
+                                  "quarterFinals",
+                                  "semiFinals",
+                                  "final",
+                                  "champion",
+                                  "thirdPlace"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": ["matchScores"],
@@ -13451,7 +13832,7 @@
         "operationId": "getPoolRules",
         "summary": "Get the rules of a pool",
         "tags": ["pools"],
-        "description": "What each pick earns in this pool. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
+        "description": "The games that this pool plays, and what each pick earns in them. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
         "parameters": [
           {
             "schema": {
@@ -13497,6 +13878,116 @@
                       "required": ["exactScore", "goalDifference", "outcome"],
                       "additionalProperties": false,
                       "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                    },
+                    "bracket": {
+                      "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                      "type": "object",
+                      "properties": {
+                        "roundOf32": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "roundOf16": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "quarterFinals": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "semiFinals": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "final": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For each team that reaches the final"
+                        },
+                        "champion": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the team that wins it, on top of the points for the final"
+                        },
+                        "thirdPlace": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the team that wins the match for third place"
+                        }
+                      },
+                      "required": [
+                        "roundOf32",
+                        "roundOf16",
+                        "quarterFinals",
+                        "semiFinals",
+                        "final",
+                        "champion",
+                        "thirdPlace"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["matchScores"],
@@ -13637,7 +14128,7 @@
         "operationId": "savePoolRules",
         "summary": "Change the rules of a pool",
         "tags": ["pools"],
-        "description": "Takes all the points at once. They count for every round, the ones that are over too: a few seconds later, the whole pool is counted again. Refuses rules that give nothing, and a line that gives less than an easier one. Only an admin of the pool may do it. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
+        "description": "Takes all the points at once. They count for every round, the ones that are over too: a few seconds later, the whole pool is counted again. Refuses a game that gives nothing, a line that gives less than an easier one, and a bracket for a season without a knockout. Only an admin of the pool may do it. Only a member reaches a pool: anyone else gets the 404 of a pool that is not there.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13668,6 +14159,115 @@
                       }
                     },
                     "required": ["exactScore", "goalDifference", "outcome"],
+                    "additionalProperties": false
+                  },
+                  "bracket": {
+                    "type": "object",
+                    "properties": {
+                      "roundOf32": {
+                        "type": "object",
+                        "properties": {
+                          "exactMatch": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in the very match where the bracket has it"
+                          },
+                          "rightRound": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in another match of that round"
+                          }
+                        },
+                        "required": ["exactMatch", "rightRound"],
+                        "additionalProperties": false
+                      },
+                      "roundOf16": {
+                        "type": "object",
+                        "properties": {
+                          "exactMatch": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in the very match where the bracket has it"
+                          },
+                          "rightRound": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in another match of that round"
+                          }
+                        },
+                        "required": ["exactMatch", "rightRound"],
+                        "additionalProperties": false
+                      },
+                      "quarterFinals": {
+                        "type": "object",
+                        "properties": {
+                          "exactMatch": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in the very match where the bracket has it"
+                          },
+                          "rightRound": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in another match of that round"
+                          }
+                        },
+                        "required": ["exactMatch", "rightRound"],
+                        "additionalProperties": false
+                      },
+                      "semiFinals": {
+                        "type": "object",
+                        "properties": {
+                          "exactMatch": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in the very match where the bracket has it"
+                          },
+                          "rightRound": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99,
+                            "description": "For each team that plays in another match of that round"
+                          }
+                        },
+                        "required": ["exactMatch", "rightRound"],
+                        "additionalProperties": false
+                      },
+                      "final": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 99,
+                        "description": "For each team that reaches the final"
+                      },
+                      "champion": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 99,
+                        "description": "For the team that wins it, on top of the points for the final"
+                      },
+                      "thirdPlace": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 99,
+                        "description": "For the team that wins the match for third place"
+                      }
+                    },
+                    "required": [
+                      "roundOf32",
+                      "roundOf16",
+                      "quarterFinals",
+                      "semiFinals",
+                      "final",
+                      "champion",
+                      "thirdPlace"
+                    ],
                     "additionalProperties": false
                   }
                 },
@@ -13722,6 +14322,116 @@
                       "required": ["exactScore", "goalDifference", "outcome"],
                       "additionalProperties": false,
                       "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                    },
+                    "bracket": {
+                      "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                      "type": "object",
+                      "properties": {
+                        "roundOf32": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "roundOf16": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "quarterFinals": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "semiFinals": {
+                          "type": "object",
+                          "properties": {
+                            "exactMatch": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in the very match where the bracket has it"
+                            },
+                            "rightRound": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that plays in another match of that round"
+                            }
+                          },
+                          "required": ["exactMatch", "rightRound"],
+                          "additionalProperties": false
+                        },
+                        "final": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For each team that reaches the final"
+                        },
+                        "champion": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the team that wins it, on top of the points for the final"
+                        },
+                        "thirdPlace": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99,
+                          "description": "For the team that wins the match for third place"
+                        }
+                      },
+                      "required": [
+                        "roundOf32",
+                        "roundOf16",
+                        "quarterFinals",
+                        "semiFinals",
+                        "final",
+                        "champion",
+                        "thirdPlace"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["matchScores"],
@@ -13954,11 +14664,17 @@
                           "points": {
                             "type": "integer",
                             "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "maximum": 9007199254740991,
+                            "description": "Those of all the games together"
                           },
                           "matchScores": {
                             "type": "object",
                             "properties": {
+                              "points": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "exactScore": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -13975,9 +14691,29 @@
                                 "maximum": 9007199254740991
                               }
                             },
-                            "required": ["exactScore", "goalDifference", "outcome"],
+                            "required": ["points", "exactScore", "goalDifference", "outcome"],
                             "additionalProperties": false,
-                            "description": "How many picks of a score earned the points of each line of the rules"
+                            "description": "What the picks of a score gave, and how many of them earned the points of each line of the rules"
+                          },
+                          "bracket": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "points": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": ["points"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What the bracket gave, or null in a pool that does not play it"
                           },
                           "movement": {
                             "anyOf": [
@@ -13990,7 +14726,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "How many positions the latest round has moved them: above 0 for up, below 0 for down. Null while nobody has points from a round before it"
+                            "description": "How many positions they moved since the latest round began: above 0 for up, below 0 for down. Null while nobody has points from a round before it"
                           }
                         },
                         "required": [
@@ -14000,6 +14736,7 @@
                           "position",
                           "points",
                           "matchScores",
+                          "bracket",
                           "movement"
                         ],
                         "additionalProperties": false
@@ -14061,11 +14798,17 @@
                                   "points": {
                                     "type": "integer",
                                     "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991
+                                    "maximum": 9007199254740991,
+                                    "description": "Those of all the games together"
                                   },
                                   "matchScores": {
                                     "type": "object",
                                     "properties": {
+                                      "points": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
                                       "exactScore": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -14082,9 +14825,34 @@
                                         "maximum": 9007199254740991
                                       }
                                     },
-                                    "required": ["exactScore", "goalDifference", "outcome"],
+                                    "required": [
+                                      "points",
+                                      "exactScore",
+                                      "goalDifference",
+                                      "outcome"
+                                    ],
                                     "additionalProperties": false,
-                                    "description": "How many picks of a score earned the points of each line of the rules"
+                                    "description": "What the picks of a score gave, and how many of them earned the points of each line of the rules"
+                                  },
+                                  "bracket": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "points": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": ["points"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "What the bracket gave, or null in a pool that does not play it"
                                   }
                                 },
                                 "required": [
@@ -14093,11 +14861,12 @@
                                   "you",
                                   "position",
                                   "points",
-                                  "matchScores"
+                                  "matchScores",
+                                  "bracket"
                                 ],
                                 "additionalProperties": false
                               },
-                              "description": "The same members, by what this round gave them"
+                              "description": "The same members, by what this round gave them. The bracket gives the points of a team in the round that it reached"
                             }
                           },
                           "required": ["id", "kind", "position", "members"],
@@ -14932,6 +15701,71 @@
                         "additionalProperties": false
                       },
                       "description": "The matches that Gpool knows, by kick-off"
+                    },
+                    "bracket": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "matchId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The match that the team really plays"
+                          },
+                          "team": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "groupId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The group the team plays in, if it plays in one"
+                              },
+                              "names": {
+                                "type": "object",
+                                "properties": {
+                                  "en": {
+                                    "type": "string"
+                                  },
+                                  "es": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["en", "es"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": ["id", "groupId", "names"],
+                            "additionalProperties": false
+                          },
+                          "rule": {
+                            "type": "string",
+                            "enum": ["exact_match", "right_round", "champion", "third_place"],
+                            "description": "Whether the bracket has the team in this very match or in another one of the round, or as the winner of the last match"
+                          },
+                          "points": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["matchId", "team", "rule", "points"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the bracket of that person earned with the teams that reached this round. Empty without any"
                     }
                   },
                   "required": [
@@ -14946,7 +15780,8 @@
                     "openMatches",
                     "missingPicks",
                     "asOf",
-                    "matches"
+                    "matches",
+                    "bracket"
                   ],
                   "additionalProperties": false
                 }
@@ -17819,6 +18654,116 @@
                                 "required": ["exactScore", "goalDifference", "outcome"],
                                 "additionalProperties": false,
                                 "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                              },
+                              "bracket": {
+                                "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                                "type": "object",
+                                "properties": {
+                                  "roundOf32": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "roundOf16": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "quarterFinals": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "semiFinals": {
+                                    "type": "object",
+                                    "properties": {
+                                      "exactMatch": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in the very match where the bracket has it"
+                                      },
+                                      "rightRound": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 99,
+                                        "description": "For each team that plays in another match of that round"
+                                      }
+                                    },
+                                    "required": ["exactMatch", "rightRound"],
+                                    "additionalProperties": false
+                                  },
+                                  "final": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For each team that reaches the final"
+                                  },
+                                  "champion": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the team that wins it, on top of the points for the final"
+                                  },
+                                  "thirdPlace": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 99,
+                                    "description": "For the team that wins the match for third place"
+                                  }
+                                },
+                                "required": [
+                                  "roundOf32",
+                                  "roundOf16",
+                                  "quarterFinals",
+                                  "semiFinals",
+                                  "final",
+                                  "champion",
+                                  "thirdPlace"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": ["matchScores"],
@@ -18083,6 +19028,116 @@
                           "required": ["exactScore", "goalDifference", "outcome"],
                           "additionalProperties": false,
                           "description": "What the pick of a score earns: only the best of these that it reaches. 0 stands where the pool gives nothing"
+                        },
+                        "bracket": {
+                          "description": "What a bracket earns, round by round. It names every round, also those that the season does not have. Left out in a pool that does not play the bracket",
+                          "type": "object",
+                          "properties": {
+                            "roundOf32": {
+                              "type": "object",
+                              "properties": {
+                                "exactMatch": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in the very match where the bracket has it"
+                                },
+                                "rightRound": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in another match of that round"
+                                }
+                              },
+                              "required": ["exactMatch", "rightRound"],
+                              "additionalProperties": false
+                            },
+                            "roundOf16": {
+                              "type": "object",
+                              "properties": {
+                                "exactMatch": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in the very match where the bracket has it"
+                                },
+                                "rightRound": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in another match of that round"
+                                }
+                              },
+                              "required": ["exactMatch", "rightRound"],
+                              "additionalProperties": false
+                            },
+                            "quarterFinals": {
+                              "type": "object",
+                              "properties": {
+                                "exactMatch": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in the very match where the bracket has it"
+                                },
+                                "rightRound": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in another match of that round"
+                                }
+                              },
+                              "required": ["exactMatch", "rightRound"],
+                              "additionalProperties": false
+                            },
+                            "semiFinals": {
+                              "type": "object",
+                              "properties": {
+                                "exactMatch": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in the very match where the bracket has it"
+                                },
+                                "rightRound": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 99,
+                                  "description": "For each team that plays in another match of that round"
+                                }
+                              },
+                              "required": ["exactMatch", "rightRound"],
+                              "additionalProperties": false
+                            },
+                            "final": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For each team that reaches the final"
+                            },
+                            "champion": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For the team that wins it, on top of the points for the final"
+                            },
+                            "thirdPlace": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99,
+                              "description": "For the team that wins the match for third place"
+                            }
+                          },
+                          "required": [
+                            "roundOf32",
+                            "roundOf16",
+                            "quarterFinals",
+                            "semiFinals",
+                            "final",
+                            "champion",
+                            "thirdPlace"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": ["matchScores"],

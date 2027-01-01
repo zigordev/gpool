@@ -426,4 +426,14 @@ describe('the bracket on the page of the picks', () => {
 
     expect(await open()).not.toContain('picks/bracket');
   });
+
+  it('is not even asked for in a pool that does not play it', async () => {
+    answerForOffice({ bracket: halfBracket, pool: { ...office, games: ['match_scores'] } });
+
+    const html = await open();
+
+    expect(html).not.toContain('picks/bracket');
+    expect(api.bracketPicksOf).not.toHaveBeenCalled();
+    expect(watchIn(html)).toBe(`${asOf} ${tonight.locksAt}`);
+  });
 });

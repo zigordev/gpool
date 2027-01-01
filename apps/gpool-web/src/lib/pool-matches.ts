@@ -1,4 +1,4 @@
-import type { MemberPick, PickedMatch } from './pools.ts';
+import type { MemberPick, PickedMatch, PoolRoundDetail } from './pools.ts';
 import type { Score } from './results.ts';
 
 export type MatchState = 'waiting' | 'open' | 'locked' | 'finished';
@@ -39,6 +39,22 @@ export function nextTurnIn(
     .flatMap(({ locksAt, kickOff }) => [locksAt, kickOff])
     .filter((moment) => moment > asOf)
     .sort()[0];
+}
+
+export interface RoundGains {
+  readonly counted: boolean;
+  readonly points: number;
+}
+
+export function gainsIn({
+  matches,
+  bracket,
+}: Pick<PoolRoundDetail, 'matches' | 'bracket'>): RoundGains {
+  const gains = [...matches.map(({ earned }) => earned), ...bracket];
+  return {
+    counted: bracket.length > 0 || matches.some(({ result }) => result !== null),
+    points: gains.reduce((sum, gain) => sum + (gain?.points ?? 0), 0),
+  };
 }
 
 export interface LockPlan {

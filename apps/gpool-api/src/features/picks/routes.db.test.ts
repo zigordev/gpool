@@ -1,6 +1,7 @@
 import { expectProblem } from '@zigordev/test/app';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { startBracketCup } from '../../../test/bracket.ts';
 import {
   addCup,
   addMatch,
@@ -18,7 +19,7 @@ import { heard, untilQuiet, useStreams } from '../../../test/streams.ts';
 import { matches, poolMembers, scorePicks } from '../../db/schema.ts';
 import type { Match, MatchDetail } from '../matches/schemas.ts';
 import type { Pool } from '../pools/schemas.ts';
-import { scoreMatch } from '../scoring/service.ts';
+import { scoreMatch, scoreSeason } from '../scoring/service.ts';
 import type { PoolMatch, PoolRound, PoolRoundDetail } from './schemas.ts';
 
 const { server, logs, nobody, callWith, headersOf, signIn } = useSignedInApp();
@@ -371,6 +372,62 @@ describe('GET /api/v1/pools/{poolId}/rounds/{roundId}', () => {
         shootOut: null,
         bestPlayerId: null,
       },
+    ]);
+  });
+
+  it('gives what a bracket earned in it, team by team, yours or that of somebody else', async () => {
+    const season = await startBracketCup(keeper, '2032');
+    const { id: seasonId } = season.cup.season;
+    const where = await makePool(ada, seasonId, 'Family');
+    const graceId = await putInPool(server.app, grace, where);
+    const orders = {
+      A: ['Spain', null, null, null],
+      B: ['Germany', 'Hungary', null, null],
+    } as const;
+    await season.predict(ada, where, { orders, winners: { 27: 'Germany' } });
+    await season.predict(grace, where, { orders: { A: [null, 'Spain', null, null] } });
+    await season.startAt(hoursAgo(9));
+    const first = await season.meet(25, ['Spain', 'Hungary'], hoursAgo(5));
+    const second = await season.meet(28, ['Germany', 'Wales'], hoursAgo(3));
+    const semiFinal = await season.meet(30, ['Germany', null], inHours(3));
+    await pickScore(server.app, where.memberId, first, '2-1');
+    await saveResult(keeper, first, '2-1');
+    await scoreMatch(server.app.db, first);
+    await scoreSeason(server.app.db, seasonId);
+    const line = (matchId: string, name: Parameters<typeof season.cup.team>[0], exact = true) => ({
+      matchId,
+      team: season.cup.team(name),
+      rule: exact ? 'exact_match' : 'right_round',
+      points: exact ? 6 : 3,
+    });
+
+    const quarterFinals = season.cup.round('quarter_finals');
+    const own = await roundFor(ada, quarterFinals, where);
+    const ofGrace = await read<PoolRoundDetail>(
+      ada,
+      `/api/v1/pools/${where.id}/rounds/${quarterFinals}?memberId=${graceId}`
+    );
+
+    const teamsOfFirst = [line(first, 'Spain'), line(first, 'Hungary')];
+    expect(own.bracket).toEqual([
+      ...teamsOfFirst.toSorted((one, other) => (one.team.id < other.team.id ? -1 : 1)),
+      line(second, 'Germany', false),
+    ]);
+    expect(own.matches).toHaveLength(4);
+    expect(own.matches[0]).toMatchObject({
+      id: first,
+      earned: { rule: 'exact_score', points: 10 },
+    });
+    expect(ofGrace.bracket).toEqual([line(first, 'Spain', false)]);
+    expect((await roundFor(ada, season.cup.round('semi_finals'), where)).bracket).toEqual([
+      { ...line(semiFinal, 'Germany'), points: 8 },
+    ]);
+    expect((await roundFor(ada, season.cup.round('matchday'), where)).bracket).toEqual([]);
+    const detail = await read<PoolMatch>(ada, `/api/v1/pools/${where.id}/matches/${first}`);
+    expect(detail.earned).toEqual({ rule: 'exact_score', points: 10 });
+    expect(detail.picks?.map(({ name, earned }) => [name, earned?.points])).toEqual([
+      ['Ada', 10],
+      ['Grace', undefined],
     ]);
   });
 

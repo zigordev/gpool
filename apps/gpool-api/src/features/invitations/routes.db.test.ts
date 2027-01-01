@@ -7,6 +7,7 @@ import { type Call, keeperEmail, type Method, useSignedInApp } from '../../../te
 import { heard, useStreams } from '../../../test/streams.ts';
 import { eventsOutbox, poolMembers, poolRequests, pools } from '../../db/schema.ts';
 import type { Pool, PoolMember } from '../pools/schemas.ts';
+import { readyMade } from '../rules/ready-made.ts';
 import type { Invitation, PoolRequest } from './schemas.ts';
 
 interface SentEmail {
@@ -146,7 +147,7 @@ describe('GET /api/v1/invitations', () => {
           season: { id: cup.season.id, name: '2028', competition: cup.season.competition },
           memberCount: 1,
           joining: 'at_once',
-          rules: { matchScores: { exactScore: 10, goalDifference: 0, outcome: 5 } },
+          rules: readyMade.classic,
           admins: ['Ane L.'],
           full: false,
           standing: 'new',

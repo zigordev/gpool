@@ -12,6 +12,7 @@ import {
   winnerPicks,
 } from '../../db/schema.ts';
 import { fitPicksToTeams } from '../picks/teams.ts';
+import type { ScoreLater } from '../scoring/queue.ts';
 import { announceSeason } from '../seasons/live.ts';
 import { lockSeason } from '../seasons/lock.ts';
 import { toTeam } from '../teams/service.ts';
@@ -107,7 +108,7 @@ async function seasonSoFar(db: Database, seasonId: string): Promise<SeasonSoFar 
   };
 }
 
-export function matchesRepository(db: Database) {
+export function matchesRepository(db: Database, scoreLater: ScoreLater) {
   return {
     season: async (seasonId: string) => seasonSoFar(db, seasonId),
     async round(roundId: string) {
@@ -172,6 +173,7 @@ export function matchesRepository(db: Database) {
           const rows = await tx.insert(matches).values(added).returning({ id: matches.id });
           ids.push(...rows.map(({ id }) => id));
         }
+        await scoreLater.season(tx, seasonId);
         await announceSeason(tx, 'season.updated', seasonId);
         return matchRows(tx)
           .where(inArray(matches.id, ids))
@@ -188,6 +190,7 @@ export function matchesRepository(db: Database) {
         if (removed.length === 0) {
           return false;
         }
+        await scoreLater.season(tx, seasonId);
         await announceSeason(tx, 'season.updated', seasonId);
         return true;
       });

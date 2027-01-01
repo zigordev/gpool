@@ -146,9 +146,23 @@ export const played = matchOf('db', '2028-06-13T16:00:00.000Z', [known(spain), k
   earned: gained('exact_score', 10),
 });
 
+const noBracket: PoolRoundDetail['bracket'] = [];
+
+type InBracket = PoolRoundDetail['bracket'][number];
+
+function inBracket(
+  { id: matchId }: Pick<OwnMatch, 'id'>,
+  team: Team,
+  rule: InBracket['rule'],
+  points: number
+): InBracket {
+  return { matchId, team, rule, points };
+}
+
 export const officeFirstRound: PoolRoundDetail = {
   ...firstMatchday,
   asOf,
+  bracket: noBracket,
   matches: [
     matchOf('dc', '2028-06-10T13:00:00.000Z', [croatia, hungary], {
       open: false,
@@ -185,6 +199,7 @@ export const waiting = matchOf(
 export const officeRound: PoolRoundDetail = {
   ...secondMatchday,
   asOf,
+  bracket: noBracket,
   matches: [
     started,
     tonight,
@@ -211,6 +226,7 @@ export const officeRound: PoolRoundDetail = {
 export const officeNextRound: PoolRoundDetail = {
   ...thirdMatchday,
   asOf,
+  bracket: noBracket,
   matches: [
     matchOf('da', '2029-01-02T19:00:00.000Z', [hungary, known(spain)], { open: true, pick: null }),
   ],
@@ -226,11 +242,107 @@ export function lockingAt(round: PoolRoundDetail, moment: string): PoolRoundDeta
 
 const [, familySecond] = familyRounds as [PoolRound, PoolRound];
 
-export const officeEmptyRound: PoolRoundDetail = { ...quarterFinals, asOf, matches: [] };
+const france = teamOf('b9', 'France', 'Francia');
+const netherlands = teamOf('ba', 'Netherlands', 'Países Bajos');
+const inJuly = '2028-07-05T12:00:00.000Z';
+
+const firstSemiFinal = matchOf('f1', '2028-07-04T19:00:00.000Z', [known(spain), netherlands], {
+  number: 29,
+  homeOrigin: 'W25',
+  awayOrigin: 'W27',
+  open: false,
+  pick: picked(2, 1),
+  result: endedAt(2, 1),
+  earned: gained('exact_score', 10),
+});
+
+const secondSemiFinal = matchOf('f2', '2028-07-05T19:00:00.000Z', [france, italy], {
+  number: 30,
+  homeOrigin: 'W26',
+  awayOrigin: 'W28',
+  open: true,
+  pick: null,
+});
+
+const forThird = matchOf('f3', '2028-07-08T19:00:00.000Z', [netherlands, italy], {
+  number: 31,
+  homeOrigin: 'L29',
+  awayOrigin: 'L30',
+  open: false,
+  pick: picked(0, 1),
+  result: endedAt(0, 2),
+  earned: gained('outcome', 5),
+});
+
+const lastMatch = matchOf('f4', '2028-07-09T19:00:00.000Z', [known(spain), france], {
+  number: 32,
+  homeOrigin: 'W29',
+  awayOrigin: 'W30',
+  open: false,
+  pick: picked(1, 0),
+  result: endedAt(3, 1),
+  earned: gained('outcome', 5),
+});
+
+export const knockoutRounds = officeRounds.map((round) => ({
+  ...round,
+  ...(round.stage === 'table' ? { knownMatches: 8 } : { knownMatches: 1 }),
+  current: round.kind === 'semi_finals',
+  due: round.kind === 'semi_finals',
+  nearest: round.kind === 'semi_finals',
+  openMatches: round.kind === 'semi_finals' ? 1 : 0,
+  missingPicks: round.kind === 'semi_finals' ? 1 : 0,
+}));
+
+const [, , , , semiFinals, thirdPlace, final] = knockoutRounds as [
+  PoolRound,
+  PoolRound,
+  PoolRound,
+  PoolRound,
+  PoolRound,
+  PoolRound,
+  PoolRound,
+];
+
+export const officeSemiFinals: PoolRoundDetail = {
+  ...semiFinals,
+  asOf: inJuly,
+  matches: [firstSemiFinal, secondSemiFinal],
+  bracket: [
+    inBracket(firstSemiFinal, known(spain), 'exact_match', 8),
+    inBracket(secondSemiFinal, france, 'right_round', 4),
+  ],
+};
+
+export const officeThirdPlace: PoolRoundDetail = {
+  ...thirdPlace,
+  asOf: inJuly,
+  matches: [forThird],
+  bracket: [inBracket(forThird, italy, 'third_place', 5)],
+};
+
+export const officeFinal: PoolRoundDetail = {
+  ...final,
+  asOf: inJuly,
+  matches: [lastMatch],
+  bracket: [
+    inBracket(lastMatch, known(spain), 'exact_match', 10),
+    inBracket(lastMatch, france, 'exact_match', 10),
+    inBracket(lastMatch, known(spain), 'champion', 15),
+  ],
+};
+
+export const officeEmptyRound: PoolRoundDetail = {
+  ...quarterFinals,
+  asOf,
+  bracket: noBracket,
+  matches: [],
+};
 
 export const familyRound: PoolRoundDetail = {
   ...familySecond,
   asOf,
+  bracket: noBracket,
   matches: [
     matchOf(
       'e3',

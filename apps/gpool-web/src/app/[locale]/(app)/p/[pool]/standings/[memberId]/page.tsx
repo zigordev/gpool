@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '../../../../../../../i18n/navigation.ts';
 import { Link } from '../../../../../../../lib/link.ts';
 import { momentNames } from '../../../../../../../lib/moment-names.ts';
-import { nextTurnIn, stateOf } from '../../../../../../../lib/pool-matches.ts';
+import { gainsIn, nextTurnIn, stateOf } from '../../../../../../../lib/pool-matches.ts';
 import {
   memberPath,
   type Pool,
@@ -36,7 +36,7 @@ import { Joined } from '../../members/people.tsx';
 import { PoolTitle } from '../../pool-title.tsx';
 import { RoundPager } from '../../round-pager.tsx';
 import styles from '../standings.module.css';
-import { MatchScores } from './match-scores.tsx';
+import { EarnedSoFar } from './earned-so-far.tsx';
 import { MemberPicks } from './member-picks.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -106,27 +106,26 @@ async function picksOf(
   round: PoolRound,
   around: Pick<RoundChoice, 'before' | 'after'>
 ) {
-  const { asOf, matches } = await roundOf(pool.id, round.id, id);
+  const shown = await roundOf(pool.id, round.id, id);
+  const { asOf, matches } = shown;
   const nameOf = await roundNames();
   const t = await getTranslations('matches');
   const standings = await getTranslations('standings');
-  const points = matches.reduce((sum, { earned }) => sum + (earned?.points ?? 0), 0);
-  const played = matches.some(({ result }) => result !== null);
+  const { counted, points } = gainsIn(shown);
   const hides = !you && matches.some((match) => stateOf(match, asOf) === 'open');
   return (
     <div className={`${page.column} ${page.wide}`}>
       <LockWatch asOf={asOf} next={nextTurnIn(matches, asOf)} />
       <RoundPager
         name={nameOf(round)}
-        detail={played ? t('gained', { points }) : null}
+        detail={counted ? t('gained', { points }) : null}
         {...pathsAround(around, nameOf)}
       />
       {matches.length === 0 ? (
         await noMatches()
       ) : (
         <MemberPicks
-          matches={matches}
-          asOf={asOf}
+          round={shown}
           you={you}
           shortId={pool.shortId}
           nameOf={await momentNames(asOf)}
@@ -164,7 +163,7 @@ export default async function MemberStanding({ params, searchParams }: MemberSta
   return (
     <>
       {await headerOf(pool, person, count, named && nameOf(named))}
-      {latestRound === null ? null : <MatchScores rules={rules} matchScores={person.matchScores} />}
+      {latestRound === null ? null : <EarnedSoFar rules={rules} standing={person} />}
       {round === undefined ? await noMatches() : await picksOf(person, pool, round, around)}
     </>
   );
